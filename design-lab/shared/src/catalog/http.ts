@@ -1,8 +1,11 @@
 /**
  * Connected catalogue adapter — public GET routes from 18_OPENAPI.yaml.
  * No auth header (browse without signing in). 404 → null.
+ * Relay 09: kits pass through withPreviewKitMedia (sample-kit illustration
+ * until the seed carries media; real media always wins).
  */
 /// <reference lib="dom" />
+import { withPreviewKitMedia } from './fixture';
 import { CatalogError, type CatalogSource } from './source';
 import type { CatalogDetail, CatalogList, Product, TestType } from './types';
 
@@ -41,10 +44,11 @@ export function createHttpCatalog(cfg: { apiBase: string; fetch?: typeof fetch; 
       }
     })(),
     async listTests() {
-      return (await get<CatalogList<TestType>>('/v1/catalog/tests', false))!.data;
+      return (await get<CatalogList<TestType>>('/v1/catalog/tests', false))!.data.map(withPreviewKitMedia);
     },
     async getTest(id) {
-      return (await get<CatalogDetail<TestType>>(`/v1/catalog/tests/${encodeURIComponent(id)}`, true))?.data ?? null;
+      const t = (await get<CatalogDetail<TestType>>(`/v1/catalog/tests/${encodeURIComponent(id)}`, true))?.data ?? null;
+      return t ? withPreviewKitMedia(t) : null;
     },
     async listProducts() {
       return (await get<CatalogList<Product>>('/v1/catalog/products', false))!.data;

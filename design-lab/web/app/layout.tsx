@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import type { ReactNode } from 'react';
+import { CartProvider } from '../components/cart/CartProvider';
 import { DailySessionProvider } from '../components/DailySession';
 import { PrefsProvider } from '../components/PrefsProvider';
+import { VisibilityProvider } from '../components/publishing/VisibilityProvider';
 import { THEME_BOOT_SCRIPT } from '../lib/themeBoot';
 import './globals.css';
 
@@ -45,7 +47,13 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <PrefsProvider>
           {/* Relay 05: in-memory session for the synthetic daily pilot (no token persistence). */}
-          <DailySessionProvider>{children}</DailySessionProvider>
+          <DailySessionProvider>
+            {/* Relay 13: published catalogue visibility, refreshed while the page is open. */}
+            <VisibilityProvider>
+              {/* Relay 09: account-scoped sandbox cart (memory only). */}
+              <CartProvider>{children}</CartProvider>
+            </VisibilityProvider>
+          </DailySessionProvider>
         </PrefsProvider>
       </body>
     </html>

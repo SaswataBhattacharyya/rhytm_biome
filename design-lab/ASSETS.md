@@ -46,6 +46,7 @@ All brand files are **unmodified copies** of the owner-supplied sources (checked
 | Relay 03: escape-wriggle deformation, push/coast/turn/pulse motion, pair encounter link (abstract, illustrative — not a depiction of conjugation or any real mechanism), control crossings | `web/microscope/motion.ts`, `shaders.ts`, `engine.ts`, `crossings.ts` |
 | Relay 04: lower-homepage drift organisms (generated from the shared shape model, low opacity) and the compact native Home rows | `web/components/LowerAmbient.tsx`, `mobile/app/(tabs)/index.tsx` |
 | Relay 07: catalogue preview illustrations `pouch-1..3.png`, `single-1.png` — abstract shapes in the Rhythm Biome palette, each labelled "SYNTHETIC PREVIEW · n of m", generated for this project (PIL, IBM Plex Mono label). Used only by the `gallery` fixture scenario. | `web/public/catalog-preview/`, `mobile/assets/catalog-preview/` |
+| Relay 09: sample kit illustration `kit-gut.png` (1200×900) — closed kit box, collection tube and return pouch drawn from PIL primitives in the Rhythm Biome palette, with a baked "SYNTHETIC ILLUSTRATION" chip (supplied Hanken Grotesk SemiBold). Generated for this project by `evidence/claude-session-r9/scripts/make_kit.py`; no third-party artwork. Shown only for the synthetic sample kit when it has no real media, always with the UI label "Synthetic illustration · not the final kit". | `web/public/catalog-preview/`, `mobile/assets/catalog-preview/` |
 
 Decorative microbe colours follow the owner's non-brand exception (brief 29). They are not status colours or species identifications.
 

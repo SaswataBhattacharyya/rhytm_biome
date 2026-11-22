@@ -34,6 +34,7 @@ import {
 } from '@rb-lab/shared';
 import { Banner, Button, Card, Chip, Screen, SectionTitle, StateSwitcher, Txt, s } from './ui';
 import { F, useAppTheme } from '../theme/ThemeProvider';
+import { backOrReplace } from '../navigation/back';
 
 const isLogState = (v: unknown): v is LogState => LOG_STATES.some((st) => st.id === v);
 const isMood = (v: unknown): v is Mood => MOODS.some((m) => m.id === v);
@@ -46,7 +47,7 @@ function phaseFor(state: LogState): Phase {
   return 'editing';
 }
 
-export function SpecimenLog() {
+export function SpecimenLog({ showBack = false }: { showBack?: boolean }) {
   const params = useLocalSearchParams<{ state?: string; mood?: string }>();
   const initial: LogState = isLogState(params.state) ? params.state : 'empty';
   const [state, setState] = useState<LogState>(initial);
@@ -95,6 +96,7 @@ export function SpecimenLog() {
 
   return (
     <Screen footer={footer}>
+      {showBack ? <Button label="Back to Log" kind="quiet" onPress={() => backOrReplace('/log')} /> : null}
       <StateSwitcher states={LOG_STATES} value={state} onChange={applyState} />
       <View style={{ gap: 4 }}>
         <Txt variant="display" accessibilityRole="header">
@@ -330,3 +332,4 @@ function ConflictCard({ mine, onKeepMine, onUseOther }: { mine: LogDraft; onKeep
     </Card>
   );
 }
+

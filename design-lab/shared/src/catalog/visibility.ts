@@ -14,6 +14,7 @@
 export const CATALOG_SECTIONS = {
   'test.description': { name: 'Test detail · description', screen: 'test detail', platforms: ['web', 'android'] },
   'product.description': { name: 'Product detail · description', screen: 'product detail', platforms: ['web', 'android'] },
+  'test.sample_report': { name: 'Test detail · sample report', screen: 'test detail', platforms: ['web', 'android'] },
 } as const;
 
 export type CatalogSectionKey = keyof typeof CATALOG_SECTIONS;
@@ -22,6 +23,7 @@ export type CatalogSectionKey = keyof typeof CATALOG_SECTIONS;
 export const CATALOG_VISIBILITY: Readonly<Record<CatalogSectionKey, boolean>> = {
   'test.description': true,
   'product.description': true,
+  'test.sample_report': true,
 };
 
 export const isCatalogSectionKey = (k: string): k is CatalogSectionKey => Object.prototype.hasOwnProperty.call(CATALOG_SECTIONS, k);

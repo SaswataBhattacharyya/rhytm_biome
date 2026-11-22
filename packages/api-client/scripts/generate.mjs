@@ -7,7 +7,11 @@ const spec = parse(await readFile(source, 'utf8'));
 const implementedPaths = [
   '/v1/me', '/v1/me/bootstrap', '/v1/me/consents', '/v1/me/logs/{local_date}', '/v1/me/progress',
   '/v1/catalog/tests', '/v1/catalog/tests/{id}', '/v1/catalog/products', '/v1/catalog/products/{slug}',
+  '/v1/orders', '/v1/orders/{id}',
+  '/v1/serviceability/check', '/v1/carts/{id}/quote',
   '/v1/carts', '/v1/carts/{id}', '/v1/carts/{id}/items/{line_id}',
+  '/v1/app/layouts/catalogue-visibility', '/v1/admin/content/layouts/catalogue-visibility',
+  '/v1/admin/catalogue/{kind}',
 ];
 const schemas = {};
 

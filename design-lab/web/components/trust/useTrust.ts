@@ -5,7 +5,7 @@
  * motion gating, entry reveal, clamp detection and dialog focus/scroll return.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import { isTrustVisible, parseHiddenTrust, type TrustSectionKey } from '../../lib/trust/visibility';
+import { isTrustVisible, parseHiddenTrust, parseShownTrust, type TrustSectionKey } from '../../lib/trust/visibility';
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
@@ -18,26 +18,31 @@ export function motionAllowed(): boolean {
 }
 
 /**
- * Checked-in visibility plus the review-only `?hide=` override. The override
- * is applied in a layout effect so a hidden section is removed before paint.
- * `withReview` keeps the override on internal trust links.
+ * Checked-in visibility plus the review-only `?hide=` and `?show=` overrides.
+ * They are applied in a layout effect so a hidden section is removed before
+ * paint. `withReview` keeps the overrides on internal trust links.
  */
 export function useTrustVisibility() {
   const [hidden, setHidden] = useState<TrustSectionKey[]>([]);
-  const [hideParam, setHideParam] = useState('');
+  const [shown, setShown] = useState<TrustSectionKey[]>([]);
+  const [review, setReview] = useState('');
   useIsoLayoutEffect(() => {
-    const raw = new URLSearchParams(window.location.search).get('hide');
-    setHidden(parseHiddenTrust(raw));
-    setHideParam(raw ?? '');
+    const q = new URLSearchParams(window.location.search);
+    setHidden(parseHiddenTrust(q.get('hide')));
+    setShown(parseShownTrust(q.get('show')));
+    const keep = new URLSearchParams();
+    if (q.get('hide')) keep.set('hide', q.get('hide')!);
+    if (q.get('show')) keep.set('show', q.get('show')!);
+    setReview(keep.toString());
   }, []);
-  const visible = useCallback((key: TrustSectionKey) => isTrustVisible(key, hidden), [hidden]);
+  const visible = useCallback((key: TrustSectionKey) => isTrustVisible(key, hidden, undefined, shown), [hidden, shown]);
   const withReview = useCallback(
     (href: string) => {
-      if (!hideParam) return href;
+      if (!review) return href;
       const [path, hash] = href.split('#');
-      return `${path}${path.includes('?') ? '&' : '?'}hide=${encodeURIComponent(hideParam)}${hash ? `#${hash}` : ''}`;
+      return `${path}${path.includes('?') ? '&' : '?'}${review}${hash ? `#${hash}` : ''}`;
     },
-    [hideParam],
+    [review],
   );
   return { visible, withReview };
 }

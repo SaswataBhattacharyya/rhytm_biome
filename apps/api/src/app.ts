@@ -11,8 +11,11 @@ import type { Pool } from 'pg';
 import { z } from 'zod';
 import { consentChange, consentQuery, dailyLogInput, date, idempotencyKey, profilePatch, progressQuery } from './daily-contract.js';
 import { CatalogueController, CATALOGUE_POOL, PUBLIC_ROUTE } from './catalogue.js';
+import { AdminCatalogueController } from './admin-catalogue.js';
 import { DailyStore } from './store.js';
 import { CartController } from './cart.js';
+import { OrderController } from './orders.js';
+import { LayoutPublicationController } from './layout-publication.js';
 import { UserId, validated, type IdentityRequest } from './request.js';
 
 export function sessionVerifier(issuer: URL, keySet: JWTVerifyGetKey = createRemoteJWKSet(
@@ -130,7 +133,7 @@ class MeController {
 
 export async function createApp(pool: Pool, verify: ReturnType<typeof sessionVerifier>, webOrigin?: string) {
   @Module({
-    controllers: [MeController, CatalogueController, CartController],
+    controllers: [MeController, CatalogueController, CartController, OrderController, LayoutPublicationController, AdminCatalogueController],
     providers: [
       { provide: CATALOGUE_POOL, useValue: pool },
       { provide: DailyStore, useValue: new DailyStore(pool) },

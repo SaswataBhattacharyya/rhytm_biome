@@ -10,14 +10,20 @@
  *   slow     every read takes 2.5 s (loading states)
  *   error    every read fails (retry stays failing)
  *   flaky    the first read of each resource fails, the retry succeeds
+ *   brokenmedia  gallery data, but the sample kit's image URL fails to load
+ *            (exercises the branded fallback after an image error)
+ *
+ * Relay 09: the sample kit carries an ORIGINAL, labelled synthetic kit
+ * illustration (preview asset `kit-gut`); the gallery scenario adds a second
+ * synthetic kit with no media so the branded fallback shows in the list.
  *
  * Scenarios are selected by review controls only, never by ordinary navigation.
  */
 import supplied from '../catalog-fixture.json';
 import { CatalogError, type CatalogSource } from './source';
-import type { Product, TestType } from './types';
+import type { Media, Product, TestType } from './types';
 
-export const CATALOG_SCENARIOS = ['sample', 'gallery', 'empty', 'slow', 'error', 'flaky'] as const;
+export const CATALOG_SCENARIOS = ['sample', 'gallery', 'empty', 'slow', 'error', 'flaky', 'brokenmedia'] as const;
 export type CatalogScenario = (typeof CATALOG_SCENARIOS)[number];
 export const isCatalogScenario = (v: unknown): v is CatalogScenario => typeof v === 'string' && (CATALOG_SCENARIOS as readonly string[]).includes(v);
 
@@ -63,11 +69,55 @@ export const GALLERY_PREVIEW_PRODUCTS: Product[] = [
   },
 ];
 
+/** Id of the synthetic sample kit in the supplied fixture and the pilot seed. */
+export const SAMPLE_KIT_ID = 'a0000000-0000-4000-8000-000000000001';
+
+/** Original synthetic kit illustration (ASSETS.md, Relay 09). Labelled in the UI as synthetic. */
+export const SAMPLE_KIT_PREVIEW_MEDIA: Media = {
+  id: 'a0000000-0000-4000-8000-0000000000c1',
+  url: `${PREVIEW_MEDIA_SCHEME}kit-gut`,
+  width: 1200,
+  height: 900,
+  alt_text: 'Synthetic illustration of the sample gut kit: a closed kit box, a collection tube and a return pouch',
+};
+
+/** Second synthetic kit without media (gallery / brokenmedia scenarios): shows the branded fallback. */
+export const GALLERY_PREVIEW_TESTS: TestType[] = [
+  {
+    id: 'a0000000-0000-4000-8000-0000000000a1',
+    version_id: 'a0000000-0000-4000-8000-0000000000a2',
+    domain: 'skin',
+    title: 'Skin microbiome kit (synthetic, no image)',
+    specimen_type: 'Skin swab',
+    description: 'A synthetic listing with no media, used to review the branded image fallback.',
+    price_paise: 199900,
+    currency: 'INR',
+    eligibility_summary: 'Eligibility details will be added after review.',
+  },
+];
+
+/**
+ * Preview shim: give the sample kit its synthetic illustration when the
+ * source has no usable media for it (the supplied fixture and the current
+ * pilot seed have none). Any real media in `TestType.media` wins, and every
+ * other kit keeps the branded fallback. Remove once Codex seeds kit media.
+ */
+export function withPreviewKitMedia(t: TestType): TestType {
+  if (t.id !== SAMPLE_KIT_ID) return t;
+  const usable = (t.media ?? []).some((m) => m.url.startsWith(PREVIEW_MEDIA_SCHEME) || /^https?:\/\//.test(m.url));
+  return usable ? t : { ...t, media: [SAMPLE_KIT_PREVIEW_MEDIA] };
+}
+
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 export function createFixtureCatalog(scenario: CatalogScenario = 'sample'): CatalogSource {
-  const tests = (supplied as { tests: TestType[] }).tests;
-  const products = [...(supplied as { products: Product[] }).products, ...(scenario === 'gallery' ? GALLERY_PREVIEW_PRODUCTS : [])];
+  const withGallery = scenario === 'gallery' || scenario === 'brokenmedia';
+  const tests = [...(supplied as { tests: TestType[] }).tests, ...(withGallery ? GALLERY_PREVIEW_TESTS : [])].map((t) =>
+    scenario === 'brokenmedia' && t.id === SAMPLE_KIT_ID
+      ? { ...t, media: [{ ...SAMPLE_KIT_PREVIEW_MEDIA, url: 'https://media.invalid/rb-preview/kit-missing.png' }] }
+      : withPreviewKitMedia(t),
+  );
+  const products = [...(supplied as { products: Product[] }).products, ...(withGallery ? GALLERY_PREVIEW_PRODUCTS : [])];
   const failedOnce = new Set<string>();
   const delay = scenario === 'slow' ? 2500 : 120;
 

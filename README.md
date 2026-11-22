@@ -4,6 +4,15 @@ Rhythm Biome’s website, Android app and shared API pilot. The pilot uses synth
 
 ## Run locally
 
+Install and build the shared API client before checking the design lab.
+
+```sh
+npm ci
+npm run build
+```
+
+Then start the frontend.
+
 ```sh
 cd design-lab
 npm ci
@@ -16,8 +25,8 @@ Run `npm run typecheck`, `npm run lint`, and `npm run web:build` to check the sp
 
 ## Progress
 
-- The website has the interactive microscope, illustrated knowledge cards, and Tests and Products catalogues with individual detail pages.
-- Web includes the Experts directory, homepage testimonials and read-only sample product ratings.
-- Android has a compact Home, catalogue browsing and daily check-ins with offline retry and conflict resolution. Web Progress shows check-ins saved through the same synthetic account.
-- The shared API supports synthetic sign-in, daily check-ins, progress and published catalogue reads. The [API guide](apps/api/README.md) covers local setup, migrations and catalogue seeding.
-- The [sandbox cart API](apps/api/README.md#sandbox-cart) stores one cart per account and supports idempotent add, quantity updates and removal. Next are test-kit imagery and the connected cart interface on both platforms, followed by sandbox checkout.
+- The website has Rhythm Biome’s animated magnifying glass, Tests and Products, sample reports and a signed-in dashboard.
+- Android supports catalogue browsing and daily check-ins with offline retry and conflict resolution. Web Progress shows check-ins from the same synthetic account.
+- The [loopback API](apps/api/README.md) supports sign-in, catalogue reads, account cart, delivery quotes and sandbox orders.
+- The web Admin Hub supports section visibility publishing and read-only Tests, Kits and Products inventory for publishers.
+- [Current status](Rhythm_Biome_Codex_Planning_Pack_v0.4/docs/implementation/STATUS.md) and the [active relay](relay/README.md) describe verification and the next slice.

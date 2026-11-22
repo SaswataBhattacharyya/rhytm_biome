@@ -7,7 +7,8 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CATALOG_SCENARIOS, CATALOG_SECTIONS, type CatalogSectionKey, type ThemePreference } from '@rb-lab/shared';
+import { CART_FAULTS, CATALOG_SCENARIOS, CHECKOUT_FAULTS, ORDER_FAULTS, CATALOG_SECTIONS, type CatalogSectionKey, type ThemePreference } from '@rb-lab/shared';
+import { useCart } from '../src/data/CartProvider';
 import { useCatalog } from '../src/data/CatalogProvider';
 import { useDaily } from '../src/data/DailyProvider';
 import { Button, Card, Chip, Txt, s } from '../src/components/ui';
@@ -55,6 +56,9 @@ export default function Settings() {
         </Txt>
         <Switch label="Reviewer mode" checked={reviewer} onToggle={() => setReviewer(!reviewer)} />
         {reviewer ? <CatalogReviewTools /> : null}
+        {reviewer ? <CartReviewTools /> : null}
+        {reviewer ? <CheckoutReviewTools /> : null}
+        {reviewer ? <OrderReviewTools /> : null}
         <Txt variant="caption" tone="muted">
           Shows synthetic state switchers on Home, Log and Reports, the deliberate empty-card check in Explore, and catalogue fixture scenarios and section switches. For design
           review only; also available with the link rhythmbiome-d0://?reviewer=1.
@@ -151,6 +155,7 @@ function AccountCard() {
               {queue.length} check-in{queue.length > 1 ? 's' : ''} waiting on this device
             </Txt>
           ) : null}
+          <Button label="Your orders" kind="secondary" accessibilityHint="Sandbox orders placed with this account" onPress={() => router.push('/orders')} />
           <Button label="Sign out" kind="secondary" onPress={confirmSignOut} loading={busy} />
         </>
       ) : (
@@ -170,19 +175,87 @@ function AccountCard() {
 
 /** Relay 07 reviewer-only catalogue controls (session only; not in ordinary navigation). */
 function CatalogReviewTools() {
-  const { scenario, setScenario, hidden, toggleHidden } = useCatalog();
+  const { scenario, setScenario, reviewerHidden, toggleHidden, testPreview, setTestPreview, published, publishedMode, checkPublished } = useCatalog();
+  const cur = published.current;
+  const last = published.applied[published.applied.length - 1];
+  const readout = cur
+    ? `Revision ${cur.revision} · ${publishedMode === 'connected' ? 'connected' : 'synthetic fixture'} · from ${published.origin}${published.stale ? ` · last check failed (${published.lastError})` : ''}${
+        last?.propagationMs != null ? ` · applied ${Math.round(last.propagationMs / 1000)} s after publish` : ''
+      }`
+    : published.checking
+      ? 'Checking…'
+      : `Not loaded yet${published.lastError ? ` (${published.lastError})` : ''} · descriptions use the defaults`;
   return (
     <View style={{ gap: 10 }}>
+      <Txt variant="label">Published section visibility (Relay 13)</Txt>
+      <Txt variant="caption" accessibilityLiveRegion="polite">
+        {readout}
+      </Txt>
+      <Button label={published.checking ? 'Checking…' : 'Check published settings now'} kind="secondary" onPress={checkPublished} disabled={published.checking} />
+      <Txt variant="label">Six-test preview (Relay 12)</Txt>
+      <View style={s.row} accessibilityRole="radiogroup" accessibilityLabel="Six-test preview">
+        {(['auto', 'six', 'off'] as const).map((x) => (
+          <Chip key={x} label={x === 'auto' ? 'auto (fixture on)' : x} selected={testPreview === x} onPress={() => setTestPreview(x)} />
+        ))}
+      </View>
       <Txt variant="label">Catalogue fixture scenario</Txt>
       <View style={s.row} accessibilityRole="radiogroup" accessibilityLabel="Catalogue fixture scenario">
         {CATALOG_SCENARIOS.map((x) => (
           <Chip key={x} label={x} selected={(scenario ?? 'sample') === x} onPress={() => setScenario(x === 'sample' ? null : x)} />
         ))}
       </View>
-      <Txt variant="label">Hide optional catalogue sections</Txt>
+      <Txt variant="label">Reviewer override: also hide on this device (session only)</Txt>
       {(Object.keys(CATALOG_SECTIONS) as CatalogSectionKey[]).map((k) => (
-        <Switch key={k} label={`Hide ${CATALOG_SECTIONS[k].name} (${k})`} checked={hidden.includes(k)} onToggle={() => toggleHidden(k)} />
+        <Switch key={k} label={`Hide ${CATALOG_SECTIONS[k].name} (${k})`} checked={reviewerHidden.includes(k)} onToggle={() => toggleHidden(k)} />
       ))}
+    </View>
+  );
+}
+
+/** Relay 09 reviewer-only cart fault (fixture cart only; session only). */
+function CartReviewTools() {
+  const { backend, fault, setFault } = useCart();
+  if (!backend || backend.mode !== 'fixture') return null;
+  return (
+    <View style={{ gap: 10 }}>
+      <Txt variant="label">Cart fixture fault (resets the fixture cart)</Txt>
+      <View style={s.row} accessibilityRole="radiogroup" accessibilityLabel="Cart fixture fault">
+        {CART_FAULTS.map((x) => (
+          <Chip key={x} label={x} selected={fault === x} onPress={() => setFault(x)} />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** Relay 10 reviewer-only checkout fault (fixture checkout only; session only). */
+function CheckoutReviewTools() {
+  const { checkoutBackend, checkoutFault, setCheckoutFault } = useCart();
+  if (!checkoutBackend || checkoutBackend.mode !== 'fixture') return null;
+  return (
+    <View style={{ gap: 10 }}>
+      <Txt variant="label">Checkout fixture fault (clears the shown price)</Txt>
+      <View style={s.row} accessibilityRole="radiogroup" accessibilityLabel="Checkout fixture fault">
+        {CHECKOUT_FAULTS.map((x) => (
+          <Chip key={x} label={x} selected={checkoutFault === x} onPress={() => setCheckoutFault(x)} />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** Relay 11 reviewer-only order fault (fixture orders only; session only). */
+function OrderReviewTools() {
+  const { ordersBackend, orderFault, setOrderFault } = useCart();
+  if (!ordersBackend || ordersBackend.mode !== 'fixture') return null;
+  return (
+    <View style={{ gap: 10 }}>
+      <Txt variant="label">Order fixture fault (resets fixture orders)</Txt>
+      <View style={s.row} accessibilityRole="radiogroup" accessibilityLabel="Order fixture fault">
+        {ORDER_FAULTS.map((x) => (
+          <Chip key={x} label={x} selected={orderFault === x} onPress={() => setOrderFault(x)} />
+        ))}
+      </View>
     </View>
   );
 }

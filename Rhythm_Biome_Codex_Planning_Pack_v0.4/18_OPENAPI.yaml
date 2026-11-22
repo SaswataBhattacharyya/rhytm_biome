@@ -85,6 +85,24 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
       security: []
+  /v1/app/layouts/catalogue-visibility:
+    get:
+      operationId: getCatalogueVisibility
+      tags: [app]
+      security: []
+      responses:
+        '200':
+          description: Current published visibility
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogueVisibilityResponse'
+        '503':
+          description: Temporarily unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/app/layouts/{screen}:
     get:
       operationId: getV1AppLayoutsScreen
@@ -4901,6 +4919,141 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/PrivacyInput'
+  /v1/admin/catalogue/{kind}:
+    get:
+      operationId: listAdminCatalogueInventory
+      tags: [admin]
+      description: Publisher-only inventory including unpublished records. Pilot kit rows represent the existing offer linked to a test.
+      parameters:
+      - name: kind
+        in: path
+        required: true
+        schema:
+          type: string
+          enum: [tests, kits, products]
+      - name: search
+        in: query
+        schema:
+          type: string
+          maxLength: 100
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum: [published, unpublished]
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 50
+      - name: cursor
+        in: query
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 160
+      responses:
+        '200':
+          description: Inventory rows ordered by record ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminCatalogueInventoryResponse'
+        '401':
+          description: Authentication required
+        '403':
+          description: Publishing permission required
+        '422':
+          description: Invalid filters or catalogue kind
+        '503':
+          description: Temporarily unavailable
+  /v1/admin/content/layouts/catalogue-visibility:
+    get:
+      operationId: getCatalogueVisibilityEditor
+      tags: [admin]
+      responses:
+        '200':
+          description: Current published visibility
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogueVisibilityResponse'
+        '503':
+          description: Temporarily unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Publishing permission required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: publishCatalogueVisibility
+      tags: [admin]
+      description: Publish both settings atomically. Retry an uncertain save with the same body and key.
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 128
+          pattern: '^[A-Za-z0-9._:-]+$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CatalogueVisibilityPublish'
+      responses:
+        '200':
+          description: Published revision, or replay of the original save
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogueVisibilityResponse'
+        '503':
+          description: Temporarily unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Publishing permission required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Revision changed or key was used with different settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Invalid visibility settings or idempotency header
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/admin/features/{key}:
     get:
       operationId: getV1AdminFeaturesKey
@@ -5599,6 +5752,74 @@ components:
         - id
         - revision
       unevaluatedProperties: false
+    AdminCatalogueInventoryItem:
+      type: object
+      additionalProperties: false
+      required: [id, title, status, linked_test_id]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        status:
+          type: string
+          enum: [published, unpublished]
+        linked_test_id:
+          type: [string, 'null']
+    AdminCatalogueInventoryResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminCatalogueInventoryItem'
+        meta:
+          type: object
+          additionalProperties: false
+          required: [next_cursor]
+          properties:
+            next_cursor:
+              type: [string, 'null']
+    CatalogueVisibilitySettings:
+      type: object
+      additionalProperties: false
+      required: [test.description, product.description]
+      properties:
+        test.description:
+          type: boolean
+        product.description:
+          type: boolean
+    CatalogueVisibilityPublish:
+      type: object
+      additionalProperties: false
+      required: [base_revision, hidden]
+      properties:
+        base_revision:
+          type: integer
+          minimum: 1
+          maximum: 2147483646
+        hidden:
+          $ref: '#/components/schemas/CatalogueVisibilitySettings'
+    CatalogueVisibilityResponse:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [revision, published_at, hidden]
+          properties:
+            revision:
+              type: integer
+              minimum: 1
+            published_at:
+              type: string
+              format: date-time
+            hidden:
+              $ref: '#/components/schemas/CatalogueVisibilitySettings'
     FeatureConfig:
       type: object
       properties:
@@ -6092,6 +6313,10 @@ components:
           - refunded
         fulfillment_state:
           type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SandboxOrderLine'
         created_at:
           type: string
           format: date-time
@@ -6106,7 +6331,31 @@ components:
       - payment_state
       - fulfillment_state
       - created_at
+      - items
       - revision
+      additionalProperties: false
+    SandboxOrderLine:
+      type: object
+      properties:
+        line_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        option_label:
+          type: string
+        quantity:
+          type: integer
+          minimum: 1
+        final_paise:
+          type: integer
+          minimum: 0
+          format: int64
+      required:
+      - line_id
+      - title
+      - quantity
+      - final_paise
       additionalProperties: false
     PaymentInput:
       type: object

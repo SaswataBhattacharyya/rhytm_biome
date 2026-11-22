@@ -1,12 +1,14 @@
 /**
  * Product detail (Relay 07): manual gallery or brand fallback, price for the
  * selected available size, readable unavailable size, purchase note, optional
- * description (key product.description). Android Back returns to Explore →
- * Products.
+ * description (key product.description); Relay 09 adds Add to cart for the
+ * selected size. Android Back returns to Explore → Products.
  */
 import { useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { defaultSku, formatINR, productDetailSections, skuLabel, spokenINR, visibleSections } from '@rb-lab/shared';
+import { AddToCart, useScreenIntent } from '../../../src/components/cart';
 import { BackRow, PreviewLabel, ProductGallery, PurchaseNote, ReadError, SizePicker, useSelectedSku } from '../../../src/components/catalog';
 import { Banner, Card, Screen, Skeleton, Txt } from '../../../src/components/ui';
 import { useCatalog, useCatalogRead } from '../../../src/data/CatalogProvider';
@@ -16,7 +18,15 @@ export default function ProductDetailScreen() {
   const { hidden } = useCatalog();
   const [state, retry] = useCatalogRead((s) => s.getProduct(String(slug ?? '')), `product:${slug}`);
   const product = state.s === 'ok' ? state.data : null;
-  const [sku, setSku] = useSelectedSku(product?.skus, product ? defaultSku(product)?.id ?? null : null);
+  const path = `/catalog/product/${String(slug ?? '')}`;
+  const [intent, clearIntent] = useScreenIntent(path, (i) => i.item.kind === 'sku' && !!product?.skus.some((x) => x.id === i.item.subject_id));
+  // A size chosen before sign-in comes back selected (confirmed once).
+  const [restoredId, setRestoredId] = useState<string | null>(null);
+  const savedId = intent && product?.skus.find((x) => x.id === intent.item.subject_id && x.available)?.id;
+  useEffect(() => {
+    if (savedId) setRestoredId(savedId);
+  }, [savedId]);
+  const [sku, setSku] = useSelectedSku(product?.skus, restoredId ?? (product ? defaultSku(product)?.id ?? null : null));
   return (
     <Screen header={false}>
       <BackRow label="Products" />
@@ -48,6 +58,13 @@ export default function ProductDetailScreen() {
             </Txt>
           </View>
           {product.skus.length ? <SizePicker skus={product.skus} value={sku?.id ?? null} onChange={setSku} /> : null}
+          <AddToCart
+            item={sku?.available ? { kind: 'sku', subject_id: sku.id, title: product.title, option_label: sku.size_label } : null}
+            unavailableReason={product.skus.some((x) => x.available) ? 'This size is unavailable. Choose another size.' : 'No sizes are available right now.'}
+            returnTo={path}
+            intent={intent}
+            clearIntent={clearIntent}
+          />
           <PurchaseNote />
           {visibleSections(productDetailSections(product), hidden).map((sec) => (
             <Card key={sec.id}>

@@ -8,29 +8,45 @@
  * Review-only URL controls (never linked from navigation):
  *   ?catalog=sample|gallery|empty|slow|error|flaky   fixture scenario
  *   ?hide=test.description,product.description        hide optional sections
+ *   ?testPreview=six|off                               six-test storefront preview
+ *
+ * Relay 12: the six-test preview (Gut, Skin, Vaginal, Infant, Pet, Protein)
+ * is on by default with the fixture catalogue and opt-in (`testPreview=six`)
+ * with the connected one. Preview-only tests can never be added to a cart.
+ *
+ * Relay 13: `hidden` = the PUBLISHED revision's hidden keys (shared
+ * VisibilityProvider) plus, in fixture previews only, the `?hide=` review
+ * override. A connected catalogue always uses the published values. Until
+ * the first published answer arrives the two optional description bodies
+ * are held back, so a hidden description never flashes.
  */
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
+  PUBLISHED_VISIBILITY_KEYS,
   isCatalogScenario,
   parseHiddenSections,
   selectCatalogSource,
   type CatalogSectionKey,
   type CatalogSource,
 } from '@rb-lab/shared';
+import { usePublishedVisibility } from '../publishing/VisibilityProvider';
 
 interface Ctx {
   source: CatalogSource | null;
   hidden: CatalogSectionKey[];
+  /** Show families missing from the active catalogue as preview-only entries. */
+  previewTests: boolean;
   /** Keep ?catalog / ?hide review params on internal catalogue links. */
   withReview: (href: string) => string;
 }
 
-const CatalogCtx = createContext<Ctx>({ source: null, hidden: [], withReview: (h) => h });
+const CatalogCtx = createContext<Ctx>({ source: null, hidden: [], previewTests: false, withReview: (h) => h });
 
 export function CatalogProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<{ source: CatalogSource | null; hidden: CatalogSectionKey[]; review: string }>({
+  const [state, setState] = useState<{ source: CatalogSource | null; hidden: CatalogSectionKey[]; previewTests: boolean; review: string }>({
     source: null,
     hidden: [],
+    previewTests: false,
     review: '',
   });
   useEffect(() => {
@@ -39,18 +55,28 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
     const review = new URLSearchParams();
     if (isCatalogScenario(scenario)) review.set('catalog', scenario);
     if (q.get('hide')) review.set('hide', q.get('hide')!);
+    const tp = q.get('testPreview');
+    if (tp === 'six' || tp === 'off') review.set('testPreview', tp);
+    const source = selectCatalogSource({
+      source: process.env.NEXT_PUBLIC_RB_CATALOG_SOURCE,
+      apiBase: process.env.NEXT_PUBLIC_RB_API_BASE,
+      scenario: isCatalogScenario(scenario) ? scenario : null,
+    });
     setState({
-      source: selectCatalogSource({
-        source: process.env.NEXT_PUBLIC_RB_CATALOG_SOURCE,
-        apiBase: process.env.NEXT_PUBLIC_RB_API_BASE,
-        scenario: isCatalogScenario(scenario) ? scenario : null,
-      }),
-      hidden: parseHiddenSections(q.get('hide')),
+      source,
+      // Review override: fixture previews only. Connected clients use the published values.
+      hidden: source.mode === 'fixture' ? parseHiddenSections(q.get('hide')) : [],
+      previewTests: tp === 'six' || (tp !== 'off' && source.mode === 'fixture'),
       review: review.toString(),
     });
   }, []);
   const withReview = useCallback((href: string) => (state.review ? `${href}${href.includes('?') ? '&' : '?'}${state.review}` : href), [state.review]);
-  return <CatalogCtx.Provider value={{ source: state.source, hidden: state.hidden, withReview }}>{children}</CatalogCtx.Provider>;
+  const published = usePublishedVisibility();
+  const hidden = useMemo<CatalogSectionKey[]>(() => {
+    const pub: CatalogSectionKey[] = !published ? [] : published.settled ? published.hidden : [...PUBLISHED_VISIBILITY_KEYS];
+    return [...new Set([...pub, ...state.hidden])];
+  }, [published, state.hidden]);
+  return <CatalogCtx.Provider value={{ source: state.source, hidden, previewTests: state.previewTests, withReview }}>{children}</CatalogCtx.Provider>;
 }
 
 export const useCatalog = () => useContext(CatalogCtx);

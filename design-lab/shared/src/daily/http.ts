@@ -25,9 +25,19 @@ type GoTrueSession = {
 
 const trim = (u: string) => u.replace(/\/+$/, '');
 
-export function createHttpBackend(cfg: HttpBackendConfig): DailyBackend {
+/**
+ * Shared JSON caller for the synthetic API (daily routes and the sandbox
+ * cart). One place maps transport failures and the `{ error: { code } }`
+ * envelope to DailyError, so every client handles 401 / 409 / 422 alike.
+ */
+export interface ApiCaller {
+  readonly base: string;
+  send(url: string, init: RequestInit): Promise<Response>;
+  call<T>(token: string, method: string, path: string, opts?: { body?: unknown; key?: string }): Promise<T>;
+}
+
+export function createApiCaller(cfg: { apiBase: string; fetch?: typeof fetch; timeoutMs?: number }): ApiCaller {
   const api = trim(cfg.apiBase);
-  const auth = trim(cfg.authBase);
   const doFetch = cfg.fetch ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
   const timeoutMs = cfg.timeoutMs ?? 15000;
 
@@ -70,6 +80,14 @@ export function createHttpBackend(cfg: HttpBackendConfig): DailyBackend {
     if (!res.ok) throw await apiError(res);
     return (await res.json()) as T;
   }
+
+  return { base: api, send, call };
+}
+
+export function createHttpBackend(cfg: HttpBackendConfig): DailyBackend {
+  const api = trim(cfg.apiBase);
+  const auth = trim(cfg.authBase);
+  const { send, call } = createApiCaller(cfg);
 
   async function token(grant: 'password' | 'refresh_token', body: object, onReject: 'invalid_credentials' | 'session_expired') {
     const res = await send(`${auth}/token?grant_type=${grant}`, {

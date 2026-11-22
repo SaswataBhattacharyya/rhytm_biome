@@ -13,7 +13,7 @@ test('local date follows the selected timezone across midnight', () => {
   assert.equal(localDateAt('America/Los_Angeles', instant), '2026-11-18');
 });
 
-test('two signed sessions, durable check-in and sandbox cart', async () => {
+test('two signed sessions with durable check-in, cart, quotes and orders', async ({ mock }) => {
   const databaseUrl = process.env.RB_TEST_DATABASE_URL;
   assert(databaseUrl, 'RB_TEST_DATABASE_URL must point at a disposable migrated database.');
   const issuer = new URL('http://127.0.0.1:54321/auth/v1');
@@ -53,6 +53,8 @@ test('two signed sessions, durable check-in and sandbox cart', async () => {
     }
     const profile = await request('GET', '/v1/me', tokenA);
     assert.equal(profile.body.data.user_id, userA);
+    assert.equal((await request('GET', '/v1/admin/catalogue/tests')).status, 401);
+    assert.equal((await request('GET', '/v1/admin/catalogue/tests', tokenA)).status, 403);
     assert.equal(profile.headers['cache-control'], 'private, no-store');
     assert.equal((await request('PATCH', '/v1/me', tokenA, { base_revision: 1, user_id: userB })).status, 422);
     assert.equal((await request('PATCH', '/v1/me', tokenA, { base_revision: 1, display_name: 'Synthetic' })).body.data.revision, 2);
@@ -109,6 +111,32 @@ test('two signed sessions, durable check-in and sandbox cart', async () => {
     assert.equal((await request('GET', cartUrl, tokenB)).status, 404);
     assert.equal((await request('PUT', skuLine, tokenB, skuItem, 'cart-other')).status, 404);
     assert.deepEqual((await request('POST', '/v1/carts', tokenB, undefined, 'cart-open-b')).body.data.items, []);
+    const quoteUrl = cartUrl + '/quote';
+    const quoteRequest = {
+      delivery_address_id: 'd0000000-0000-4000-8000-000000000001', currency: 'INR', cart_revision: 3,
+    };
+    const shippingUrl = '/v1/serviceability/check';
+    assert.equal((await request('POST', shippingUrl, undefined, { postal_code: '560001' })).status, 401);
+    assert.equal((await request('POST', shippingUrl, tokenA, { postal_code: 'bad' })).status, 422);
+    assert.equal((await request('POST', shippingUrl, tokenB, { postal_code: '560001', cart_id: opened.body.data.id })).status, 404);
+    assert.equal((await request('POST', shippingUrl, tokenA, { postal_code: '110001' })).body.data.serviceable, false);
+    assert.deepEqual((await request('POST', shippingUrl, tokenA, { postal_code: '560001', cart_id: opened.body.data.id })).body.data,
+      { serviceable: true, cod_eligible: false, eta_days: 3, reason: null });
+    assert.equal((await request('POST', quoteUrl, tokenB, quoteRequest, 'quote-other-cart')).status, 404);
+    assert.equal((await request('POST', quoteUrl, tokenA, { ...quoteRequest, cart_revision: 2 }, 'quote-stale')).body.error.code, 'REVISION_CONFLICT');
+    assert.equal((await request('POST', quoteUrl, tokenA, { ...quoteRequest, delivery_address_id: randomUUID() }, 'quote-invalid-address')).status, 404);
+    const quote = await request('POST', quoteUrl, tokenA, quoteRequest, 'cart-quote-first');
+    assert.equal(quote.status, 200);
+    assert.equal(quote.body.data.subtotal_paise, 269800);
+    assert.equal(quote.body.data.shipping_paise, 9900);
+    assert.equal(quote.body.data.total_paise, 279700);
+    assert.equal(quote.body.data.cart_revision, 3);
+    assert.deepEqual(quote.body.data.eligible_methods, []);
+    assert.deepEqual(quote.body.data.allocations.map((line: { final_paise: number }) => line.final_paise), [249900, 19900]);
+    assert(Date.parse(quote.body.data.expires_at) > Date.now());
+    assert.deepEqual((await request('POST', quoteUrl, tokenA, quoteRequest, 'cart-quote-first')).body, quote.body);
+    assert.equal((await request('POST', quoteUrl, tokenA, { ...quoteRequest, cart_revision: 2 }, 'cart-quote-first')).body.error.code, 'IDEMPOTENCY_CONFLICT');
+
     const [qtyA, qtyB] = await Promise.all([
       request('PUT', skuLine, tokenA, { ...skuItem, base_revision: 3, quantity: 2 }, 'cart-qty-a'),
       request('PUT', skuLine, tokenA, { ...skuItem, base_revision: 3, quantity: 3 }, 'cart-qty-b'),
@@ -141,6 +169,49 @@ test('two signed sessions, durable check-in and sandbox cart', async () => {
     assert.equal(removed.status, 200);
     assert.equal(removed.body.data.items.length, 1);
     assert.deepEqual((await request('DELETE', testLine + '?base_revision=4', tokenA, undefined, 'cart-remove')).body, removed.body);
+    const ordersUrl = '/v1/orders';
+    const oldOrder = { quote_id: quote.body.data.id, quote_revision: 1, payment_method: 'online' };
+    assert.equal((await request('POST', ordersUrl, undefined, oldOrder, 'order-guest')).status, 401);
+    assert.equal((await request('POST', ordersUrl, tokenB, oldOrder, 'order-foreign-quote')).status, 404);
+    assert.equal((await request('POST', ordersUrl, tokenA, oldOrder, 'order-stale-cart')).body.error.code, 'REVISION_CONFLICT');
+    const price = await request('POST', quoteUrl, tokenA, { ...quoteRequest, cart_revision: 5 }, 'cart-new-price');
+    assert.equal(price.status, 200);
+    const otherPrice = await request('POST', quoteUrl, tokenA, { ...quoteRequest, cart_revision: 5 }, 'cart-other-price');
+    assert.equal(otherPrice.status, 200);
+    const orderInput = { ...oldOrder, quote_id: price.body.data.id };
+    assert.equal((await request('POST', ordersUrl, tokenA, { ...orderInput, quote_revision: 2 }, 'order-stale-quote')).body.error.code, 'QUOTE_REVISION_CONFLICT');
+    assert.equal((await request('POST', ordersUrl, tokenA, { ...orderInput, payment_method: 'cod' }, 'order-cod')).status, 422);
+    const [order, orderRetry] = await Promise.all([
+      request('POST', ordersUrl, tokenA, orderInput, 'order-place'),
+      request('POST', ordersUrl, tokenA, orderInput, 'order-place-second-key'),
+    ]);
+    assert.equal(order.status, 201);
+    assert.deepEqual(orderRetry.body, order.body);
+    assert.deepEqual((await request('POST', ordersUrl, tokenA, orderInput, 'order-place')).body, order.body);
+    assert.equal((await request('POST', ordersUrl, tokenA, oldOrder, 'order-place')).body.error.code, 'IDEMPOTENCY_CONFLICT');
+    assert.equal(order.body.data.payment_state, 'pending');
+    assert.equal(order.body.data.fulfillment_state, 'sandbox_only');
+    assert.equal(order.body.data.total_paise, price.body.data.total_paise);
+    assert.equal(order.body.data.items[0].option_label, 'Small');
+    assert.equal(order.body.data.items[0].final_paise, price.body.data.subtotal_paise);
+    const orderUrl = ordersUrl + '/' + order.body.data.id;
+    assert.deepEqual((await request('GET', orderUrl, tokenA)).body, order.body);
+    assert.equal((await request('GET', orderUrl, tokenB)).status, 404);
+    assert.deepEqual((await request('GET', ordersUrl, tokenB)).body.data, []);
+    assert.deepEqual((await request('GET', ordersUrl, tokenA)).body.data, [order.body.data]);
+    assert.equal((await request('GET', ordersUrl + '?cursor=' + order.body.data.id, tokenB)).status, 422);
+    mock.timers.enable({ apis: ['Date'], now: Date.parse(otherPrice.body.data.expires_at) + 1000 });
+    try {
+      const currentToken = await sign(userA);
+      const expired = await request('POST', ordersUrl, currentToken, { ...orderInput, quote_id: otherPrice.body.data.id }, 'order-expired');
+      assert.equal(expired.body.error.code, 'QUOTE_EXPIRED');
+      assert.deepEqual((await request('POST', ordersUrl, currentToken, orderInput, 'order-recover-after-expiry')).body, order.body);
+    } finally {
+      mock.timers.reset();
+    }
+    assert.deepEqual((await request('GET', cartUrl, tokenA)).body.data, { id: opened.body.data.id, revision: 6, currency: 'INR', items: [] });
+    assert.equal((await request('POST', quoteUrl, tokenA, { ...quoteRequest, cart_revision: 6 }, 'cart-quote-empty')).body.error.code, 'EMPTY_CART');
+
     const clientAPI = createDailyClient(await app.getUrl(), () => tokenA);
     const { data, response } = await clientAPI.GET('/v1/me/progress', { params: { query: range } });
     assert.equal(response.status, 200);

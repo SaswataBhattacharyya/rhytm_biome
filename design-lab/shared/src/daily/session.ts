@@ -85,6 +85,21 @@ export class SessionManager {
   }
 
   /**
+   * Adopt a session completed by another sign-in method (Relay 09: the Google
+   * reviewer fixture today; Codex's PKCE code exchange later). Same
+   * persistence and listeners as password sign-in, so account scoping and
+   * sign-out behave identically. A different account replaces the current one
+   * (its local data is wiped first through onSignedOut).
+   */
+  async adoptSession(s: AuthSession): Promise<AuthSession> {
+    const prev = this.st.userId;
+    if (prev && prev !== s.userId) await this.onSignedOut?.(prev);
+    await this.persist(s);
+    this.set({ status: 'signedIn', session: s, userId: s.userId, email: s.email });
+    return s;
+  }
+
+  /**
    * Sign out: invalidate the refresh token (best effort), clear the stored
    * session and wipe the user's local data through onSignedOut.
    */

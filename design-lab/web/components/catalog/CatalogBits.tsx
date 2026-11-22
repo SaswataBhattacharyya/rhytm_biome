@@ -45,14 +45,6 @@ export function NotFound({ what, href, back }: { what: string; href: string; bac
   );
 }
 
-export function BackLink({ href, children }: { href: string; children: string }) {
-  return (
-    <Link href={href} className="catalog-back">
-      <span aria-hidden="true">←</span> {children}
-    </Link>
-  );
-}
-
 export function ListSkeleton({ rows = 2 }: { rows?: number }) {
   return (
     <div className="catalog-skeleton" aria-busy="true" aria-label="Loading">

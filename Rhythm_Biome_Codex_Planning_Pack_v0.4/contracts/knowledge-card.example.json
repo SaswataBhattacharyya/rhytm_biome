@@ -1,0 +1,19 @@
+{
+  "key": "hairy_sphere_demo",
+  "locale": "en",
+  "kind": "microbe_explainer",
+  "title": "Meet this illustrated microbe",
+  "summary": "Illustrative placeholder \u2014 content to be added and reviewed.",
+  "illustration": {
+    "ref": "hairy_sphere",
+    "alt": "Stylized round microbe with fine surface projections"
+  },
+  "blocks": [
+    {
+      "type": "paragraph",
+      "text": "Placeholder only. Approved explanations and sources will be added later. This illustration does not identify a species."
+    }
+  ],
+  "is_placeholder": true,
+  "sources": []
+}

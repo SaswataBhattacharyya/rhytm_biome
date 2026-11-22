@@ -1,0 +1,118 @@
+import { randomUUID } from 'node:crypto';
+import { Body, ConflictException, Controller, Get, Headers, Inject, NotFoundException, Param, Post, Query, UnprocessableEntityException } from '@nestjs/common';
+import type { components } from '@rb/api-client';
+import { z } from 'zod';
+import { idempotencyKey } from './daily-contract.js';
+import { UserId, validated } from './request.js';
+import { DailyStore } from './store.js';
+
+type Order = components['schemas']['Order'];
+type Quote = components['schemas']['Quote'];
+type Cart = components['schemas']['Cart'];
+
+const uuid = z.uuid();
+const orderInput = z.object({
+  quote_id: uuid,
+  quote_revision: z.number().int().min(1).max(2147483647),
+  payment_method: z.literal('online'),
+}).strict();
+const orderQuery = z.object({
+  cursor: uuid.optional(),
+  limit: z.string().regex(/^[1-9][0-9]{0,2}$/).transform(Number).pipe(z.number().max(100)).optional(),
+}).strict();
+
+@Controller('v1/orders')
+export class OrderController {
+  constructor(@Inject(DailyStore) private readonly store: DailyStore) {}
+
+  @Post()
+  async create(@UserId() user: string, @Headers('idempotency-key') header: unknown, @Body() body: unknown) {
+    const key = validated(idempotencyKey, header);
+    const input = validated(orderInput, body);
+    const data = await this.store.forUser(user, client => this.store.mutateOnce(
+      client, user, 'order_create', key, input, async (): Promise<Order> => {
+        const { rows: [source] } = await client.query<{ cart_id: string; document: Quote }>(
+          'select cart_id, document from rb_private.sandbox_quotes where user_id = $1 and id = $2',
+          [user, input.quote_id],
+        );
+        if (!source) throw new NotFoundException({ code: 'QUOTE_NOT_FOUND', message: 'Request a new checkout quote.' });
+        const { document: quote, cart_id: cartId } = source;
+        if (input.quote_revision !== quote.revision) {
+          throw new ConflictException({ code: 'QUOTE_REVISION_CONFLICT', message: 'Review a new checkout quote.' });
+        }
+        const { rows: [prior] } = await client.query<{ document: Order }>(
+          'select document from rb_private.sandbox_orders where user_id = $1 and quote_id = $2',
+          [user, quote.id],
+        );
+        if (prior) return prior.document;
+        if (Date.parse(quote.expires_at) <= Date.now()) {
+          throw new ConflictException({ code: 'QUOTE_EXPIRED', message: 'Request a new price before placing the order.' });
+        }
+        const { rows: [cart] } = await client.query<Pick<Cart, 'revision' | 'items'>>(
+          'select revision, items from rb_private.sandbox_carts where user_id = $1 and id = $2',
+          [user, cartId],
+        );
+        if (!cart || cart.revision !== quote.cart_revision || cart.items.length === 0) {
+          throw new ConflictException({ code: 'REVISION_CONFLICT', message: 'Review the latest cart before placing the order.' });
+        }
+
+        const createdAt = new Date().toISOString();
+        const id = randomUUID();
+        const items = cart.items.map(({ line_id, title, option_label, quantity }) => {
+          const allocation = quote.allocations.find(item => item.line_id === line_id);
+          if (!allocation) throw new Error('Missing quote allocation.');
+          return { line_id, title, option_label, quantity, final_paise: allocation.final_paise };
+        });
+        const order: Order = {
+          id, order_number: 'SB-' + id.toUpperCase(), created_at: createdAt,
+          total_paise: quote.total_paise, currency: quote.currency, payment_state: 'pending',
+          fulfillment_state: 'sandbox_only', revision: 1, items,
+        };
+        await client.query(
+          'insert into rb_private.sandbox_orders (id, user_id, quote_id, created_at, document) values ($1, $2, $3, $4, $5)',
+          [id, user, quote.id, createdAt, JSON.stringify(order)],
+        );
+        await client.query(
+          "update rb_private.sandbox_carts set items = '[]'::jsonb, revision = revision + 1 where user_id = $1 and id = $2",
+          [user, cartId],
+        );
+        return order;
+      },
+    ));
+    return { data };
+  }
+
+  @Get()
+  async list(@UserId() user: string, @Query() query: unknown) {
+    const { cursor, limit = 25 } = validated(orderQuery, query);
+    return this.store.forUser(user, async client => {
+      if (cursor) {
+        const marker = await client.query('select id from rb_private.sandbox_orders where user_id = $1 and id = $2', [user, cursor]);
+        if (!marker.rowCount) throw new UnprocessableEntityException('Invalid order history cursor.');
+      }
+      const { rows } = await client.query<{ id: string; document: Order }>(
+        `select id, document from rb_private.sandbox_orders
+         where user_id = $1 and ($2::uuid is null or (created_at, id) < (
+           select created_at, id from rb_private.sandbox_orders where user_id = $1 and id = $2
+         )) order by created_at desc, id desc limit $3`,
+        [user, cursor ?? null, limit + 1],
+      );
+      return {
+        data: rows.slice(0, limit).map(row => row.document),
+        meta: { next_cursor: rows.length > limit ? rows[limit - 1]!.id : null },
+      };
+    });
+  }
+
+  @Get(':id')
+  async get(@UserId() user: string, @Param('id') id: string) {
+    const orderId = validated(uuid, id);
+    return this.store.forUser(user, async client => {
+      const { rows: [order] } = await client.query<{ document: Order }>(
+        'select document from rb_private.sandbox_orders where user_id = $1 and id = $2', [user, orderId],
+      );
+      if (!order) throw new NotFoundException('Order not found.');
+      return { data: order.document };
+    });
+  }
+}

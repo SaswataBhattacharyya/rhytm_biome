@@ -47,7 +47,7 @@ export default function ReportsScreen() {
           <MicrobeSpot />
           <Txt variant="title">No reports yet</Txt>
           <Txt tone="muted">After your sample is analysed and reviewed, your report appears here.</Txt>
-          <Button label="Explore tests" onPress={() => router.push('/explore')} />
+          <Button label="Explore tests" onPress={() => router.push({ pathname: '/explore', params: { section: 'tests' } })} />
         </Card>
       ) : null}
       {!loading && state === 'processing' ? (

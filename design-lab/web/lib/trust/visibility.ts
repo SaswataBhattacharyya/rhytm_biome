@@ -21,10 +21,15 @@ export const TRUST_SECTIONS = {
 
 export type TrustSectionKey = keyof typeof TRUST_SECTIONS;
 
-/** Checked-in preview defaults: true = shown. */
+/**
+ * Checked-in defaults: true = shown. Relay 12 (plans 35/36): the public
+ * Experts preview and directory are hidden by default until approved expert
+ * content is published; the review-only `?show=` override turns them on for
+ * a preview session.
+ */
 export const TRUST_VISIBILITY: Readonly<Record<TrustSectionKey, boolean>> = {
-  'home.experts': true,
-  'experts.directory': true,
+  'home.experts': false,
+  'experts.directory': false,
   'home.testimonials': true,
   'product.ratings_reviews': true,
 };
@@ -41,6 +46,10 @@ export function parseHiddenTrust(raw: string | null | undefined): TrustSectionKe
   return [...new Set(raw.split(',').map((s) => s.trim()).filter(isTrustSectionKey))];
 }
 
-export function isTrustVisible(key: TrustSectionKey, hidden: readonly TrustSectionKey[] = [], config = TRUST_VISIBILITY): boolean {
-  return config[key] !== false && !hidden.includes(key);
+/** Review-only `?show=` override for sections that are off by default (e.g. `?show=home.experts,experts.directory`). */
+export const parseShownTrust = parseHiddenTrust;
+
+export function isTrustVisible(key: TrustSectionKey, hidden: readonly TrustSectionKey[] = [], config = TRUST_VISIBILITY, shown: readonly TrustSectionKey[] = []): boolean {
+  if (hidden.includes(key)) return false;
+  return config[key] !== false || shown.includes(key);
 }

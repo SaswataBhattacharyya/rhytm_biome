@@ -2,7 +2,7 @@
  * Native D0 UI primitives. Opaque, stable surfaces; one primary action per screen.
  * Every interactive element has a role, label and ≥48dp target.
  */
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, type ReactNode, type Ref } from 'react';
 import {
   ActivityIndicator,
@@ -21,6 +21,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { radii } from '@rb-lab/shared';
 import { F, useAppTheme } from '../theme/ThemeProvider';
+import { HeaderAccountButton } from './HeaderAccount';
+import { HeaderCartButton } from './HeaderCart';
 
 // ------------------------------------------------------------------ text
 
@@ -215,20 +217,12 @@ export function Logo({ height = 32 }: { height?: number }) {
 }
 
 export function AppHeader() {
-  const { colors } = useAppTheme();
   return (
     <View style={s.header}>
       <Logo height={32} />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Profile and display settings"
-        onPress={() => router.push('/settings')}
-        style={({ pressed }) => [s.avatar, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }, pressed && { opacity: 0.8 }]}
-      >
-        <Txt variant="bodyStrong" tone="secondary">
-          D
-        </Txt>
-      </Pressable>
+      <View style={{ flex: 1 }} />
+      <HeaderCartButton />
+      <HeaderAccountButton />
     </View>
   );
 }
@@ -363,7 +357,6 @@ export function ListRow({
 export const s = StyleSheet.create({
   screen: { paddingHorizontal: 16, gap: 14 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 52 },
-  avatar: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
   button: { minHeight: 48, borderRadius: radii.control, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
   chip: { minHeight: 48, borderRadius: radii.pill, paddingHorizontal: 16, borderWidth: 1.5, flexDirection: 'row', alignItems: 'center', gap: 8 },
   chipDot: { width: 8, height: 8, borderRadius: 4 },

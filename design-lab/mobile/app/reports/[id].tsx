@@ -3,13 +3,14 @@
  * placeholders. No values, no charts with invented data, no interpretation,
  * no PDF. Measured vs self-reported sections are labelled with text + icon.
  */
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { REPORT_LAYOUT, REPORT_LAYOUT_SECTIONS, reportPalettes } from '@rb-lab/shared';
 import { Icon } from '../../src/components/art';
 import { Banner, Button, Card, Txt } from '../../src/components/ui';
+import { backOrReplace } from '../../src/navigation/back';
 import { useAppTheme } from '../../src/theme/ThemeProvider';
 
 const SOURCE_LABEL = { measured: 'Lab-measured', selfReported: 'Self-reported', method: 'Method' } as const;
@@ -25,7 +26,7 @@ export default function ReportDetail() {
     return (
       <View style={{ flex: 1, padding: 20, gap: 16, backgroundColor: colors.canvas }}>
         <Banner tone="danger" title="Report not available" body="This report doesn't exist or isn't yours (synthetic check)." />
-        <Button label="Back to Reports" onPress={() => router.back()} />
+        <Button label="Back to Reports" onPress={() => backOrReplace('/reports')} />
       </View>
     );
   }

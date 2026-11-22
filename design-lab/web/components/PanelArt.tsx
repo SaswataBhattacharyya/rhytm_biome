@@ -1,8 +1,9 @@
 /**
- * Original small outline illustrations for the four service panels.
+ * Original small outline illustrations for the homepage panels.
  * currentColor = line colour; --panel-accent = fill accent.
+ * Relay 12 adds `products` (a lidded jar beside a small pouch).
  */
-type ArtKind = 'kit' | 'reports' | 'log' | 'progress';
+type ArtKind = 'kit' | 'reports' | 'log' | 'progress' | 'products';
 
 export function PanelArt({ kind }: { kind: ArtKind }) {
   const common = {
@@ -46,6 +47,16 @@ export function PanelArt({ kind }: { kind: ArtKind }) {
           <path d="M14 30 H58 M26 12 V22 M46 12 V22" />
           <circle cx="36" cy="44" r="8" fill="var(--panel-accent)" />
           <path d="M32 44 L35 47 L40.5 41" />
+        </svg>
+      );
+    case 'products':
+      return (
+        <svg {...common}>
+          <rect x="16" y="26" width="26" height="34" rx="6" />
+          <path d="M19 26 V20 H39 V26" />
+          <rect x="21" y="36" width="16" height="12" rx="2" fill="var(--panel-accent)" />
+          <path d="M46 34 Q46 30 50 30 H56 Q60 30 60 34 V58 Q60 60 58 60 H48 Q46 60 46 58 Z" />
+          <path d="M49 30 V26 Q53 23 57 26 V30" strokeWidth="1.4" />
         </svg>
       );
     case 'progress':

@@ -9,6 +9,7 @@
 import Link from 'next/link';
 import { useEffect } from 'react';
 import { EXPERTS, type Expert } from '../../lib/trust/fixtures';
+import { BackLink } from '../BackLink';
 import { ReadMoreDialog } from './ReadMoreDialog';
 import { ExpertCard, ExpertFull } from './TrustCards';
 import { useReadMore, useTrustVisibility } from './useTrust';
@@ -38,6 +39,7 @@ export function ExpertsDirectory() {
   }
   return (
     <article className="experts-page">
+      <BackLink href={withReview('/')}>Back to home</BackLink>
       <header className="experts-head">
         <p className="eyebrow">Experts</p>
         <h1>The people behind the method</h1>
@@ -54,8 +56,7 @@ export function ExpertsDirectory() {
         ))}
       </ul>
       <p className="fineprint">
-        Expert profiles describe roles and educational perspectives. They are not customer testimony and make no clinical claims.{' '}
-        <Link href={withReview('/')}>Back to home</Link>
+        Expert profiles describe roles and educational perspectives. They are not customer testimony and make no clinical claims.
       </p>
       <ReadMoreDialog open={item !== null} onClose={close} kicker="Expert · synthetic sample" title={item?.name ?? ''}>
         {item ? <ExpertFull expert={item} /> : null}

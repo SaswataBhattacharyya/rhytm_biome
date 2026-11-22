@@ -2,5 +2,5 @@
 import { SpecimenLog } from '../src/components/SpecimenLog';
 
 export default function LogSpecimenScreen() {
-  return <SpecimenLog />;
+  return <SpecimenLog showBack />;
 }

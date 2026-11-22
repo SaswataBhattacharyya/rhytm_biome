@@ -18,6 +18,15 @@ export const FIXTURE_ACCOUNTS = [
   { email: 'ben.fixture@example.test', userId: '00000000-0000-4000-8000-00000000b0e0', name: 'Ben (fixture)' },
 ] as const;
 
+/**
+ * Relay 13: synthetic staff account for the Admin Hub preview. It signs in
+ * like the others, but publishing access is decided by the SERVICE
+ * (createVisibilityFixture's publisher list), never by the client. Kept out
+ * of FIXTURE_ACCOUNTS so customer sign-in hints never mention staff.
+ */
+export const FIXTURE_STAFF_ACCOUNT = { email: 'staff.fixture@example.test', userId: '00000000-0000-4000-8000-0000005a7aff', name: 'Sam (fixture staff)' } as const;
+const SIGN_IN_ACCOUNTS = [...FIXTURE_ACCOUNTS, FIXTURE_STAFF_ACCOUNT];
+
 interface UserState {
   profile: Profile;
   consent: 'grant' | 'revoke' | null;
@@ -47,6 +56,14 @@ export interface FixtureBackend extends DailyBackend {
   /** Expire every access token now. */
   expireAccessTokens(): void;
   serverLog(userId: string, localDate: string): DailyLog | null;
+  /** Account behind a fixture access token (throws unauthorized like the API). Used by the fixture cart. */
+  userIdFor(accessToken: string): string;
+  /**
+   * Reviewer-fixture stand-in for a completed provider sign-in (Google
+   * preview, Relay 09). Issues a session for a fixture account without a
+   * password. Not available on the connected adapter.
+   */
+  providerSession(email: string): Promise<AuthSession>;
 }
 
 let seq = 0;
@@ -118,9 +135,19 @@ export function createFixtureBackend(opts: Partial<FixtureControls> & { timezone
     label: 'in-memory fixture',
     controls,
     stats,
-    async signIn(email, password) {
+    userIdFor(token) {
+      return who(token).profile.user_id;
+    },
+    async providerSession(email) {
       await net();
       const acct = FIXTURE_ACCOUNTS.find((a) => a.email === email.trim().toLowerCase());
+      if (!acct) throw new DailyError('invalid_credentials', 'No fixture account for that provider identity.', 400);
+      state(acct.userId);
+      return issue(acct.userId, acct.email);
+    },
+    async signIn(email, password) {
+      await net();
+      const acct = SIGN_IN_ACCOUNTS.find((a) => a.email === email.trim().toLowerCase());
       if (!acct || password !== FIXTURE_PASSWORD) {
         throw new DailyError('invalid_credentials', 'That email and password don’t match a synthetic account.', 400);
       }

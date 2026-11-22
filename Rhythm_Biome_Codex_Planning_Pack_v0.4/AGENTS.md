@@ -1,0 +1,40 @@
+# Rhythm Biome — Instructions for Codex / coding agents
+
+Start at `00_README.md`, then current refinement files `29`–`32`, followed by `21_IMPLEMENTATION_AND_QA.md`. This is a planning repository, not an existing app. Preserve original specifications; v0.3 detailed files 15–22 and v0.4 targeted additions 23–28 and explicit change logs take precedence over conflicting older prose. User brand assets and approved clinical/business policies take precedence. Do not copy Clovia code/assets or Duolingo characters. If reference code/assets are separately provided, inspect rights and use only authorized materials.
+
+1. Inspect repo and existing assets. Produce an implementation task checklist referencing F01–F15, dependencies, blockers and acceptance tests; write ADRs for assumptions. Default to TypeScript monorepo Expo + Next + NestJS/Fastify + worker + local Supabase. Do not create multiple competing backend services. Verify compatible versions before lock; pin lockfile.
+2. Build one vertical slice at a time; lead with F01 then F02/F03. Each slice includes API contracts, migration, RLS/auth, UI, admin functionality as relevant, tests and synthetic seed. Work in small reviewable commits; update progress and test evidence. No production deployment without explicit owner approval.
+3. Treat `18_OPENAPI.yaml` as core starter, not full final contract. Expand each planned route before code generation; validate schema/examples and regenerate typed clients. Use same API for website and app. No mobile/website direct domain table reads/writes. Supabase Auth exception only; signed asset transfer for authorized objects. No new duplicate endpoint synonyms; note migrations and compatibility.
+4. Feature module boundaries, typed repository/provider ports, no global monolithic state, no unnecessary SDK dependency. Public config can select supported components; no arbitrary remote executable code. Feature flags default false for ads/professionals/media; server enforcement plus hidden client routes and no native SDK startup.
+5. Store health metadata, answers, versions, reports, logs properly in Supabase; private encrypted cache bounded, offline drafts/logs only, typed sync/idempotency and conflicts. No insecure fallback or plaintext sensitive storage. Never log PHI, access tokens, secrets, card data or raw audio. Always validate user/role, owner, state and requested action. Clinical output review mandatory; no guessed metrics or claims.
+6. Provider adapters use fake local/CI by default. No real keys, live charges, WhatsApp sends, sample pickup or external health data transfers in tests. `.env.example` placeholders; actual keys through approved secret store and Admin Hub write-only workflow. COD separated from capture and settlement. Payment state only verified backend. Carrier tracking only verified evidence; lab transport requires separate approval.
+7. Run and report lint, types, unit, contract, migration, integration and E2E as appropriate per slice, plus performance on release build before claiming speed or size. Stop on security failures, do not disable tests to pass. Report measured figures, gaps and blockers; do not fabricate passing tests. Deploy only after release gates in 21. Document local run commands and changes.
+
+If owner inputs are missing, use synthetic fixtures, explicitly mark placeholder branding/clinical content and continue unblocked foundation work. Do not invent real prices, clinical thresholds, medical advice, legal policies, bank details, vendor keys or consent text. AI may propose actions only through scoped tools, purchases/clinical submissions confirmed by user. When two docs conflict, follow latest decision record or ask owner for high-risk unresolved decisions. Never silently weaken protections.
+
+
+## v0.4 mandatory refinement step
+
+Before implementation read `23_EXISTING_REPOSITORY_AUDIT.md` through `28_REPOSITORY_STRUCTURE_AND_GIT_WORKFLOW.md` and complete R0 in 28. Target `SaswataBhattacharyya/rhytm_biome`; use `sol_rasa` and `Portfolio_ricky` as authorised read-only references outside target. Record pinned commits, exact paths and reuse ledger; never copy whole repositories, data, credentials, auth bypass, generated files or incompatible provider logic. Do not alter or deploy reference repos. If repo access or source unavailable, document blocker and use clean implementation. The missing landscape is not a verified GSAP/Three.js implementation.
+
+Refine the plan and reconcile schema/API details before implementation; add REF-01–10 tests to relevant slices. Use worker-based versioned publishing (no rebuild on ordinary edits), persisted provider-operation recovery and safe reconciliation. Maintain one shared backend and Supabase; no Django or filesystem catalogue migration merely because source uses those. Keep 3D website module optional and route-isolated, no native 3D dependency; original brand/motion assets only. WEB-01–03 are optional independent tracks, not blockers for core launch. Record owner decisions and measured—not assumed—performance.
+
+When moving numbered docs into `docs/`, update AGENTS paths accordingly; keep this file at repository root.
+
+## v0.5 owner handoff and precedence
+
+The latest owner request assigns website and phone frontend design/implementation to Claude and backend/contracts to Codex. Read root CLAUDE.md when acting as Claude. Files 29–32 supersede conflicting prior UI/motion, source-availability and delivery language. 29 is the original microscope art brief; latest 34 supersedes its all-scroll fixed-scale rule with expansion then modest enlargement, roaming lens, knowledge interactions and customer-page ambient motion; blended/reappearing navbar; light/dark/System. 30 owns sequence and responsibilities. Use a bounded D0 design specimen with typed synthetic fixtures, then integrate vertical slices; do not build the entire product as disconnected mocks. This is a proposed phase refinement, not a waiver of F01–F15 release gates. Shared scaffold and contracts must be coordinated without parallel competing backends.
+
+Brand and both reference sources are now local; remote pins and approved synthetic clinical/business fixtures are still pending. Do not ask for already-supplied brand files. Do not upload the assets directory or real report PDFs to Claude. No external message/upload is implied by preparing this handoff. Maintain docs/implementation/STATUS.md and actual test evidence; no claim of native success based on a loading screen.
+
+## Active relay — latest owner instruction
+
+The owner now requests actual Claude/Codex collaboration and testing, with milestones for their advice and guided manual tests. Follow 33 and the active relay packet. The earlier planning-only/no-dispatch statements describe the prior review; they do not cancel this new authorized scope. Claude still owns frontends, Codex backend. For Relay 01 Claude owns only the isolated design-lab manifests/lockfile and result; final shared scaffold remains coordinated by Codex. Stop at M1 for reviewed visual direction before broad implementation. Never claim direct Claude access or successful dispatch without evidence.
+
+## Relay 01 revision 2 — cloud source authoring
+
+The owner relayed that Claude has file tools but no host shell. Local Code is now optional: Claude authors Next.js/Expo source, Codex resolves dependencies/lockfile and runs host build/browser/adb checks after handoff. This supersedes the earlier D0 lockfile ownership and local-Code-only text. Unavailable tools must not block independent source authoring. BLOCKED/PARTIAL_SOURCE/SOURCE_READY reports never imply M1 approval. Follow current relay/01_CLAUDE_TASK.md.
+
+## Latest owner clarification / Relay 04
+
+Read the Relay 04 section of 34 and ../relay/04_CLAUDE_TASK.md for the active fullscreen and Android polish. Four microbe morphologies do not limit instance count. M1 includes the revised realm and selectable knowledge placeholders. Codex now owns resolved manifests/lockfile/runtime fixes; Claude frontend work must preserve them. No real content API is deployed; use the design-time contract and replaceable fixture adapter.

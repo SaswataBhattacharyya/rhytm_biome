@@ -35,4 +35,4 @@ export interface CatalogSource {
 /** Copy shown in browse and detail flows while the catalogue is a sandbox preview. */
 export const PREVIEW_LABEL = 'Preview · sample items and prices';
 export const PILOT_PURCHASE_NOTE =
-  'Booking and checkout aren’t open in this pilot yet. They’ll be added in a later sandbox step, after catalogue review, using test payments only.';
+  'Sandbox cart only: you can add items and review an estimated total. Delivery, checkout and payment open in a later sandbox step, using test payments only.';

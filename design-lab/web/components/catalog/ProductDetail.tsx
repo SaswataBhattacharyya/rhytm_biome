@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { defaultSku, formatINR, productDetailSections, skuLabel, spokenINR, visibleSections } from '@rb-lab/shared';
-import { BackLink, ListSkeleton, NotFound, PreviewLabel, PurchaseNote, ReadError } from './CatalogBits';
+import { AddToCart, usePageIntent } from '../cart/AddToCart';
+import { BackLink } from '../BackLink';
+import { ListSkeleton, NotFound, PreviewLabel, PurchaseNote, ReadError } from './CatalogBits';
 import { useCatalog, useCatalogRead } from './CatalogContext';
 import { ProductGallery } from './ProductMedia';
 import { ProductReviews } from '../trust/ProductReviews';
@@ -12,10 +14,16 @@ export function ProductDetail({ slug }: { slug: string }) {
   const [state, retry] = useCatalogRead((s) => s.getProduct(slug), [slug]);
   const product = state.s === 'ok' ? state.data : null;
   const [skuId, setSkuId] = useState<string | null>(null);
+  // A selection saved before sign-in comes back with the customer (confirmed once).
+  const [intent, clearIntent] = usePageIntent((i) => i.item.kind === 'sku');
   useEffect(() => {
     setSkuId(product ? defaultSku(product)?.id ?? null : null);
     if (product) document.title = `${product.title} — Rhythm Biome`;
   }, [product]);
+  useEffect(() => {
+    const saved = intent && product?.skus.find((s) => s.id === intent.item.subject_id && s.available);
+    if (saved) setSkuId(saved.id);
+  }, [product, intent]);
 
   if (state.s === 'ok' && !product) return <NotFound what="product" href={withReview('/products')} back="See all products" />;
   const sku = product?.skus.find((s) => s.id === skuId) ?? null;
@@ -64,6 +72,13 @@ export function ProductDetail({ slug }: { slug: string }) {
                 ))}
               </fieldset>
             ) : null}
+            <AddToCart
+              item={sku?.available ? { kind: 'sku', subject_id: sku.id, title: product.title, option_label: sku.size_label } : null}
+              unavailableReason={product.skus.some((s) => s.available) ? 'This size is unavailable. Choose another size.' : 'No sizes are available right now.'}
+              returnTo={withReview(`/products/${product.slug}`)}
+              intent={intent && product.skus.some((s) => s.id === intent.item.subject_id) ? intent : null}
+              clearIntent={clearIntent}
+            />
             <PurchaseNote />
             {visibleSections(productDetailSections(product), hidden).map((sec) => (
               <section key={sec.id} className="detail-section" aria-labelledby={`sec-${sec.id}`} data-section={sec.key ?? sec.id}>

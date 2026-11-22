@@ -1,8 +1,11 @@
 /**
- * Public homepage specimen (brief 29 "Public homepage composition").
- * Copy is illustrative and pending brand/scientific review: no outcomes,
- * statistics or prices. Experts and Testimonials (Relay 08) use visibly
- * synthetic samples and sit directly below the service-card sequence.
+ * Public homepage (brief 29 "Public homepage composition"; Relay 12 / plan 35).
+ * The magnifying-glass scene, its runway and REVEAL-01 timing are unchanged.
+ * After the glass clears, two equal cards lead to the catalogues; then How
+ * testing works, Experts (hidden by default), Testimonials and FAQ, with the
+ * accessible microbe library kept reachable from the hero. Personal tools
+ * live in Account. Copy is illustrative and pending brand/scientific review:
+ * no outcomes, statistics or prices.
  */
 import Link from 'next/link';
 import { COMPOSITE_OFF_AT, TRANSITION_VIEWPORTS } from '../microscope/layout';
@@ -19,30 +22,18 @@ const PANELS = [
   {
     href: '/tests',
     art: 'kit' as const,
-    title: 'Book a kit',
-    body: 'Compare gut, skin and vaginal microbiome tests and choose one that fits your question.',
+    title: 'Explore tests',
+    body: 'Compare microbiome tests and the kit each one uses.',
+    link: 'Browse tests',
     accent: 'var(--accent-gut)',
   },
   {
-    href: '/account/reports',
-    art: 'reports' as const,
-    title: 'Your reports',
-    body: 'Sign in to read reviewed reports, including method and limitations.',
+    href: '/products',
+    art: 'products' as const,
+    title: 'Shop products',
+    body: 'Accessories and supplies, sold separately from tests.',
+    link: 'Browse products',
     accent: 'var(--accent-skin)',
-  },
-  {
-    href: '/account/log',
-    art: 'log' as const,
-    title: 'Daily log',
-    body: 'Check in on Android and see your saved days in web Progress.',
-    accent: 'var(--accent-vaginal)',
-  },
-  {
-    href: '/account/progress',
-    art: 'progress' as const,
-    title: 'Your progress',
-    body: 'See your own check-ins over time, kept separate from lab measurements.',
-    accent: 'var(--accent-progress)',
   },
 ];
 
@@ -56,7 +47,7 @@ const PANELS = [
 const RUNWAY = `calc(${((1 + COMPOSITE_OFF_AT * TRANSITION_VIEWPORTS + 0.03) * 100).toFixed(1)}lvh - 100svh)`;
 
 const STEPS = [
-  { title: 'Choose a kit', body: 'Pick the test that matches your question.' },
+  { title: 'Choose a test', body: 'Pick the test that matches your question, then order its kit.' },
   { title: 'Answer a few questions', body: 'Required information helps the lab interpret your sample.' },
   { title: 'Collect and return', body: 'Follow the approved instructions included with your kit.' },
   { title: 'Read a reviewed report', body: 'Results are released only after review.' },
@@ -110,19 +101,17 @@ export function HomeContent() {
 
           <section className="services" aria-labelledby="services-title">
             <div className="services-head">
-              <h2 id="services-title">Start where you are</h2>
+              <h2 id="services-title">Start here</h2>
             </div>
-            <ul className="panel-grid">
+            <ul className="panel-grid panel-grid-two">
               {PANELS.map((p, i) => (
                 <li key={p.href} className="panel-float" style={{ ['--float-delay' as string]: `${-i * 1.7}s` }}>
-                  <Link href={p.href} className="panel" style={{ ['--panel-accent' as string]: p.accent }}>
+                  <Link href={p.href} className="panel" aria-labelledby={`service-title-${p.art} service-link-${p.art}`} style={{ ['--panel-accent' as string]: p.accent }}>
                     <PanelArt kind={p.art} />
                     <span className="panel-text">
-                      <span className="panel-title">{p.title}</span>
+                      <span id={`service-title-${p.art}`} className="panel-title">{p.title}</span>
                       <span className="panel-body">{p.body}</span>
-                    </span>
-                    <span className="panel-arrow" aria-hidden="true">
-                      →
+                      <span id={`service-link-${p.art}`} className="panel-link">{p.link}</span>
                     </span>
                   </Link>
                 </li>
@@ -134,9 +123,6 @@ export function HomeContent() {
 
       <div className="lower">
         <DriftLane index={0} />
-        <HomeTrust />
-        <MeetMicrobes />
-        <DriftLane index={1} />
         <section id="how-it-works" className="lower-section" aria-labelledby="how-title">
           <h2 id="how-title">How testing works</h2>
           <ol className="steps">
@@ -153,27 +139,9 @@ export function HomeContent() {
           <p className="fineprint">Statuses in the product follow the lab protocol, not this illustration.</p>
         </section>
 
+        <DriftLane index={1} />
+        <HomeTrust />
         <DriftLane index={2} />
-        <section className="lower-section" aria-labelledby="discover-title">
-          <h2 id="discover-title">Three areas at launch</h2>
-          <ul className="category-row">
-            <li className="category" data-cat="gut">
-              <span className="category-swatch" aria-hidden="true" />
-              Gut
-            </li>
-            <li className="category" data-cat="skin">
-              <span className="category-swatch" aria-hidden="true" />
-              Skin
-            </li>
-            <li className="category" data-cat="vaginal">
-              <span className="category-swatch" aria-hidden="true" />
-              Vaginal
-            </li>
-          </ul>
-          <p className="fineprint">Catalogue details arrive with the commerce slice. No prices are shown in this specimen.</p>
-        </section>
-
-        <DriftLane index={3} />
         <section id="faq" className="lower-section" aria-labelledby="faq-title">
           <h2 id="faq-title">Science and FAQ</h2>
           <div className="faq">
@@ -185,6 +153,8 @@ export function HomeContent() {
             ))}
           </div>
         </section>
+        <DriftLane index={3} />
+        <MeetMicrobes />
         <DriftLane index={4} />
         <SiteFooter />
       </div>

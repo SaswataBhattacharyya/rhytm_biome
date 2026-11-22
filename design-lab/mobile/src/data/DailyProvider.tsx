@@ -41,6 +41,8 @@ interface DailyCtx {
   backend: DailyBackend;
   /** False when no secure store is available (nothing survives a restart). */
   persistent: boolean;
+  /** Relay 11: the same secure store, for the per-account unconfirmed order attempt. */
+  kv: SecureKV | null;
   session: SessionState;
   manager: SessionManager | null;
   queue: QueuedCheckIn[];
@@ -197,6 +199,7 @@ export function DailyProvider({ children }: { children: ReactNode }) {
       ready: !!manager && session.status !== 'restoring',
       backend,
       persistent: !!kv?.persistent,
+      kv,
       session,
       manager,
       queue,

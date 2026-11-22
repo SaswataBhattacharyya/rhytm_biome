@@ -1,0 +1,94 @@
+{
+  "status": "proposal; exact master/report values sourced from owner assets",
+  "master": {
+    "teal": "#0F3D3E",
+    "charcoal": "#1E242B",
+    "sage": "#7A9A8E",
+    "copper": "#B87333",
+    "bronze": "#94592A",
+    "alabaster": "#F8F9F8"
+  },
+  "reports": {
+    "gut": {
+      "background": "#FAD15C",
+      "foreground": "#B87333",
+      "backgroundName": "Approved Yellow",
+      "foregroundName": "Copper"
+    },
+    "skin": {
+      "background": "#9FB38F",
+      "foreground": "#0F3D3E",
+      "backgroundName": "Botanical Sage",
+      "foregroundName": "Deep Bio-Teal"
+    },
+    "vaginal": {
+      "background": "#B39ACD",
+      "foreground": "#5B3F75",
+      "backgroundName": "Classic Lavender",
+      "foregroundName": "Dark Lavender"
+    },
+    "infants": {
+      "background": "#D5A18E",
+      "foreground": "#9E2A62",
+      "backgroundName": "Warm Wheat Pink",
+      "foregroundName": "Magenta"
+    },
+    "pets": {
+      "background": "#87B9D4",
+      "foreground": "#94592A",
+      "backgroundName": "Clear Blue",
+      "foregroundName": "Deep Bronze"
+    },
+    "protein": {
+      "background": "#E7A66C",
+      "foreground": "#1E242B",
+      "backgroundName": "Warm Apricot",
+      "foregroundName": "Dark Gray (Charcoal)"
+    }
+  },
+  "type": {
+    "ui": "Hanken Grotesk",
+    "data": "IBM Plex Mono"
+  },
+  "light": {
+    "canvas": "#F8F9F8",
+    "surface": "#FFFFFF",
+    "text": "#1E242B",
+    "textSecondary": "#0F3D3E",
+    "action": "#0F3D3E",
+    "onAction": "#F8F9F8",
+    "focus": "#94592A",
+    "heroWheat": "#F2E9E5"
+  },
+  "dark": {
+    "canvas": "#1E242B",
+    "surface": "#0F3D3E",
+    "text": "#F8F9F8",
+    "textSecondary": "#D8E1DE",
+    "action": "#F8F9F8",
+    "onAction": "#0F3D3E",
+    "focus": "#FAD15C"
+  },
+  "spacing": [
+    4,
+    8,
+    12,
+    16,
+    24,
+    32,
+    48,
+    64,
+    96
+  ],
+  "radii": {
+    "control": 12,
+    "card": 24,
+    "pill": 999
+  },
+  "motionMs": {
+    "press": 100,
+    "state": 180,
+    "panel": 260,
+    "celebrationMax": 650
+  }
+}

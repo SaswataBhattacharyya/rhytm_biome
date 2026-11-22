@@ -52,6 +52,14 @@ API paths and response shapes are in [the core contract](../../Rhythm_Biome_Code
 
 The database schema was exercised with PostgreSQL and the application with the separately running Supabase Auth service. Full Supabase local-stack setup, approved notices and production account lifecycle are future work.
 
+## Catalogue visibility publication
+
+Apply `supabase/migrations/20261121000200_catalogue_layout_publication.sql` to the disposable pilot after the earlier migrations. Publish access requires both a verified account and a grant in `rb_private.layout_publishers` issued by the database owner. Use the UUID of a dedicated synthetic publisher. The runtime login can read its own grant and has no write access to grants. A public layout read returns the current revision and two visibility settings. Saves append an audited revision. Restore previous values by publishing them against the current revision.
+
+The subsequent `20261122000100_admin_catalogue_inventory.sql` migration lets the same publisher role read inventory through `GET /v1/admin/catalogue/{kind}` for `tests`, `kits`, or `products`. This staff read includes unpublished rows. The public catalogue stays filtered to published records. Pilot kit rows represent the existing kit offer linked to the test. The endpoint supports literal search, a publication-status filter and cursor paging.
+
+Run `npm run build` and then `node apps/api/scripts/verify-layout-publication.mjs` with `RB_TEST_DATABASE_URL` and `RB_TEST_LAYOUT_PUBLISHER_ID` set. Use a disposable database and a granted synthetic UUID. The test restores the starting settings by publishing a new revision. The public endpoint and role-protected save routes are described in the core contract.
+
 ## Synthetic catalogue
 
 Apply the catalogue migration after the daily foundation. For an existing pilot, apply this migration once. Seed the published read model using the same sample data as the design-lab fixture.
@@ -85,4 +93,32 @@ All cart endpoints require a signed-in synthetic account. One cart persists per 
 | Add or set quantity | `PUT /v1/carts/{id}/items/{line_id}` with `Idempotency-Key` and `{ kind, subject_id, quantity, base_revision }`. Use a client-generated UUID on add and reuse the existing line ID for an existing kind and subject. `kind` is `test` or `sku`. Send the desired final quantity from 1 to 10. |
 | Remove | `DELETE /v1/carts/{id}/items/{line_id}?base_revision=N` with `Idempotency-Key` |
 
-Every success returns `{ data: Cart }`. Use the returned revision for the next change. Keep the same key, route and payload when retrying an operation with an unknown outcome. A successful retry replays its original cart snapshot. It may be older than a cart you just read. On a revision conflict, reload before offering a new edit. The server rejects missing, unpublished or unavailable items and prevents duplicate lines for the same kit or SKU. The stored unit price is the catalogue price at the last accepted line change. Label cart totals as estimated. Shipping, quotes, orders and payments are outside this cart slice.
+Every success returns `{ data: Cart }`. Use the returned revision for the next change. Keep the same key, route and payload when retrying an operation with an unknown outcome. A successful retry replays its original cart snapshot. It may be older than a cart you just read. On a revision conflict, reload before offering a new edit. The server rejects missing, unpublished or unavailable items and prevents duplicate lines for the same kit or SKU. The stored unit price is the catalogue price at the last accepted line change. Label cart totals as estimated.
+
+## Sandbox checkout review
+
+Both routes use the existing signed-in synthetic API at port 3211 and return HTTP 200 with `{ data }`. This pilot has one built-in fictional address, **Sample delivery address**, with PIN `560001` and ID `d0000000-0000-4000-8000-000000000001`. Use that sample selection. There is no address entry or storage in this slice.
+
+| Operation | Request |
+| --- | --- |
+| Check delivery | `POST /v1/serviceability/check` with `{ postal_code, cart_id }`. Supply the current cart ID when checking from checkout. A syntactically valid unsupported PIN returns `serviceable: false`. The sample PIN returns a synthetic three-day ETA. |
+| Quote | `POST /v1/carts/{id}/quote` with `Idempotency-Key` and `{ delivery_address_id, currency: "INR", cart_revision }`. Use the confirmed cart revision. |
+
+The server reads current published prices and eligibility and returns the per-line allocations and final total in integer paise, with synthetic shipping of 9900 paise and zero taxes or discounts. It returns no eligible payment methods. Handle `EMPTY_CART`, `ITEM_UNAVAILABLE`, `REVISION_CONFLICT`, malformed input, and 404 for an unknown cart or sample address. An identical retry with the same key returns the original quote, even if it has since expired or the cart changed. A new quote takes a new key. Verify the returned revision and expiry before drawing it, and discard it when the cart or delivery selection changes. The quote lasts 15 minutes. The server validates the fixed sample address directly. A prior PIN check does not create a server-side prerequisite in this pilot.
+
+## Sandbox orders
+
+Apply the order migration after the sandbox cart migration. It persists new quotes so the server can validate them at order creation. Quotes made before the migration can still replay for review. Request a fresh quote before creating an order.
+
+```bash
+docker exec -i rhythm-biome-foundation-test psql -U postgres -v ON_ERROR_STOP=1 --single-transaction \
+  < supabase/migrations/20261121000100_sandbox_orders.sql
+```
+
+| Operation | Request |
+| --- | --- |
+| Place sandbox order | `POST /v1/orders` with `Idempotency-Key` and `{ quote_id, quote_revision, payment_method: "online" }`. Returns 201 with `{ data: Order }`. The enum value is a contract placeholder for a pending online payment. There is no payment action in this slice. |
+| List account orders | `GET /v1/orders?limit=25`. Returns `{ data: Order[], meta: { next_cursor } }`. Pass `cursor` to continue. |
+| Read account order | `GET /v1/orders/{id}`. Returns `{ data: Order }`. |
+
+An order uses the server quote’s total, freezes its line amounts, and clears the confirmed cart in the same transaction while incrementing its revision. An identical retry returns the original order. A different key for the same owned quote and revision returns the same order as well. For a quote with no order, handle `QUOTE_NOT_FOUND`, `QUOTE_EXPIRED`, `QUOTE_REVISION_CONFLICT` or `REVISION_CONFLICT` and return the customer to review. An already accepted order can be recovered after quote expiry. Account history is isolated. All orders are synthetic with `payment_state: pending` and `fulfillment_state: sandbox_only`. Saved addresses, payment simulation and fulfillment are later work.

@@ -7,17 +7,24 @@
 import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Image, Pressable, ScrollView, View, type ImageSourcePropType, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import Svg, { Circle, Path } from 'react-native-svg';
 import {
-  DOMAIN_LABEL,
+  FAMILY_ACCENT,
+  FAMILY_LABEL,
   PILOT_PURCHASE_NOTE,
   PREVIEW_LABEL,
   PREVIEW_MEDIA_SCHEME,
+  buildStorefrontTests,
   formatINR,
   fromPrice,
+  isPurchasable,
   skuLabel,
   spokenINR,
+  type FeatureKind,
   type Media,
   type Sku,
+  type StorefrontTest,
+  type TestFeature,
 } from '@rb-lab/shared';
 import { useCatalog, useCatalogRead } from '../data/CatalogProvider';
 import { useAppTheme } from '../theme/ThemeProvider';
@@ -30,6 +37,8 @@ const PREVIEW_ASSETS: Record<string, ImageSourcePropType> = {
   'pouch-2': require('../../assets/catalog-preview/pouch-2.png'),
   'pouch-3': require('../../assets/catalog-preview/pouch-3.png'),
   'single-1': require('../../assets/catalog-preview/single-1.png'),
+  // Relay 09: original synthetic kit illustration (ASSETS.md).
+  'kit-gut': require('../../assets/catalog-preview/kit-gut.png'),
 };
 
 /** Preview scheme → bundled original asset; http(s) passes through; else null (fallback). */
@@ -39,7 +48,7 @@ export function mediaSource(url: string): ImageSourcePropType | null {
   return null;
 }
 
-export function MediaFallback({ label, compact }: { label: string; compact?: boolean }) {
+export function MediaFallback({ label, compact, accent }: { label: string; compact?: boolean; accent?: string }) {
   const { colors } = useAppTheme();
   return (
     <View
@@ -50,9 +59,9 @@ export function MediaFallback({ label, compact }: { label: string; compact?: boo
         aspectRatio: compact ? 1 : 4 / 3,
         width: compact ? 56 : '100%',
         borderRadius: compact ? 12 : 18,
-        backgroundColor: colors.surface,
+        backgroundColor: accent ? `${accent}38` : colors.surface,
         borderWidth: 1,
-        borderColor: colors.border,
+        borderColor: accent ?? colors.border,
         alignItems: 'center',
         justifyContent: 'center',
         overflow: 'hidden',
@@ -63,10 +72,62 @@ export function MediaFallback({ label, compact }: { label: string; compact?: boo
   );
 }
 
-function Thumb({ media, label }: { media: Media[]; label: string }) {
+function Thumb({ media, label, accent }: { media: Media[]; label: string; accent?: string }) {
+  const [failed, setFailed] = useState(false);
   const first = media.map((m) => ({ m, src: mediaSource(m.url) })).find((x) => x.src);
-  if (!first) return <MediaFallback label={label} compact />;
-  return <Image source={first.src!} accessibilityIgnoresInvertColors style={{ width: 56, height: 56, borderRadius: 12 }} accessible={false} />;
+  if (!first || failed) return <MediaFallback label={label} compact accent={accent} />;
+  return (
+    <Image
+      source={first.src!}
+      accessibilityIgnoresInvertColors
+      style={{ width: 56, height: 56, borderRadius: 12 }}
+      accessible={false}
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
+/**
+ * Kit detail image (Relay 09): first usable `TestType.media` entry at 4:3 in a
+ * reserved box, the branded fallback when missing or when loading fails, and
+ * a visible label on synthetic preview illustrations.
+ */
+export function KitImage({ media, title, accent }: { media: Media[] | undefined; title: string; accent?: string }) {
+  const { colors } = useAppTheme();
+  const [failed, setFailed] = useState(false);
+  const first = (media ?? []).map((m) => ({ m, src: mediaSource(m.url) })).find((x) => x.src);
+  if (!first || failed) return <MediaFallback label={title} accent={accent} />;
+  const synthetic = first.m.url.startsWith(PREVIEW_MEDIA_SCHEME);
+  return (
+    <View>
+      <Image
+        source={first.src!}
+        accessible
+        accessibilityLabel={first.m.alt_text}
+        style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: 18 }}
+        resizeMode="cover"
+        onError={() => setFailed(true)}
+      />
+      {synthetic ? (
+        <View
+          style={{
+            position: 'absolute',
+            left: 10,
+            bottom: 10,
+            borderWidth: 1,
+            borderStyle: 'dashed',
+            borderColor: colors.textMuted,
+            backgroundColor: colors.canvas,
+            borderRadius: 999,
+            paddingHorizontal: 10,
+            paddingVertical: 3,
+          }}
+        >
+          <Txt variant="caption">Synthetic illustration · not the final kit</Txt>
+        </View>
+      ) : null}
+    </View>
+  );
 }
 
 /** Manual gallery: swipe (paging), previous/next buttons, numbered thumbnails. No autoplay. */
@@ -165,7 +226,7 @@ export function PreviewLabel() {
 }
 
 export function PurchaseNote() {
-  return <Banner title="Booking isn’t open yet" body={PILOT_PURCHASE_NOTE} />;
+  return <Banner title="Sandbox cart only" body={PILOT_PURCHASE_NOTE} />;
 }
 
 export function ReadError({ message, onRetry, what }: { message: string; onRetry: () => void; what: string }) {
@@ -176,12 +237,13 @@ export function ReadError({ message, onRetry, what }: { message: string; onRetry
   );
 }
 
-export function BackRow({ label }: { label: string }) {
+export function BackRow({ label }: { label: 'Tests' | 'Products' }) {
+  const section = label === 'Tests' ? 'tests' : 'products';
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Back to ${label}`}
-      onPress={() => (router.canGoBack() ? router.back() : router.replace('/explore'))}
+      onPress={() => (router.canGoBack() ? router.back() : router.replace({ pathname: '/explore', params: { section } }))}
       hitSlop={8}
       style={{ minHeight: 48, justifyContent: 'center', alignSelf: 'flex-start' }}
     >
@@ -256,27 +318,135 @@ function ListLoading() {
   );
 }
 
+// ------------------------------------------------------------------ tests (Relay 12)
+
+/** Original line icons, always shown with their text label. */
+function FeatureIcon({ kind, color }: { kind: FeatureKind; color: string }) {
+  const p = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: color, strokeWidth: 1.6, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
+  switch (kind) {
+    case 'specimen':
+      return (
+        <Svg {...p}>
+          <Path d="M9 3h6 M10 3v12a2 2 0 0 0 4 0V3 M10 10h4" />
+        </Svg>
+      );
+    case 'home':
+      return (
+        <Svg {...p}>
+          <Path d="M4 11 12 4l8 7 M6 10v9h12v-9 M10 19v-5h4v5" />
+        </Svg>
+      );
+    case 'kit':
+      return (
+        <Svg {...p}>
+          <Path d="M4 8 12 4l8 4v9l-8 4-8-4Z M4 8l8 4 8-4 M12 12v9" />
+        </Svg>
+      );
+    case 'report':
+      return (
+        <Svg {...p}>
+          <Path d="M7 3h7l4 4v14H7Z M14 3v4h4 M10 16v-3 M13 16v-5 M16 16v-2" />
+        </Svg>
+      );
+    case 'choice':
+      return (
+        <Svg {...p}>
+          <Circle cx={8} cy={12} r={3.5} />
+          <Circle cx={16} cy={12} r={3.5} />
+        </Svg>
+      );
+  }
+}
+
+export function TestFeatures({ features, limit }: { features: readonly TestFeature[]; limit?: number }) {
+  const { colors } = useAppTheme();
+  const shown = typeof limit === 'number' ? features.slice(0, limit) : features;
+  return (
+    <View style={{ gap: 6 }} accessibilityLabel="Kit features">
+      {shown.map((f) => (
+        <View key={f.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <FeatureIcon kind={f.kind} color={colors.textSecondary} />
+          <Txt variant="caption" style={{ flexShrink: 1 }}>
+            {f.label}
+          </Txt>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Equal-size test card: image slot (thumbnail), family, title, summary, two features, price or "Not on sale yet". */
+function TestCard({ e }: { e: StorefrontTest }) {
+  const { colors } = useAppTheme();
+  const accent = e.family ? FAMILY_ACCENT[e.family] : undefined;
+  const price = isPurchasable(e) && e.price_paise !== null ? formatINR(e.price_paise) : 'Not on sale yet';
+  const spoken = isPurchasable(e) && e.price_paise !== null ? spokenINR(e.price_paise) : 'Preview only, not on sale yet';
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${e.title}. ${e.summary} ${spoken}.`}
+      accessibilityHint="Opens the test"
+      onPress={() => router.push({ pathname: '/catalog/test/[id]', params: { id: e.id } })}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        gap: 12,
+        minHeight: 148,
+        padding: 12,
+        borderRadius: 18,
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderLeftWidth: 4,
+        borderLeftColor: accent ?? colors.border,
+        backgroundColor: colors.surface,
+        opacity: pressed ? 0.85 : 1,
+      })}
+    >
+      <Thumb media={e.media} label={e.title} accent={accent} />
+      <View style={{ flex: 1, gap: 4 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+          <Txt variant="label" tone="secondary">
+            {e.family ? FAMILY_LABEL[e.family] : 'Test'}
+          </Txt>
+          {e.previewOnly ? (
+            <View style={{ borderWidth: 1, borderStyle: 'dashed', borderColor: colors.textMuted, borderRadius: 999, paddingHorizontal: 8 }}>
+              <Txt variant="caption" tone="muted">
+                Preview only
+              </Txt>
+            </View>
+          ) : null}
+        </View>
+        <Txt variant="bodyStrong" numberOfLines={2}>
+          {e.title}
+        </Txt>
+        <Txt variant="caption" tone="muted" numberOfLines={2}>
+          {e.summary}
+        </Txt>
+        {e.presentation ? <TestFeatures features={e.presentation.features} limit={2} /> : null}
+        <Txt variant={isPurchasable(e) ? 'data' : 'caption'} tone={isPurchasable(e) ? 'text' : 'muted'}>
+          {price}
+        </Txt>
+      </View>
+    </Pressable>
+  );
+}
+
 export function TestsSection() {
+  const { previewTests } = useCatalog();
   const [state, retry] = useCatalogRead((s) => s.listTests(), 'tests');
+  const entries = state.s === 'ok' ? buildStorefrontTests(state.data, { preview: previewTests }) : [];
   return (
     <View style={{ gap: 10 }}>
-      <Txt tone="muted">Each kit has its own page with what it tests and who it suits.</Txt>
+      <Txt tone="muted">Each test has its own page with how it works and the kit it uses.</Txt>
       <PreviewLabel />
+      {entries.some((e) => e.previewOnly) ? (
+        <Banner title="Synthetic preview" body="Tests marked “Preview only” use working labels and can’t be bought yet." />
+      ) : null}
       {state.s === 'loading' ? <ListLoading /> : null}
       {state.s === 'error' ? <ReadError message={state.message} onRetry={retry} what="tests" /> : null}
-      {state.s === 'ok' && !state.data.length ? <Banner title="No tests yet" body="No tests are published yet. Check back soon." /> : null}
-      {state.s === 'ok'
-        ? state.data.map((t) => (
-            <CatalogRow
-              key={t.id}
-              title={t.title}
-              detail={`${DOMAIN_LABEL[t.domain] ?? t.domain} · ${t.specimen_type} sample`}
-              price={formatINR(t.price_paise)}
-              priceLabel={spokenINR(t.price_paise)}
-              onPress={() => router.push({ pathname: '/catalog/test/[id]', params: { id: t.id } })}
-            />
-          ))
-        : null}
+      {state.s === 'ok' && !entries.length ? <Banner title="No tests yet" body="No tests are published yet. Check back soon." /> : null}
+      {entries.map((e) => (
+        <TestCard key={e.id} e={e} />
+      ))}
     </View>
   );
 }
