@@ -10,7 +10,7 @@
  * the section renders the same over the fixture and connected catalogues.
  * Real averages and counts must come from the server (contract gap).
  */
-import { reviewsFor, summarize, SYNTHETIC_LABEL, type Review } from '../../lib/trust/fixtures';
+import { reviewsFor, summarize, type Review } from '../../lib/trust/fixtures';
 import { MicrobeSvg } from '../MicrobeSvg';
 import { usePrefs } from '../PrefsProvider';
 import { ReadMoreDialog } from './ReadMoreDialog';
@@ -36,8 +36,7 @@ function ReviewsSection({ slug }: { slug: string }) {
   return (
     <section ref={ref} className="reviews trust-section" data-section="product.ratings_reviews" aria-labelledby="reviews-title">
       <div className="reviews-head">
-        <h2 id="reviews-title">Ratings and reviews</h2>
-        <span className="synthetic-tag">{SYNTHETIC_LABEL}</span>
+        <h2 id="reviews-title">{summary ? 'Sample ratings and reviews' : 'Ratings and reviews'}</h2>
       </div>
       {summary ? (
         <>
@@ -53,7 +52,6 @@ function ReviewsSection({ slug }: { slug: string }) {
               </p>
             </div>
           </div>
-          <p className="reviews-note">Sample average computed from the synthetic reviews below; not a real rating.</p>
           <ul className="reviews-grid" aria-label="Review previews">
             {reviews.slice(0, PREVIEW_COUNT).map((r, i) => (
               <li key={r.id} className="trust-item" style={{ ['--i' as string]: i }}>
@@ -100,10 +98,7 @@ function EmptyReviews() {
         <circle r="34" className="reviews-empty-disc" />
         <MicrobeSvg kind="flagellate" size={13} color="#9CB98A" theme={theme} shapeSeed={58} rotate={-20} />
       </svg>
-      <div>
-        <p className="reviews-empty-title">No reviews yet</p>
-        <p className="reviews-empty-body">Reviews will appear here once customers who bought this item share them. There is no rating to show until then.</p>
-      </div>
+      <p className="reviews-empty-title">No reviews yet</p>
     </div>
   );
 }

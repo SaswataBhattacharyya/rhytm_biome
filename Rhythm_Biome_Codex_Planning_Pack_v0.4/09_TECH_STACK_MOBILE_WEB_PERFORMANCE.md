@@ -32,6 +32,8 @@ sequenceDiagram
 ```
 Configuration updates supported components, not arbitrary executable UI. Clients fetch revision on foreground and relevant screen entry, bounded polling/invalidation while active. Checkout always gets authoritative quotes. Remote flags are not permissions; backend independently denies disabled features.
 
+The website host and API use the same Supabase project as the mobile builds for that environment. Browser and CDN caches are for public content. The app keeps a separate encrypted cache for recent personal data and unsent writes. [Storage and sync policy](10_SUPABASE_DATA_AND_SYNC.md#where-data-lives)
+
 ## Cache and performance policy
 | Data | Local policy (proposed) | Refresh |
 |---|---|---|

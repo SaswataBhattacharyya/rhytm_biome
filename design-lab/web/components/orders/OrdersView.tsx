@@ -5,20 +5,21 @@
  * cursor pagination. Read from the API each visit and scoped to the signed-in
  * account by the shared OrderHistory.
  */
+import { MicrobeLoading } from '../MicrobeLoading';
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
-import { PAYMENT_STATE_LABEL, formatINR, formatOrderDate, orderSummary, spokenINR, type Order } from '@rb-lab/shared';
+import { PAYMENT_STATE_LABEL, formatINR, formatOrderDate, orderHistoryRows, spokenINR, type Order } from '@rb-lab/shared';
 import { BackendBadge, useDailySession } from '../DailySession';
 import { useCart } from '../cart/CartProvider';
 import { OrderRecovery } from './OrderRecovery';
 
 const refTail = (ref: string) => ref.slice(-6);
 
-function rowLabel(o: Order) {
-  return `Order placed ${formatOrderDate(o.created_at)}. ${orderSummary(o)}. Total ${spokenINR(o.total_paise)}. ${PAYMENT_STATE_LABEL[o.payment_state]}, sandbox. Reference ending ${refTail(o.order_number).split('').join(' ')}.`;
+function rowLabel(o: Order, summary: string) {
+  return `Order placed ${formatOrderDate(o.created_at)}. ${summary}. Total ${spokenINR(o.total_paise)}. ${PAYMENT_STATE_LABEL[o.payment_state]}, sandbox. Reference ending ${refTail(o.order_number).split('').join(' ')}.`;
 }
 
-export function OrdersView() {
+export function OrdersView({ kitsOnly = false }: { kitsOnly?: boolean }) {
   const daily = useDailySession();
   const { ordersBackend, history, historyState } = useCart();
   const listRef = useRef<HTMLOListElement>(null);
@@ -26,13 +27,11 @@ export function OrdersView() {
   const signedIn = daily?.state.status === 'signedIn';
 
   useEffect(() => {
-    document.title = 'Your orders — Rhythm Biome';
-  }, []);
-  useEffect(() => {
     if (history && signedIn) void history.loadFirst();
   }, [history, signedIn]);
 
   const list = historyState?.list;
+  const rows = orderHistoryRows(list?.items ?? [], kitsOnly);
   // After "Show more", move focus to the first newly loaded order.
   useEffect(() => {
     const from = focusFrom.current;
@@ -42,7 +41,7 @@ export function OrdersView() {
     links?.[from]?.focus();
   }, [list]);
 
-  if (!daily || daily.state.status === 'restoring') return <p className="daily-muted">Checking your session…</p>;
+  if (!daily || daily.state.status === 'restoring') return <MicrobeLoading>Checking your session…</MicrobeLoading>;
   if (!ordersBackend) {
     return (
       <div className="cart-empty">
@@ -54,7 +53,7 @@ export function OrdersView() {
     return (
       <div className="cart-empty">
         <p>{daily.state.status === 'expired' ? 'Your session ended. Sign in again to see your orders.' : 'Sign in to see the sandbox orders placed with your account.'}</p>
-        <Link href="/sign-in?next=%2Forders" className="btn btn-primary">
+        <Link href={kitsOnly ? '/sign-in?next=%2Faccount%2Ftests' : '/sign-in?next=%2Forders'} className="btn btn-primary">
           Sign in
         </Link>
       </div>
@@ -64,15 +63,11 @@ export function OrdersView() {
   return (
     <section className="orders-page" aria-labelledby="orders-heading">
       <h2 id="orders-heading" className="sr-only">
-        Sandbox orders
+        {kitsOnly ? 'Kit orders' : 'Sandbox orders'}
       </h2>
-      <BackendBadge backend={daily.backend} />
-      <OrderRecovery showOrdersLink={false} />
+      {!kitsOnly && <><BackendBadge backend={daily.backend} /><OrderRecovery showOrdersLink={false} /></>}
       {!list || list.status === 'idle' || list.status === 'loading' ? (
-        <div className="catalog-skeleton" aria-label="Loading your orders" aria-busy="true">
-          <div className="skeleton-row" />
-          <div className="skeleton-row" />
-        </div>
+        <MicrobeLoading size="large">Loading your orders…</MicrobeLoading>
       ) : list.status === 'error' ? (
         <div className="daily-banner" data-tone="danger" role="alert">
           <span>{list.message}</span>
@@ -80,9 +75,9 @@ export function OrdersView() {
             Try again
           </button>
         </div>
-      ) : !list.items.length ? (
+      ) : !rows.length && !list.nextCursor ? (
         <div className="cart-empty orders-empty">
-          <p>You haven’t placed any sandbox orders yet.</p>
+          <p>{kitsOnly ? 'No kit orders to show yet.' : 'You haven’t placed any sandbox orders yet.'}</p>
           <Link href="/tests" className="btn btn-primary">
             Browse tests
           </Link>
@@ -90,15 +85,15 @@ export function OrdersView() {
       ) : (
         <>
           <p className="daily-muted orders-count" aria-live="polite">
-            Showing {list.items.length} {list.items.length === 1 ? 'order' : 'orders'}
-            {list.nextCursor ? '' : ' · all orders'}
+            Showing {rows.length} {kitsOnly ? 'kit ' : ''}{rows.length === 1 ? 'order' : 'orders'}
+            {list.nextCursor || kitsOnly ? '' : ' · all orders'}
           </p>
           <ol ref={listRef} className="order-list" aria-label="Your sandbox orders">
-            {list.items.map((o) => (
+            {rows.map(({ order: o, summary }) => (
               <li key={o.id}>
-                <Link href={`/orders/${o.id}`} className="order-row" aria-label={rowLabel(o)}>
+                <Link href={`/orders/${o.id}${kitsOnly ? '?from=tests' : ''}`} className="order-row" aria-label={rowLabel(o, summary)}>
                   <span className="orw-main">
-                    <span className="orw-summary">{orderSummary(o)}</span>
+                    <span className="orw-summary">{summary}</span>
                     <span className="orw-date">{formatOrderDate(o.created_at)}</span>
                     <span className="orw-ref">{o.order_number}</span>
                   </span>
@@ -117,7 +112,7 @@ export function OrdersView() {
                 type="button"
                 className="btn btn-secondary btn-small"
                 onClick={() => {
-                  focusFrom.current = list.items.length;
+                  focusFrom.current = rows.length;
                   void history?.loadMore();
                 }}
               >
@@ -131,17 +126,18 @@ export function OrdersView() {
               aria-disabled={list.more === 'loading' || undefined}
               onClick={() => {
                 if (list.more === 'loading') return;
-                focusFrom.current = list.items.length;
+                focusFrom.current = rows.length;
                 void history?.loadMore();
               }}
             >
-              {list.more === 'loading' ? 'Loading more orders…' : 'Show more orders'}
+              {list.more === 'loading' ? <MicrobeLoading announce={false}>Loading more orders…</MicrobeLoading> : 'Show more orders'}
             </button>
           ) : null}
         </>
       )}
+      {kitsOnly && <Link href="/orders" className="btn btn-secondary">All your orders</Link>}
       <p className="sandbox-note orders-note">
-        <strong>Sandbox orders.</strong> These are test records. Payment is pending, nothing was charged and no kit ships.
+        <strong>Sandbox orders.</strong> These are test records. No live payment is collected and no kit ships.
       </p>
     </section>
   );

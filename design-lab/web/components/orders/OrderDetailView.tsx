@@ -6,10 +6,12 @@
  * any order of this account from Your orders or a link. Amounts are the
  * order's frozen values from the API.
  */
+import { MicrobeLoading } from '../MicrobeLoading';
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 import { PAYMENT_STATE_LABEL, formatINR, formatOrderDate, fulfillmentLabel, orderItemCount, spokenINR } from '@rb-lab/shared';
 import { useDailySession } from '../DailySession';
+import { TestPaymentPanel } from './TestPaymentPanel';
 import { useCart } from '../cart/CartProvider';
 
 export function OrderDetailView({ id, placed = false }: { id: string; placed?: boolean }) {
@@ -29,7 +31,7 @@ export function OrderDetailView({ id, placed = false }: { id: string; placed?: b
     if (placed && d?.status === 'ready') confirmRef.current?.focus();
   }, [placed, d?.status]);
 
-  if (!daily || daily.state.status === 'restoring') return <p className="daily-muted">Checking your session…</p>;
+  if (!daily || daily.state.status === 'restoring') return <MicrobeLoading>Checking your session…</MicrobeLoading>;
   if (!ordersBackend) {
     return (
       <div className="cart-empty">
@@ -49,10 +51,7 @@ export function OrderDetailView({ id, placed = false }: { id: string; placed?: b
   }
   if (!d || d.status === 'loading') {
     return (
-      <div className="catalog-skeleton" aria-label="Loading this order" aria-busy="true">
-        <div className="skeleton-row" />
-        <div className="skeleton-row" />
-      </div>
+      <MicrobeLoading size="large">Loading this order…</MicrobeLoading>
     );
   }
   if (d.status === 'missing') {
@@ -81,7 +80,7 @@ export function OrderDetailView({ id, placed = false }: { id: string; placed?: b
           <p className="oc-title">
             <span aria-hidden="true">✓ </span>Your sandbox order is recorded
           </p>
-          <p>This is a test order. Payment is pending, nothing was charged and no kit will ship.</p>
+          <p>This is a test order. No money will be charged and no kit will ship.</p>
         </div>
       ) : null}
       <dl className="order-meta">
@@ -93,12 +92,12 @@ export function OrderDetailView({ id, placed = false }: { id: string; placed?: b
           <dt>Placed</dt>
           <dd>{formatOrderDate(o.created_at)}</dd>
         </div>
-        <div>
-          <dt>Status</dt>
-          <dd>
-            <span className="order-chip">{PAYMENT_STATE_LABEL[o.payment_state]}</span>
-          </dd>
-        </div>
+        {ordersBackend.mode === 'connected' ? <TestPaymentPanel key={`${daily.state.userId}:${id}`} id={id} /> : (
+          <div>
+            <dt>Payment</dt>
+            <dd><span className="order-chip">{PAYMENT_STATE_LABEL[o.payment_state]}</span></dd>
+          </div>
+        )}
         <div>
           <dt>Delivery</dt>
           <dd>{fulfillmentLabel(o.fulfillment_state)}</dd>

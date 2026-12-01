@@ -14,6 +14,11 @@ export function createHttpCatalog(cfg: { apiBase: string; fetch?: typeof fetch; 
   const doFetch = cfg.fetch ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
   const timeoutMs = cfg.timeoutMs ?? 15000;
 
+  function resolveImages<T extends TestType | Product>(item: T): T {
+    return item.media ? { ...item, media: item.media.map(image => image.url.startsWith('/v1/catalog/media/')
+      ? { ...image, url: base + image.url } : image) } : item;
+  }
+
   async function get<T>(path: string, allow404: boolean): Promise<T | null> {
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
@@ -44,17 +49,18 @@ export function createHttpCatalog(cfg: { apiBase: string; fetch?: typeof fetch; 
       }
     })(),
     async listTests() {
-      return (await get<CatalogList<TestType>>('/v1/catalog/tests', false))!.data.map(withPreviewKitMedia);
+      return (await get<CatalogList<TestType>>('/v1/catalog/tests', false))!.data.map(t => withPreviewKitMedia(resolveImages(t)));
     },
     async getTest(id) {
       const t = (await get<CatalogDetail<TestType>>(`/v1/catalog/tests/${encodeURIComponent(id)}`, true))?.data ?? null;
-      return t ? withPreviewKitMedia(t) : null;
+      return t ? withPreviewKitMedia(resolveImages(t)) : null;
     },
     async listProducts() {
-      return (await get<CatalogList<Product>>('/v1/catalog/products', false))!.data;
+      return (await get<CatalogList<Product>>('/v1/catalog/products', false))!.data.map(resolveImages);
     },
     async getProduct(slug) {
-      return (await get<CatalogDetail<Product>>(`/v1/catalog/products/${encodeURIComponent(slug)}`, true))?.data ?? null;
+      const item = (await get<CatalogDetail<Product>>(`/v1/catalog/products/${encodeURIComponent(slug)}`, true))?.data;
+      return item ? resolveImages(item) : null;
     },
   };
 }

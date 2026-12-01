@@ -6,12 +6,13 @@
  * app/layout.tsx; this provider mirrors and updates them.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { PREF_KEYS, type ThemeName, type ThemePreference } from '@rb-lab/shared';
+import { brandMotion, PREF_KEYS, watchTestIntro, type TestIntroMode, type ThemeName, type ThemePreference } from '@rb-lab/shared';
 
 interface Prefs {
   themePref: ThemePreference;
   theme: ThemeName;
   paused: boolean;
+  testIntro: TestIntroMode;
   reducedMotion: boolean;
   setThemePref: (p: ThemePreference) => void;
   setPaused: (p: boolean) => void;
@@ -43,6 +44,7 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
   const [themePref, setPrefState] = useState<ThemePreference>('system');
   const [theme, setTheme] = useState<ThemeName>('light');
   const [paused, setPausedState] = useState(false);
+  const [testIntro, setTestIntro] = useState(brandMotion.testIntro);
   const [reducedMotion, setReducedMotion] = useState(false);
   // True once the stored preference has been read; prevents the System
   // listener from overriding a saved Light/Dark choice on first mount.
@@ -61,6 +63,14 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
     const onRm = () => setReducedMotion(rm.matches);
     rm.addEventListener('change', onRm);
     return () => rm.removeEventListener('change', onRm);
+  }, []);
+
+  useEffect(() => {
+    const url = process.env.NEXT_PUBLIC_RB_MOTION_CONFIG_URL;
+    if (!url) return;
+    const watcher = watchTestIntro(url, () => !document.hidden, setTestIntro);
+    document.addEventListener('visibilitychange', watcher.refresh);
+    return () => { document.removeEventListener('visibilitychange', watcher.refresh); watcher.stop(); };
   }, []);
 
   // Follow the OS while preference is System.
@@ -95,8 +105,8 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ themePref, theme, paused, reducedMotion, setThemePref, setPaused }),
-    [themePref, theme, paused, reducedMotion, setThemePref, setPaused],
+    () => ({ themePref, theme, paused, testIntro, reducedMotion, setThemePref, setPaused }),
+    [themePref, theme, paused, testIntro, reducedMotion, setThemePref, setPaused],
   );
   return <PrefsContext.Provider value={value}>{children}</PrefsContext.Provider>;
 }

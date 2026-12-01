@@ -2,6 +2,14 @@
 
 D0 uses `@rb-lab/shared/src/fixtures.ts`, which follows `relay/D0_FIXTURE_EXPECTATIONS.md`. These are design fixtures, not API types. No endpoint was invented and `18_OPENAPI.yaml` was not edited or relied on. When each slice starts, these are the fields/operations the D0 screens assume and need from the validated contract.
 
+## Brand motion
+
+- Web and native can read `{"motion":{"testIntro":"interstitial"}}` from the public JSON URL set by `NEXT_PUBLIC_RB_MOTION_CONFIG_URL` and `EXPO_PUBLIC_RB_MOTION_CONFIG_URL`. Also allowed are `header` and `off`. A valid change applies on the next entry after a successful refresh. Provide a stable production HTTPS URL and a staff-authorized publisher. The response contains the display choice only. Serve appropriate CORS for web. Failed or invalid reads retain the last valid choice for the current process, with the approved default on startup.
+- A3–A5 use the test family on entry from a customer's own test. Connect that entry to the authorized registered-kit list and detail workflow when available. Current review entries are synthetic.
+- A2 can take received and total byte counts from an actual startup download, if one is ever needed. Leave the progress bar absent for unknown totals and ordinary startup work.
+
+## D0 screen inventory
+
 | Screen / action | Needed field or operation | Current D0 limitation | Proposed behaviour |
 |---|---|---|---|
 | Home · primary next action | Server-ranked "next action" (type, title, target route, due state) | Hard-coded per fixture state | Bootstrap/home layout returns one prioritised action with a typed destination; client never invents priority |

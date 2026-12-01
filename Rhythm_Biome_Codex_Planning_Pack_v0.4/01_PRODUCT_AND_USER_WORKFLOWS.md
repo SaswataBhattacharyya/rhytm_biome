@@ -63,7 +63,7 @@ flowchart TD
 
 ## 3. Onboarding
 
-Welcome → OTP/email authentication → minimal profile → select health interests (optional, editable) → consent and channel preferences → dashboard. The same verified identity works on the website and phone; existing sessions and drafts resume safely.
+Welcome → Google or email/password → minimal profile → optional health interests → consent and channel preferences → dashboard. Web and phone use the same Supabase account. Email codes are used for forgotten passwords. [Sign-in and recovery](35_STOREFRONT_AND_CUSTOMER_ACCOUNT.md#sign-in-and-account-recovery)
 
 Collect only necessary information initially. Relevant test eligibility, age restrictions, consent, delivery serviceability and sample instructions must be surfaced before purchase; longer clinical metadata follows a confirmed test order. Design for returning users, account recovery, consent withdrawal, accessibility and supported languages. Avoid forcing users to disclose vaginal health interests to browse general products.
 

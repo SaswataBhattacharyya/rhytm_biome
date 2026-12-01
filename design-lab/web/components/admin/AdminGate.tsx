@@ -5,10 +5,10 @@
  * none of them contains a publishing control. Each offers a way out of the
  * hub (and Back to Admin Hub below it via AdminShell).
  */
+import { MicrobeLoading } from '../MicrobeLoading';
 import Link from 'next/link';
-import type { EditorState } from '@rb-lab/shared';
+import { adminSignInHref, type AdminReturnPath, type EditorState } from '@rb-lab/shared';
 import { useDailySession } from '../DailySession';
-import { adminSignInHref, type AdminPath } from './AdminShell';
 
 export function AdminGate({
   state,
@@ -19,7 +19,7 @@ export function AdminGate({
 }: {
   state: EditorState;
   sessionStatus: string;
-  path: AdminPath;
+  path: AdminReturnPath;
   title: string;
   onRetry: () => void;
 }) {
@@ -28,7 +28,7 @@ export function AdminGate({
     return (
       <section className="admin-gate" aria-busy="true" data-state="loading">
         <h1>{title}</h1>
-        <p role="status">Checking access…</p>
+        <MicrobeLoading>Checking access…</MicrobeLoading>
       </section>
     );
   }

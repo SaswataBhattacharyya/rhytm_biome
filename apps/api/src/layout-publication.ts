@@ -1,6 +1,7 @@
 import {
-  Body, ConflictException, Controller, ForbiddenException, Get, Headers, Inject, Put, SetMetadata,
+  Body, ConflictException, Controller, ForbiddenException, Get, Headers, Inject, Put, Res, SetMetadata,
 } from '@nestjs/common';
+import type { FastifyReply } from 'fastify';
 import type { Pool } from 'pg';
 import { z } from 'zod';
 import { CATALOGUE_POOL, PUBLIC_ROUTE } from './catalogue.js';
@@ -61,8 +62,13 @@ export class LayoutPublicationController {
 
   @Get('app/layouts/catalogue-visibility')
   @SetMetadata(PUBLIC_ROUTE, true)
-  async publicLayout() {
-    return response(await latest(this.pool));
+  async publicLayout(@Res({ passthrough: true }) reply: FastifyReply) {
+    const { rows: [row] } = await this.pool.query<Revision & { catalogue_revision: number }>(
+      `select ${columns}, (select revision from rb_private.catalogue_read_revision where singleton) as catalogue_revision
+       from rb_private.catalogue_layout_revisions order by revision desc limit 1`,
+    );
+    reply.header('X-Catalogue-Revision', String(row.catalogue_revision));
+    return response(row);
   }
 
   @Get('admin/content/layouts/catalogue-visibility')

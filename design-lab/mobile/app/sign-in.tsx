@@ -159,7 +159,7 @@ export default function SignInScreen() {
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ next?: string; recovery?: string }>();
-  const next = safeReturnTo(typeof params.next === 'string' ? params.next : null, 'android', '');
+  const next = safeReturnTo(typeof params.next === 'string' ? params.next : null, 'native', '');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [passwordVisible, setPasswordVisible] = useState(false);

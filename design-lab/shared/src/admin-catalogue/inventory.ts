@@ -12,10 +12,7 @@
  *   401 unauthorized · 403 (status 403) no publishing permission · 422 invalid
  *   filter/cursor/kind · 5xx or malformed → unavailable · no response → network.
  *
- * Kits rows are the pilot's kit OFFERS linked to a test (linked_test_id), not
- * independent kit records: no SKU, stock or count fields exist and none are
- * shown. The five presentation-only storefront test previews are not catalogue
- * records and never appear here (only the API's rows are listed).
+ * Each kit offer has its own publication status and belongs to one test.
  */
 import type { components, operations } from '../../../../packages/api-client/src/schema';
 import { DailyError } from '../daily/backend';
@@ -51,9 +48,9 @@ export const INVENTORY_COPY: Record<
     title: 'Kits',
     singular: 'linked kit offer',
     plural: 'linked kit offers',
-    lede: 'Kit offers as they exist in the pilot: each one belongs to a test. Independent kit records, stock and SKUs arrive with a later slice.',
+    lede: 'Manage whether each linked kit can be ordered from its test page.',
     path: '/admin/catalogue/kits',
-    hub: 'Pilot kit offers, each linked to its test.',
+    hub: 'Publish or hide the kit linked to each test.',
   },
   products: {
     title: 'Products',
@@ -65,7 +62,9 @@ export const INVENTORY_COPY: Record<
   },
 };
 
-export const STATUS_LABEL: Record<InventoryStatus, string> = { published: 'Published', unpublished: 'Unpublished' };
+export const STATUS_LABEL: Record<InventoryStatus, string> = { published: 'Published', unpublished: 'Unpublished', archived: 'Archived' };
+export const isInventoryStatus = (value: unknown): value is InventoryStatus =>
+  typeof value === 'string' && Object.prototype.hasOwnProperty.call(STATUS_LABEL, value);
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -81,7 +80,7 @@ export function parseInventoryResponse(json: unknown): InventoryResponse | null 
     if (!isObj(r) || Object.keys(r).length !== 4) return null;
     const { id, title, status, linked_test_id } = r;
     if (typeof id !== 'string' || !id || typeof title !== 'string') return null;
-    if (status !== 'published' && status !== 'unpublished') return null;
+    if (!isInventoryStatus(status)) return null;
     if (!(linked_test_id === null || typeof linked_test_id === 'string')) return null;
     data.push({ id, title, status, linked_test_id });
   }
@@ -96,15 +95,21 @@ export interface InventoryFilters {
 
 export function normaliseFilters(f: Partial<InventoryFilters>): InventoryFilters {
   const search = (f.search ?? '').trim().slice(0, INVENTORY_SEARCH_MAX);
-  const status = f.status === 'published' || f.status === 'unpublished' ? f.status : null;
+  const status = isInventoryStatus(f.status) ? f.status : null;
   return { search, status };
+}
+
+/** Filters used in both the public URL of a staff page and its protected reads. */
+export function inventoryFilterParams(f: InventoryFilters): URLSearchParams {
+  const q = new URLSearchParams();
+  if (f.search) q.set('search', f.search);
+  if (f.status) q.set('status', f.status);
+  return q;
 }
 
 /** Query string for one page (only set parameters). */
 export function inventoryQueryString(f: InventoryFilters, cursor: string | null, limit = INVENTORY_PAGE_SIZE): string {
-  const q = new URLSearchParams();
-  if (f.search) q.set('search', f.search);
-  if (f.status) q.set('status', f.status);
+  const q = inventoryFilterParams(f);
   q.set('limit', String(limit));
   if (cursor) q.set('cursor', cursor);
   return q.toString();

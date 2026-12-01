@@ -12,6 +12,7 @@
  *    (it never starts motion the user had paused).
  *  - Content comes from a replaceable transport (D0: placeholder fixtures).
  */
+import { MicrobeLoading } from './MicrobeLoading';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   getDemoKnowledgeTransport,
@@ -174,7 +175,7 @@ function KnowledgeBody({ view, theme, onRetry }: { view: View; theme: 'light' | 
   if ('state' in view) {
     return (
       <div className="knowledge-body" aria-busy="true">
-        <h2 id="knowledge-title">Loading…</h2>
+        <h2 id="knowledge-title"><MicrobeLoading>Loading card…</MicrobeLoading></h2>
         <p id="knowledge-notice" className="knowledge-skeleton" />
         <p className="knowledge-skeleton short" />
       </div>

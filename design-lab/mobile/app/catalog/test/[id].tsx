@@ -6,6 +6,8 @@
  * Preview-only tests (Relay 12) show "Not on sale yet" and never reach a
  * cart. Android Back returns to Explore → Tests; a cold link falls back there.
  */
+import { TestMotion } from '../../../src/components/TestMotion';
+import { MicrobeLoading } from '../../../src/components/MicrobeLoading';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -14,6 +16,7 @@ import {
   FAMILY_LABEL,
   findStorefrontTest,
   formatINR,
+  includesTestIntro,
   isPreviewTestId,
   isPurchasable,
   isSectionVisible,
@@ -23,7 +26,7 @@ import {
 } from '@rb-lab/shared';
 import { AddToCart, useScreenIntent } from '../../../src/components/cart';
 import { BackRow, KitImage, PreviewLabel, PurchaseNote, ReadError, TestFeatures } from '../../../src/components/catalog';
-import { Banner, Button, Card, Screen, Skeleton, Txt } from '../../../src/components/ui';
+import { Banner, Button, Card, Screen, Txt } from '../../../src/components/ui';
 import { useCatalog, useCatalogRead } from '../../../src/data/CatalogProvider';
 import { useAppTheme } from '../../../src/theme/ThemeProvider';
 
@@ -40,7 +43,7 @@ export default function TestDetailScreen() {
   const [kitId, setKitId] = useState<string | null>(null);
 
   const p = entry?.presentation ?? null;
-  const kits = p?.kits ?? [];
+  const kits = entry?.test?.kit_available === false ? [] : p?.kits ?? [];
   const kit = kits.find((k) => k.id === kitId) ?? kits[0] ?? null;
   const accent = entry?.family ? FAMILY_ACCENT[entry.family] : undefined;
   const buy = entry ? isPurchasable(entry) : false;
@@ -50,11 +53,7 @@ export default function TestDetailScreen() {
     <Screen header={false}>
       <BackRow label="Tests" />
       {state.s === 'loading' ? (
-        <View accessibilityLabel="Loading" accessibilityState={{ busy: true }} style={{ gap: 10 }}>
-          <Skeleton height={34} width="70%" />
-          <Skeleton height={28} width="40%" />
-          <Skeleton height={80} />
-        </View>
+        <MicrobeLoading size="large">Loading test…</MicrobeLoading>
       ) : null}
       {state.s === 'error' ? <ReadError message={state.message} onRetry={retry} what="this test" /> : null}
       {state.s === 'ok' && !entry ? (
@@ -69,6 +68,7 @@ export default function TestDetailScreen() {
             <Txt variant="label" tone="secondary">
               {entry.family ? `${FAMILY_LABEL[entry.family]} test` : 'Test'}
             </Txt>
+            {includesTestIntro('catalogue') && <TestMotion family={entry.family} entry="catalogue" />}
             <Txt variant="display" accessibilityRole="header">
               {entry.title}
             </Txt>
@@ -142,7 +142,10 @@ export default function TestDetailScreen() {
               />
             </View>
           ) : (
-            <Banner title="Not on sale yet" body="No kit can be ordered for this test in the preview.">
+            <Banner
+              title={entry.previewOnly ? 'Not on sale yet' : 'Kit unavailable'}
+              body={entry.previewOnly ? 'No kit can be ordered for this test in the preview.' : 'This test is currently unavailable to order.'}
+            >
               <Button label="See all tests" kind="secondary" onPress={() => (router.canGoBack() ? router.back() : toTests())} style={{ marginTop: 8 }} />
             </Banner>
           )}

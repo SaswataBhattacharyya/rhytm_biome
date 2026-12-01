@@ -93,6 +93,12 @@ paths:
       responses:
         '200':
           description: Current published visibility
+          headers:
+            X-Catalogue-Revision:
+              description: Advances when published catalogue data changes. Independent of the layout revision in the body.
+              schema:
+                type: integer
+                minimum: 1
           content:
             application/json:
               schema:
@@ -385,6 +391,7 @@ paths:
   /v1/me/addresses:
     get:
       operationId: getV1MeAddresses
+      description: Returns all saved addresses for the signed-in account, up to ten.
       tags:
       - me
       responses:
@@ -461,19 +468,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-      parameters:
-      - name: cursor
-        in: query
-        required: false
-        schema:
-          type: string
-      - name: limit
-        in: query
-        required: false
-        schema:
-          type: integer
-          minimum: 1
-          maximum: 100
     post:
       operationId: postV1MeAddresses
       tags:
@@ -626,12 +620,16 @@ paths:
         schema:
           type: string
           format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: { type: string, minLength: 8, maxLength: 128 }
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/AddressInput'
+              $ref: '#/components/schemas/AddressUpdate'
     delete:
       operationId: deleteV1MeAddressesId
       tags:
@@ -711,6 +709,10 @@ paths:
           type: string
           minLength: 8
           maxLength: 128
+      - name: base_revision
+        in: query
+        required: true
+        schema: { type: integer, minimum: 1 }
   /v1/me/consents:
     get:
       operationId: getV1MeConsents
@@ -1879,6 +1881,7 @@ paths:
   /v1/orders:
     post:
       operationId: postV1Orders
+      description: Creates a sandbox order at the quoted price. If a cart line is no longer purchasable, returns ITEM_UNAVAILABLE without changing the cart. Previously created orders remain available.
       tags:
       - orders
       responses:
@@ -2120,6 +2123,87 @@ paths:
         schema:
           type: string
           format: uuid
+  /v1/orders/{id}/test-payment:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getSandboxPaymentStatus
+      tags: [orders]
+      summary: Read local sandbox payment status without contacting the provider
+      responses:
+        '200':
+          description: Sandbox status and, when payable, a hosted Razorpay URL
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/SandboxPayment' }
+        '401':
+          description: Sign-in required
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: Order unavailable
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: Payment settings changed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          description: Invalid request
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '503':
+          description: Test payment or provider unavailable
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+    post:
+      operationId: syncSandboxPayment
+      tags: [orders]
+      summary: Prepare or check the same hosted test payment for an order
+      responses:
+        '200':
+          description: Sandbox status and, when payable, a hosted Razorpay URL
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/SandboxPayment' }
+        '401':
+          description: Sign-in required
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: Order unavailable
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: Payment settings changed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          description: Invalid request
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '503':
+          description: Test payment or provider unavailable
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
   /v1/orders/{id}/payment-sessions:
     post:
       operationId: postV1OrdersIdPaymentSessions
@@ -4919,6 +5003,111 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/PrivacyInput'
+  /v1/admin/access:
+    get:
+      operationId: getOwnerAccess
+      tags: [admin]
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [super_admin]
+                    properties:
+                      super_admin: { type: boolean }
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/admin/staff:
+    put:
+      operationId: grantPublishingStaff
+      tags: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [granted]
+                    properties:
+                      granted: { const: true }
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/admin/gateway:
+    get:
+      operationId: getGatewaySettings
+      tags: [admin]
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/GatewaySettings'
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: configureGatewaySettings
+      tags: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GatewaySettingsInput'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/GatewaySettings'
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/admin/catalogue/{kind}:
     get:
       operationId: listAdminCatalogueInventory
@@ -4940,7 +5129,7 @@ paths:
         in: query
         schema:
           type: string
-          enum: [published, unpublished]
+          enum: [published, unpublished, archived]
       - name: limit
         in: query
         schema:
@@ -4969,6 +5158,430 @@ paths:
           description: Invalid filters or catalogue kind
         '503':
           description: Temporarily unavailable
+    post:
+      operationId: createAdminCatalogueDraft
+      tags: [admin]
+      description: Create an unpublished Test with its linked Kit, or an unpublished Product with one SKU. A retry uses the same body and key.
+      parameters:
+      - name: kind
+        in: path
+        required: true
+        schema:
+          type: string
+          enum: [tests, products]
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 128
+          pattern: '^[A-Za-z0-9._:-]+$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+              - $ref: '#/components/schemas/AdminTestDraftInput'
+              - $ref: '#/components/schemas/AdminProductDraftInput'
+      responses:
+        '201':
+          description: Saved draft
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminCatalogueCopyResponse'
+        '401':
+          description: Authentication required
+        '403':
+          description: Publishing permission required
+        '409':
+          description: Product URL already exists or the idempotency key was used with another request
+        '422':
+          description: Invalid draft details or key
+  /v1/admin/catalogue/{kind}/{id}/copy:
+    parameters:
+    - name: kind
+      in: path
+      required: true
+      schema:
+        type: string
+        enum: [tests, kits, products]
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 160
+    get:
+      operationId: getAdminCatalogueCopy
+      tags: [admin]
+      responses:
+        '200':
+          description: Current title, description and copy revision
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminCatalogueCopyResponse'
+        '401':
+          description: Authentication required
+        '403':
+          description: Publishing permission required
+        '404':
+          description: Record not found
+        '422':
+          description: Invalid record kind or ID
+    put:
+      operationId: saveAdminCatalogueCopy
+      tags: [admin]
+      description: Save title and description only. The record retains its publication status. Retry uncertain saves with the same body and key.
+      parameters:
+      - name: kind
+        in: path
+        required: true
+        schema:
+          type: string
+          enum: [tests, products]
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 128
+          pattern: '^[A-Za-z0-9._:-]+$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminCatalogueCopyInput'
+      responses:
+        '200':
+          description: Saved copy or replay of the original save
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminCatalogueCopyResponse'
+        '401':
+          description: Authentication required
+        '403':
+          description: Publishing permission required
+        '404':
+          description: Record not found
+        '409':
+          description: REVISION_CONFLICT or IDEMPOTENCY_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Invalid fields or save key
+  /v1/admin/catalogue/{group}/{id}/cover:
+    parameters:
+      - name: group
+        in: path
+        required: true
+        schema: {type: string, enum: [kits, products]}
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, minLength: 1, maxLength: 160}
+    get:
+      operationId: readAdminCatalogueCover
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Saved cover and its revision
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminCatalogueCoverResponse'
+    put:
+      operationId: changeAdminCatalogueCover
+      security: [{bearerAuth: []}]
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminCatalogueCoverInput'
+      responses:
+        '200':
+          description: Saved cover, or null after removal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminCatalogueCoverResponse'
+        '409':
+          description: Stale revision, archived record, or conflicting retry
+        '422':
+          description: Invalid cover or unsupported image
+  /v1/admin/catalogue/{group}/{id}/cover/preview:
+    get:
+      operationId: previewAdminCatalogueCover
+      security: [{bearerAuth: []}]
+      parameters:
+        - name: group
+          in: path
+          required: true
+          schema: {type: string, enum: [kits, products]}
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: Private cover image
+          content:
+            image/jpeg:
+              schema: {type: string, format: binary}
+  /v1/catalog/media/{id}:
+    get:
+      operationId: readPublishedCatalogueCover
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Published catalogue image
+          content:
+            image/jpeg:
+              schema: {type: string, format: binary}
+        '404':
+          description: Image absent or unpublished
+  /v1/admin/catalogue/kits/{id}/shipping-weight:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 160
+    get:
+      operationId: getAdminKitShippingWeight
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Current packaged kit weight and its revision
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminKitShippingWeightResponse'
+    put:
+      operationId: saveAdminKitShippingWeight
+      security: [{bearerAuth: []}]
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminKitShippingWeightInput'
+      responses:
+        '200':
+          description: Saved packaged kit weight
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminKitShippingWeightResponse'
+        '409':
+          description: Stale revision, archived kit, or reused key with a different input
+  /v1/admin/catalogue/products/{id}/shipping-weights:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, minLength: 1, maxLength: 160}
+    get:
+      operationId: listAdminProductShippingWeights
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Packaged weights and independent revisions for the product variants
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminProductShippingWeightsResponse'
+        '404':
+          description: Product not found
+  /v1/admin/catalogue/products/{id}/skus/{sku}/shipping-weight:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 160
+      - name: sku
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      operationId: getAdminProductShippingWeight
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Current packaged product variant weight and its revision
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminKitShippingWeightResponse'
+    put:
+      operationId: saveAdminProductShippingWeight
+      security: [{bearerAuth: []}]
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminKitShippingWeightInput'
+      responses:
+        '200':
+          description: Saved packaged product variant weight
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminKitShippingWeightResponse'
+        '409':
+          description: Stale revision, archived product, or reused key with a different input
+  /v1/admin/catalogue/{kind}/{id}/stock:
+    parameters:
+      - name: kind
+        in: path
+        required: true
+        schema: {type: string, enum: [kits, products]}
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, minLength: 1, maxLength: 160}
+    get:
+      operationId: listAdminCatalogueStock
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Private stock counts for the kit or its product variants. Null means the opening count is missing.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AdminCatalogueStockItem'
+        '401': {description: Sign-in required}
+        '403': {description: Catalogue staff access required}
+        '404': {description: Catalogue record missing}
+    put:
+      operationId: saveAdminCatalogueStock
+      security: [{bearerAuth: []}]
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {type: string, minLength: 8, maxLength: 128, pattern: '^[A-Za-z0-9._:-]+$'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminCatalogueStockInput'
+      responses:
+        '200':
+          description: Saved physical count with an audited reason
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/AdminCatalogueStockItem'
+        '401': {description: Sign-in required}
+        '403': {description: Catalogue staff access required}
+        '404': {description: Catalogue record or stock item missing}
+        '409': {description: Stale revision, archived record, or reused key with different input}
+        '422': {description: Invalid request or count equals the current count}
+  /v1/admin/catalogue/{kind}/{id}/publication:
+    parameters:
+    - name: kind
+      in: path
+      required: true
+      schema:
+        type: string
+        enum: [tests, kits, products]
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 160
+    put:
+      operationId: saveAdminCataloguePublication
+      tags: [admin]
+      description: Publish, hide, archive or restore a Test, Kit or Product using its current revision. Restore archived records to unpublished before publishing. Retry uncertain changes with the same body and key.
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 128
+          pattern: '^[A-Za-z0-9._:-]+$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminCataloguePublicationInput'
+      responses:
+        '200':
+          description: Saved publication status or replay of the original change
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminCatalogueCopyResponse'
+        '401':
+          description: Authentication required
+        '403':
+          description: Publishing permission required
+        '404':
+          description: Record not found
+        '409':
+          description: REVISION_CONFLICT or IDEMPOTENCY_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Invalid fields or save key
   /v1/admin/content/layouts/catalogue-visibility:
     get:
       operationId: getCatalogueVisibilityEditor
@@ -5645,113 +6258,58 @@ components:
     AddressInput:
       type: object
       properties:
-        label:
-          type: string
-        recipient_name:
-          type: string
-        phone:
-          type: string
-        line1:
-          type: string
-        line2:
-          type: string
-        landmark:
-          type: string
-        city:
-          type: string
-        state:
-          type: string
-        postal_code:
-          type: string
-          pattern: ^[1-9][0-9]{5}$
-        country:
-          const: IN
-        lat:
-          type: number
-          minimum: -90
-          maximum: 90
-        lng:
-          type: number
-          minimum: -180
-          maximum: 180
-        location_source:
-          type: string
-          enum:
-          - manual
-          - gps
-          - search
-          - pin
-      required:
-      - label
-      - recipient_name
-      - phone
-      - line1
-      - city
-      - state
-      - postal_code
-      - country
-      additionalProperties: false
+        label: { type: string, minLength: 1, maxLength: 40 }
+        recipient_name: { type: string, minLength: 1, maxLength: 100 }
+        phone: { type: string, maxLength: 24 }
+        line1: { type: string, minLength: 1, maxLength: 160 }
+        line2: { type: string, maxLength: 160 }
+        landmark: { type: string, maxLength: 100 }
+        city: { type: string, minLength: 1, maxLength: 80 }
+        state: { type: string, minLength: 1, maxLength: 80 }
+        postal_code: { type: string, pattern: '^[1-9][0-9]{5}$' }
+        country: { const: IN }
+        location_source: { const: manual }
+      required: [label, recipient_name, phone, line1, city, state, postal_code, country]
+    AddressUpdate:
+      allOf:
+      - $ref: '#/components/schemas/AddressInput'
+      - type: object
+        required: [base_revision]
+        properties:
+          base_revision: { type: integer, minimum: 1 }
+      unevaluatedProperties: false
     Address:
       allOf:
+      - $ref: '#/components/schemas/AddressInput'
       - type: object
+        required: [id, revision]
         properties:
-          label:
-            type: string
-          recipient_name:
-            type: string
-          phone:
-            type: string
-          line1:
-            type: string
-          line2:
-            type: string
-          landmark:
-            type: string
-          city:
-            type: string
-          state:
-            type: string
-          postal_code:
-            type: string
-            pattern: ^[1-9][0-9]{5}$
-          country:
-            const: IN
-          lat:
-            type: number
-            minimum: -90
-            maximum: 90
-          lng:
-            type: number
-            minimum: -180
-            maximum: 180
-          location_source:
-            type: string
-            enum:
-            - manual
-            - gps
-            - search
-            - pin
-        required:
-        - label
-        - recipient_name
-        - phone
-        - line1
-        - city
-        - state
-        - postal_code
-        - country
-      - type: object
-        properties:
-          id:
-            type: string
-            format: uuid
-          revision:
-            type: integer
-            minimum: 1
-        required:
-        - id
-        - revision
+          id: { type: string, format: uuid }
+          revision: { type: integer, minimum: 1 }
       unevaluatedProperties: false
+    GatewaySettings:
+      type: object
+      required: [revision, configured, updated_at]
+      properties:
+        revision: { type: integer, minimum: 0 }
+        configured: { type: boolean }
+        updated_at: { type: [string, 'null'], format: date-time }
+    GatewaySettingsInput:
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [action, base_revision]
+        properties:
+          action: { const: reset }
+          base_revision: { type: integer, minimum: 0 }
+      - type: object
+        additionalProperties: false
+        required: [action, base_revision, key_id, key_secret]
+        properties:
+          action: { const: replace }
+          base_revision: { type: integer, minimum: 0 }
+          key_id: { type: string, pattern: '^rzp_test_[a-zA-Z0-9]{6,64}$' }
+          key_secret: { type: string, minLength: 8, maxLength: 256, writeOnly: true }
     AdminCatalogueInventoryItem:
       type: object
       additionalProperties: false
@@ -5763,7 +6321,7 @@ components:
           type: string
         status:
           type: string
-          enum: [published, unpublished]
+          enum: [published, unpublished, archived]
         linked_test_id:
           type: [string, 'null']
     AdminCatalogueInventoryResponse:
@@ -5782,6 +6340,215 @@ components:
           properties:
             next_cursor:
               type: [string, 'null']
+    AdminTestDraftInput:
+      type: object
+      additionalProperties: false
+      required: [title, description, domain, specimen_type, eligibility_summary, price_paise]
+      properties:
+        title:
+          type: string
+          maxLength: 120
+          minLength: 1
+        description:
+          type: string
+          maxLength: 1200
+        domain:
+          type: string
+          enum: [gut, skin, vaginal, infant, pet, protein]
+        specimen_type:
+          type: string
+          maxLength: 120
+          minLength: 1
+        eligibility_summary:
+          type: string
+          maxLength: 1200
+          minLength: 1
+        price_paise:
+          type: integer
+          minimum: 0
+          maximum: 100000000
+    AdminProductDraftInput:
+      type: object
+      additionalProperties: false
+      required: [title, description, slug, format, size_label, price_paise]
+      properties:
+        title:
+          type: string
+          maxLength: 120
+          minLength: 1
+        description:
+          type: string
+          maxLength: 1200
+        slug:
+          type: string
+          maxLength: 80
+          pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'
+          minLength: 1
+        format:
+          type: string
+          maxLength: 80
+          minLength: 1
+        size_label:
+          type: string
+          maxLength: 80
+          minLength: 1
+        price_paise:
+          type: integer
+          minimum: 0
+          maximum: 100000000
+    AdminCatalogueCopyInput:
+      type: object
+      additionalProperties: false
+      required: [base_revision, title, description]
+      properties:
+        base_revision:
+          type: integer
+          minimum: 1
+          maximum: 2147483646
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 1200
+        category:
+          description: Product only. Omit to preserve the category, or send null to clear it.
+          anyOf:
+            - $ref: '#/components/schemas/ProductCategory'
+            - type: 'null'
+    AdminCatalogueCoverInput:
+      type: object
+      additionalProperties: false
+      required: [base_revision, image]
+      properties:
+        base_revision: {type: integer, minimum: 1, maximum: 2147483646}
+        image:
+          type: [object, 'null']
+          additionalProperties: false
+          required: [base64, alt_text]
+          properties:
+            base64: {type: string, contentEncoding: base64, minLength: 4, maxLength: 1048576}
+            alt_text: {type: string, minLength: 1, maxLength: 240}
+    AdminCatalogueCoverResponse:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [revision, cover]
+          properties:
+            revision: {type: integer, minimum: 1}
+            cover:
+              anyOf:
+                - $ref: '#/components/schemas/Media'
+                - type: 'null'
+    AdminKitShippingWeightInput:
+      type: object
+      additionalProperties: false
+      required: [base_revision, weight_grams]
+      properties:
+        base_revision:
+          type: integer
+          minimum: 1
+          maximum: 2147483646
+        weight_grams:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 100000
+    AdminKitShippingWeightResponse:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [id, revision, weight_grams]
+          properties:
+            id:
+              type: string
+            revision:
+              type: integer
+              minimum: 1
+            weight_grams:
+              type: [integer, 'null']
+              minimum: 1
+              maximum: 100000
+    AdminCatalogueStockInput:
+      type: object
+      additionalProperties: false
+      required: [item_id, base_revision, on_hand, reason]
+      properties:
+        item_id: {type: string, minLength: 1, maxLength: 160}
+        base_revision: {type: integer, minimum: 1, maximum: 2147483646}
+        on_hand: {type: integer, minimum: 0, maximum: 1000000}
+        reason: {type: string, minLength: 1, maxLength: 240}
+    AdminCatalogueStockItem:
+      type: object
+      additionalProperties: false
+      required: [item_id, label, sku_code, on_hand, revision]
+      properties:
+        item_id: {type: string}
+        label: {type: string}
+        sku_code: {type: [string, 'null']}
+        on_hand: {type: [integer, 'null'], minimum: 0, maximum: 1000000}
+        revision: {type: integer, minimum: 1}
+    AdminProductShippingWeightsResponse:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, sku_code, size_label, revision, weight_grams]
+            properties:
+              id: {type: string, format: uuid}
+              sku_code: {type: string}
+              size_label: {type: string}
+              revision: {type: integer, minimum: 1}
+              weight_grams: {type: [integer, 'null'], minimum: 1, maximum: 100000}
+    AdminCataloguePublicationInput:
+      type: object
+      additionalProperties: false
+      required: [base_revision, status]
+      properties:
+        base_revision:
+          type: integer
+          minimum: 1
+          maximum: 2147483646
+        status:
+          type: string
+          enum: [published, unpublished, archived]
+    AdminCatalogueCopyResponse:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [id, title, description, status, revision]
+          properties:
+            id:
+              type: string
+            title:
+              type: string
+            description:
+              type: string
+            status:
+              type: string
+              enum: [published, unpublished, archived]
+            revision:
+              type: integer
+              minimum: 1
+            category:
+              $ref: '#/components/schemas/ProductCategory'
     CatalogueVisibilitySettings:
       type: object
       additionalProperties: false
@@ -5887,7 +6654,7 @@ components:
           format: uuid
         url:
           type: string
-          format: uri
+          format: uri-reference
         width:
           type: integer
           minimum: 1
@@ -5932,6 +6699,9 @@ components:
       - currency
       - available
       additionalProperties: false
+    ProductCategory:
+      type: string
+      enum: [gut, skin, vaginal, infant, pet, protein]
     Product:
       type: object
       properties:
@@ -5944,6 +6714,8 @@ components:
           type: string
         description:
           type: string
+        category:
+          $ref: '#/components/schemas/ProductCategory'
         version:
           type: integer
           minimum: 1
@@ -5979,6 +6751,9 @@ components:
           - gut
           - skin
           - vaginal
+          - infant
+          - pet
+          - protein
         title:
           type: string
         specimen_type:
@@ -5989,6 +6764,9 @@ components:
           type: integer
           minimum: 0
           format: int64
+        kit_available:
+          type: boolean
+          description: False when the linked kit is unavailable. Omission means available.
         currency:
           const: INR
         media:
@@ -6144,6 +6922,10 @@ components:
         delivery_address_id:
           type: string
           format: uuid
+        delivery_address_revision:
+          type: integer
+          minimum: 1
+          description: Required for a saved address. Omit for the built-in sample address.
         coupon_codes:
           type: array
           items:
@@ -6285,6 +7067,15 @@ components:
       - quote_revision
       - payment_method
       additionalProperties: false
+    SandboxPayment:
+      type: object
+      additionalProperties: false
+      required: [status, url]
+      properties:
+        status:
+          type: string
+          enum: [disabled, configuration_changed, pending, created, paid, partially_paid, expired, cancelled]
+        url: { type: string, format: uri, nullable: true }
     Order:
       type: object
       properties:
@@ -6340,6 +7131,12 @@ components:
         line_id:
           type: string
           format: uuid
+        kind:
+          description: Item type captured when the order is placed. Older order snapshots may omit it.
+          type: string
+          enum:
+          - sku
+          - test
         title:
           type: string
         option_label:

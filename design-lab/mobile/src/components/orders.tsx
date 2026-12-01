@@ -4,6 +4,7 @@
  * Same states and copy as web; all response rules live in the shared
  * OrderPlacement and OrderHistory.
  */
+import { MicrobeLoading } from './MicrobeLoading';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { AccessibilityInfo, Pressable, View, findNodeHandle } from 'react-native';
@@ -13,14 +14,15 @@ import {
   formatOrderDate,
   fulfillmentLabel,
   orderItemCount,
-  orderSummary,
+  orderHistoryRows,
   spokenINR,
   type Order,
 } from '@rb-lab/shared';
+import { TestPaymentPanel } from './TestPaymentPanel';
 import { useCart } from '../data/CartProvider';
 import { useDaily } from '../data/DailyProvider';
 import { F, useAppTheme } from '../theme/ThemeProvider';
-import { Banner, Button, Card, Skeleton, Txt } from './ui';
+import { Banner, Button, Card, Txt } from './ui';
 
 const timeOf = (ms: number) => new Date(ms).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
 const refTail = (ref: string) => ref.slice(-6).split('').join(' ');
@@ -82,19 +84,19 @@ function Chip({ label }: { label: string }) {
   );
 }
 
-function rowLabel(o: Order) {
-  return `Order placed ${formatOrderDate(o.created_at)}. ${orderSummary(o)}. Total ${spokenINR(o.total_paise)}. ${PAYMENT_STATE_LABEL[o.payment_state]}, sandbox. Reference ending ${refTail(o.order_number)}.`;
+function rowLabel(o: Order, summary: string) {
+  return `Order placed ${formatOrderDate(o.created_at)}. ${summary}. Total ${spokenINR(o.total_paise)}. ${PAYMENT_STATE_LABEL[o.payment_state]}, sandbox. Reference ending ${refTail(o.order_number)}.`;
 }
 
-const OrderRow = function OrderRow({ o, rowRef }: { o: Order; rowRef?: (v: View | null) => void }) {
+const OrderRow = function OrderRow({ o, summary, kitsOnly, rowRef }: { o: Order; summary: string; kitsOnly: boolean; rowRef?: (v: View | null) => void }) {
   const { colors } = useAppTheme();
   return (
     <Pressable
       ref={rowRef}
       accessibilityRole="button"
-      accessibilityLabel={rowLabel(o)}
+      accessibilityLabel={rowLabel(o, summary)}
       accessibilityHint="Opens the order"
-      onPress={() => router.push({ pathname: '/orders/[id]', params: { id: o.id } })}
+      onPress={() => router.push({ pathname: '/orders/[id]', params: { id: o.id, ...(kitsOnly ? { from: 'tests' } : {}) } })}
       style={({ pressed }) => ({
         gap: 6,
         minHeight: 64,
@@ -108,7 +110,7 @@ const OrderRow = function OrderRow({ o, rowRef }: { o: Order; rowRef?: (v: View 
     >
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 }}>
         <Txt variant="bodyStrong" style={{ flexShrink: 1 }}>
-          {orderSummary(o)}
+          {summary}
         </Txt>
         <Txt variant="data">{formatINR(o.total_paise)}</Txt>
       </View>
@@ -124,10 +126,10 @@ const OrderRow = function OrderRow({ o, rowRef }: { o: Order; rowRef?: (v: View 
 };
 
 const SandboxNote = () => (
-  <Banner tone="warning" title="Sandbox orders" body="These are test records. Payment is pending, nothing was charged and no kit ships." />
+  <Banner tone="warning" title="Sandbox orders" body="These are test records. No live payment is collected and no kit ships." />
 );
 
-export function OrdersContent() {
+export function OrdersContent({ kitsOnly = false }: { kitsOnly?: boolean }) {
   const { session, backend: daily } = useDaily();
   const { ordersBackend, history, historyState } = useCart();
   const rowRefs = useRef<(View | null)[]>([]);
@@ -140,6 +142,7 @@ export function OrdersContent() {
     }, [history, signedIn]),
   );
   const list = historyState?.list;
+  const rows = orderHistoryRows(list?.items ?? [], kitsOnly);
   // After "Show more", move TalkBack focus to the first newly loaded order.
   useEffect(() => {
     const from = focusFrom.current;
@@ -154,45 +157,44 @@ export function OrdersContent() {
     return (
       <Card>
         <Txt>{session.status === 'expired' ? 'Your session ended. Sign in again to see your orders.' : 'Sign in to see the sandbox orders placed with your account.'}</Txt>
-        <Button label="Sign in" onPress={() => router.push({ pathname: '/sign-in', params: { next: '/orders' } })} />
+        <Button label="Sign in" onPress={() => router.push({ pathname: '/sign-in', params: { next: kitsOnly ? '/account-tests' : '/orders' } })} />
       </Card>
     );
   }
   const more = () => {
     if (!list || list.more === 'loading') return;
-    focusFrom.current = list.items.length;
+    focusFrom.current = rows.length;
     void history?.loadMore();
   };
   return (
     <View style={{ gap: 12 }}>
-      <Txt variant="caption" tone="muted">
+      {!kitsOnly && <><Txt variant="caption" tone="muted">
         {daily.mode === 'connected' ? `Connected · synthetic pilot (${ordersBackend.label})` : `Fixture preview · ${ordersBackend.label} · not connected to an account`}
       </Txt>
-      <OrderRecovery showOrdersLink={false} />
+      <OrderRecovery showOrdersLink={false} /></>}
       {!list || list.status === 'idle' || list.status === 'loading' ? (
-        <View accessibilityLabel="Loading your orders" accessibilityState={{ busy: true }} style={{ gap: 10 }}>
-          <Skeleton height={88} />
-          <Skeleton height={88} />
-        </View>
+        <MicrobeLoading size="large">Loading your orders…</MicrobeLoading>
       ) : list.status === 'error' ? (
         <Banner tone="danger" title="Couldn’t load your orders" body={list.message ?? undefined}>
           <Button label="Try again" kind="secondary" onPress={() => void history?.loadFirst()} style={{ marginTop: 6 }} />
         </Banner>
-      ) : !list.items.length ? (
+      ) : !rows.length && !list.nextCursor ? (
         <Card>
-          <Txt>You haven’t placed any sandbox orders yet.</Txt>
+          <Txt>{kitsOnly ? 'No kit orders to show yet.' : 'You haven’t placed any sandbox orders yet.'}</Txt>
           <Button label="Browse tests" onPress={() => router.push({ pathname: '/explore', params: { section: 'tests' } })} />
         </Card>
       ) : (
         <>
           <Txt variant="caption" tone="muted" accessibilityLiveRegion="polite">
-            Showing {list.items.length} {list.items.length === 1 ? 'order' : 'orders'}
-            {list.nextCursor ? '' : ' · all orders'}
+            Showing {rows.length} {kitsOnly ? 'kit ' : ''}{rows.length === 1 ? 'order' : 'orders'}
+            {list.nextCursor || kitsOnly ? '' : ' · all orders'}
           </Txt>
-          {list.items.map((o, i) => (
+          {rows.map(({ order: o, summary }, i) => (
             <OrderRow
               key={o.id}
               o={o}
+              summary={summary}
+              kitsOnly={kitsOnly}
               rowRef={(v) => {
                 rowRefs.current[i] = v;
               }}
@@ -207,6 +209,7 @@ export function OrdersContent() {
           ) : null}
         </>
       )}
+      {kitsOnly && <Button kind="secondary" label="All your orders" onPress={() => router.push('/orders')} />}
       <SandboxNote />
     </View>
   );
@@ -234,7 +237,7 @@ export function OrderDetailContent({ id, placed }: { id: string; placed: boolean
   }, [history, signedIn, id]);
   useEffect(() => {
     if (placed && d?.status === 'ready' && d.order) {
-      AccessibilityInfo.announceForAccessibility(`Sandbox order placed. Total ${spokenINR(d.order.total_paise)}. Payment is pending, nothing was charged and no kit will ship.`);
+      AccessibilityInfo.announceForAccessibility(`Sandbox order placed. Total ${spokenINR(d.order.total_paise)}. No money will be charged and no kit will ship.`);
     }
   }, [placed, d?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -250,10 +253,7 @@ export function OrderDetailContent({ id, placed }: { id: string; placed: boolean
   }
   if (!d || d.status === 'loading') {
     return (
-      <View accessibilityLabel="Loading this order" accessibilityState={{ busy: true }} style={{ gap: 10 }}>
-        <Skeleton height={120} />
-        <Skeleton height={80} />
-      </View>
+      <MicrobeLoading size="large">Loading this order…</MicrobeLoading>
     );
   }
   if (d.status === 'missing') {
@@ -275,7 +275,7 @@ export function OrderDetailContent({ id, placed }: { id: string; placed: boolean
   return (
     <View style={{ gap: 12 }}>
       {placed ? (
-        <Banner tone="success" title="Your sandbox order is recorded" body="This is a test order. Payment is pending, nothing was charged and no kit will ship." />
+        <Banner tone="success" title="Your sandbox order is recorded" body="This is a test order. No money will be charged and no kit will ship." />
       ) : null}
       <Card>
         <Meta label="Order reference">
@@ -286,9 +286,9 @@ export function OrderDetailContent({ id, placed }: { id: string; placed: boolean
         <Meta label="Placed">
           <Txt variant="bodyStrong">{formatOrderDate(o.created_at)}</Txt>
         </Meta>
-        <Meta label="Status">
-          <Chip label={PAYMENT_STATE_LABEL[o.payment_state]} />
-        </Meta>
+        {ordersBackend.mode === 'connected' ? <TestPaymentPanel key={`${session.userId}:${id}`} id={id} /> : (
+          <Meta label="Payment"><Chip label={PAYMENT_STATE_LABEL[o.payment_state]} /></Meta>
+        )}
         <Meta label="Delivery">
           <Txt variant="bodyStrong">{fulfillmentLabel(o.fulfillment_state)}</Txt>
         </Meta>

@@ -1,18 +1,29 @@
-/**
- * Your tests (Relay 12): a registered account section with no test-journey
- * service yet. Says so plainly and links back to Account and to Your orders.
- * A cold link's Android Back opens Account.
- */
 import { router } from 'expo-router';
-import { Banner, Button, Screen, Txt } from '../src/components/ui';
+import { motionTest, motionTests } from '@rb-lab/shared';
+import { useAppTheme } from '../src/theme/ThemeProvider';
+import { useCatalog } from '../src/data/CatalogProvider';
+import { OrdersContent } from '../src/components/orders';
+import { Button, Card, Screen, Txt } from '../src/components/ui';
 
 export default function AccountTestsScreen() {
+  const { reviewer } = useAppTheme();
+  const { publishedMode } = useCatalog();
   return (
-    <Screen header={false} contentStyle={{ paddingTop: 16 }}>
-      <Txt tone="muted">After you order a kit, each test’s steps will appear here: questionnaire, collection, return and report.</Txt>
-      <Banner title="Not connected yet" body="The test journey arrives in a later step. Your sandbox orders are already in Your orders." />
-      <Button label="Back to Account" onPress={() => router.dismissTo('/account')} />
-      <Button label="Your orders" kind="secondary" onPress={() => router.push('/orders')} />
+    <Screen header={false}>
+      <OrdersContent kitsOnly />
+      {reviewer && publishedMode === 'fixture' && (
+        <Card>
+          <Txt variant="heading" accessibilityRole="header">Test animation previews</Txt>
+          {Object.keys(motionTests).map((family) => {
+            const test = motionTest(family);
+            return test && (
+              <Button key={family} kind="quiet" label={`${test.name} test`}
+                onPress={() => router.push({ pathname: '/account-test-preview', params: { family } })} />
+            );
+          })}
+        </Card>
+      )}
+      <Button label="Back to Account" kind="quiet" onPress={() => router.dismissTo('/account')} />
     </Screen>
   );
 }

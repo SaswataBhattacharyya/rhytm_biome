@@ -19,6 +19,11 @@
  * override. A connected catalogue always uses the published values. Until
  * the first published answer arrives the two optional description bodies
  * are held back, so a hidden description never flashes.
+ *
+ * Relay 15: the provider starts from the build's DEFAULT source and preview
+ * setting (the same values on server and client), so a list rendered on the
+ * server with `initial` data hydrates without a skeleton. The review
+ * controls above still switch the source after mount.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
@@ -29,6 +34,7 @@ import {
   type CatalogSectionKey,
   type CatalogSource,
 } from '@rb-lab/shared';
+import { useCatalogueResource } from '@rb-lab/shared/src/catalog/useRead';
 import { usePublishedVisibility } from '../publishing/VisibilityProvider';
 
 interface Ctx {
@@ -42,12 +48,15 @@ interface Ctx {
 
 const CatalogCtx = createContext<Ctx>({ source: null, hidden: [], previewTests: false, withReview: (h) => h });
 
+const ENV_SOURCE = process.env.NEXT_PUBLIC_RB_CATALOG_SOURCE;
+const ENV_API = process.env.NEXT_PUBLIC_RB_API_BASE;
+/** The default source for this build (no review scenario). */
+const defaultSource = () => selectCatalogSource({ source: ENV_SOURCE, apiBase: ENV_API, scenario: null });
+
 export function CatalogProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<{ source: CatalogSource | null; hidden: CatalogSectionKey[]; previewTests: boolean; review: string }>({
-    source: null,
-    hidden: [],
-    previewTests: false,
-    review: '',
+  const [state, setState] = useState<{ source: CatalogSource | null; hidden: CatalogSectionKey[]; previewTests: boolean; review: string }>(() => {
+    const source = defaultSource();
+    return { source, hidden: [], previewTests: source.mode === 'fixture', review: '' };
   });
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
@@ -57,17 +66,19 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
     if (q.get('hide')) review.set('hide', q.get('hide')!);
     const tp = q.get('testPreview');
     if (tp === 'six' || tp === 'off') review.set('testPreview', tp);
-    const source = selectCatalogSource({
-      source: process.env.NEXT_PUBLIC_RB_CATALOG_SOURCE,
-      apiBase: process.env.NEXT_PUBLIC_RB_API_BASE,
-      scenario: isCatalogScenario(scenario) ? scenario : null,
-    });
-    setState({
+    setState((prev) => {
+      // Keep the default source object unless a review scenario asks for another,
+      // so a server-rendered list isn't fetched twice on mount.
+      const source = isCatalogScenario(scenario)
+        ? selectCatalogSource({ source: ENV_SOURCE, apiBase: ENV_API, scenario })
+        : (prev.source ?? defaultSource());
+      return {
       source,
       // Review override: fixture previews only. Connected clients use the published values.
       hidden: source.mode === 'fixture' ? parseHiddenSections(q.get('hide')) : [],
       previewTests: tp === 'six' || (tp !== 'off' && source.mode === 'fixture'),
       review: review.toString(),
+      };
     });
   }, []);
   const withReview = useCallback((href: string) => (state.review ? `${href}${href.includes('?') ? '&' : '?'}${state.review}` : href), [state.review]);
@@ -81,31 +92,12 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
 
 export const useCatalog = () => useContext(CatalogCtx);
 
-export type ReadState<T> =
-  | { s: 'loading' }
-  | { s: 'ok'; data: T }
-  | { s: 'error'; message: string };
-
-/**
- * Async read with retry. Responses from superseded reads (route change,
- * retry) are ignored.
- */
-export function useCatalogRead<T>(read: ((src: CatalogSource) => Promise<T>) | null, deps: unknown[]): [ReadState<T>, () => void] {
+export function useCatalogRead<T>(read: ((src: CatalogSource) => Promise<T>) | null, key: string, initial?: T) {
   const { source } = useCatalog();
-  const [state, setState] = useState<ReadState<T>>({ s: 'loading' });
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    if (!source || !read) return;
-    let active = true;
-    setState({ s: 'loading' });
-    read(source).then(
-      (data) => active && setState({ s: 'ok', data }),
-      (e: unknown) =>
-        active &&
-        setState({ s: 'error', message: e instanceof Error && e.message ? e.message : 'The catalogue is temporarily unavailable.' }),
-    );
-    return () => { active = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [source, attempt, ...deps]);
-  return [state, useCallback(() => setAttempt((n) => n + 1), [])];
+  const published = usePublishedVisibility();
+  return useCatalogueResource({
+    source, key, read, initial, active: true,
+    revision: published?.state.catalogueRevision ?? null,
+    lastCheck: published?.state.lastOkAt ?? null,
+  });
 }

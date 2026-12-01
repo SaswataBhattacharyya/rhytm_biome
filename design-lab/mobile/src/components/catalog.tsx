@@ -6,7 +6,8 @@
  */
 import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Image, Pressable, ScrollView, View, type ImageSourcePropType, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, View, type ImageSourcePropType, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { MicrobeLoading } from './MicrobeLoading';
 import Svg, { Circle, Path } from 'react-native-svg';
 import {
   FAMILY_ACCENT,
@@ -73,16 +74,16 @@ export function MediaFallback({ label, compact, accent }: { label: string; compa
 }
 
 function Thumb({ media, label, accent }: { media: Media[]; label: string; accent?: string }) {
-  const [failed, setFailed] = useState(false);
+  const [failedUrl, setFailedUrl] = useState<string>();
   const first = media.map((m) => ({ m, src: mediaSource(m.url) })).find((x) => x.src);
-  if (!first || failed) return <MediaFallback label={label} compact accent={accent} />;
+  if (!first || failedUrl === first.m.url) return <MediaFallback label={label} compact accent={accent} />;
   return (
     <Image
       source={first.src!}
       accessibilityIgnoresInvertColors
       style={{ width: 56, height: 56, borderRadius: 12 }}
       accessible={false}
-      onError={() => setFailed(true)}
+      onError={() => setFailedUrl(first.m.url)}
     />
   );
 }
@@ -94,19 +95,19 @@ function Thumb({ media, label, accent }: { media: Media[]; label: string; accent
  */
 export function KitImage({ media, title, accent }: { media: Media[] | undefined; title: string; accent?: string }) {
   const { colors } = useAppTheme();
-  const [failed, setFailed] = useState(false);
+  const [failedUrl, setFailedUrl] = useState<string>();
   const first = (media ?? []).map((m) => ({ m, src: mediaSource(m.url) })).find((x) => x.src);
-  if (!first || failed) return <MediaFallback label={title} accent={accent} />;
+  if (!first || failedUrl === first.m.url) return <MediaFallback label={title} accent={accent} />;
   const synthetic = first.m.url.startsWith(PREVIEW_MEDIA_SCHEME);
   return (
-    <View>
+    <View style={[mediaStyles.frame, { backgroundColor: colors.surface }]}>
       <Image
         source={first.src!}
         accessible
         accessibilityLabel={first.m.alt_text}
-        style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: 18 }}
-        resizeMode="cover"
-        onError={() => setFailed(true)}
+        style={mediaStyles.image}
+        resizeMode="contain"
+        onError={() => setFailedUrl(first.m.url)}
       />
       {synthetic ? (
         <View
@@ -136,19 +137,25 @@ export function ProductGallery({ media, title }: { media: Media[]; title: string
   const items = media.map((m) => ({ m, src: mediaSource(m.url) })).filter((x) => x.src);
   const [w, setW] = useState(0);
   const [idx, setIdx] = useState(0);
+  const [failedSingleUrl, setFailedSingleUrl] = useState<string>();
   const ref = useRef<ScrollView>(null);
   const n = items.length;
 
   if (!n) return <MediaFallback label={title} />;
   if (n === 1) {
+    const [{ m, src }] = items;
+    if (failedSingleUrl === m.url) return <MediaFallback label={title} />;
     return (
-      <Image
-        source={items[0].src!}
-        accessible
-        accessibilityLabel={items[0].m.alt_text}
-        style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: 18 }}
-        resizeMode="cover"
-      />
+      <View style={mediaStyles.frame}>
+        <Image
+          source={src!}
+          accessible
+          accessibilityLabel={m.alt_text}
+          style={mediaStyles.image}
+          resizeMode="cover"
+          onError={() => setFailedSingleUrl(m.url)}
+        />
+      </View>
     );
   }
   const go = (i: number) => {
@@ -170,7 +177,7 @@ export function ProductGallery({ media, title }: { media: Media[]; title: string
               accessible={i === idx}
               importantForAccessibility={i === idx ? 'yes' : 'no-hide-descendants'}
               accessibilityLabel={m.alt_text}
-              style={{ width: w || 1, aspectRatio: 4 / 3 }}
+              style={{ width: w || 1, height: w * 3 / 4 }}
               resizeMode="cover"
             />
           ))}
@@ -201,6 +208,11 @@ export function ProductGallery({ media, title }: { media: Media[]; title: string
     </View>
   );
 }
+
+const mediaStyles = StyleSheet.create({
+  frame: { width: '100%', aspectRatio: 4 / 3, borderRadius: 18, overflow: 'hidden' },
+  image: { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%' },
+});
 
 // ------------------------------------------------------------------ copy
 
@@ -309,9 +321,10 @@ function CatalogRow({
   );
 }
 
-function ListLoading() {
+function ListLoading({ label }: { label: string }) {
   return (
-    <View accessibilityLabel="Loading" accessibilityState={{ busy: true }} style={{ gap: 10 }}>
+    <View style={{ gap: 10 }}>
+      <MicrobeLoading>{label}</MicrobeLoading>
       <Skeleton height={64} />
       <Skeleton height={64} />
     </View>
@@ -379,8 +392,8 @@ export function TestFeatures({ features, limit }: { features: readonly TestFeatu
 function TestCard({ e }: { e: StorefrontTest }) {
   const { colors } = useAppTheme();
   const accent = e.family ? FAMILY_ACCENT[e.family] : undefined;
-  const price = isPurchasable(e) && e.price_paise !== null ? formatINR(e.price_paise) : 'Not on sale yet';
-  const spoken = isPurchasable(e) && e.price_paise !== null ? spokenINR(e.price_paise) : 'Preview only, not on sale yet';
+  const price = isPurchasable(e) && e.price_paise !== null ? formatINR(e.price_paise) : e.previewOnly ? 'Not on sale yet' : 'Kit unavailable';
+  const spoken = isPurchasable(e) && e.price_paise !== null ? spokenINR(e.price_paise) : e.previewOnly ? 'Preview only, not on sale yet' : 'Kit unavailable';
   return (
     <Pressable
       accessibilityRole="button"
@@ -441,7 +454,7 @@ export function TestsSection() {
       {entries.some((e) => e.previewOnly) ? (
         <Banner title="Synthetic preview" body="Tests marked “Preview only” use working labels and can’t be bought yet." />
       ) : null}
-      {state.s === 'loading' ? <ListLoading /> : null}
+      {state.s === 'loading' ? <ListLoading label="Loading tests…" /> : null}
       {state.s === 'error' ? <ReadError message={state.message} onRetry={retry} what="tests" /> : null}
       {state.s === 'ok' && !entries.length ? <Banner title="No tests yet" body="No tests are published yet. Check back soon." /> : null}
       {entries.map((e) => (
@@ -457,7 +470,7 @@ export function ProductsSection() {
     <View style={{ gap: 10 }}>
       <Txt tone="muted">Accessories and supplies, separate from tests.</Txt>
       <PreviewLabel />
-      {state.s === 'loading' ? <ListLoading /> : null}
+      {state.s === 'loading' ? <ListLoading label="Loading products…" /> : null}
       {state.s === 'error' ? <ReadError message={state.message} onRetry={retry} what="products" /> : null}
       {state.s === 'ok' && !state.data.length ? <Banner title="No products yet" body="No products are published yet. Check back soon." /> : null}
       {state.s === 'ok'
@@ -468,7 +481,7 @@ export function ProductsSection() {
               <CatalogRow
                 key={p.id}
                 title={p.title}
-                detail={`${p.skus.length} ${p.skus.length === 1 ? 'size' : 'sizes'}${some ? ' · some unavailable' : ''}`}
+                detail={`${p.category ? `${FAMILY_LABEL[p.category]} · ` : ''}${p.skus.length} ${p.skus.length === 1 ? 'size' : 'sizes'}${some ? ' · some unavailable' : ''}`}
                 price={fp ? `${fp.several ? 'From ' : ''}${formatINR(fp.paise)}` : 'Unavailable'}
                 priceLabel={fp ? `${fp.several ? 'From ' : ''}${spokenINR(fp.paise)}` : 'Unavailable'}
                 leading={<Thumb media={p.media} label={p.title} />}

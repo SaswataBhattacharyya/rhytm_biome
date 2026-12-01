@@ -1,5 +1,9 @@
 # 30 — Refined delivery plan and Claude/Codex boundary
 
+## Current ownership decision
+
+Codex owns implementation and verification across web, Android, iOS and the shared backend. Reserve Claude for focused visual design briefs that the owner chooses to send. This decision supersedes the earlier implementation assignments below and in ADR-16. Keep the product review gates and use the approved design as the starting point for further development.
+
 Latest owner addition: read [34](34_MICROBIAL_REALM_AND_KNOWLEDGE_CARDS.md) for revised D0/M1 scope. Codex owns the design-time knowledge-card contract; Claude implements fixture-backed interactions now. Real content/admin publishing is a later shared-backend slice.
 
 18 November 2026 · v0.5 · [Design brief](29_DESIGN_FOUNDATION_AND_MICROSCOPE_BRIEF.md) · [Original F-series gates](21_IMPLEMENTATION_AND_QA.md)

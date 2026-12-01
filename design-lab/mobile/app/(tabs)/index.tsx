@@ -1,14 +1,67 @@
+import { MicrobeLoading } from '../../src/components/MicrobeLoading';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { HOME_FIXTURES, HOME_STATES, type HomeState } from '@rb-lab/shared';
 import { Icon, KnowledgeArt, MicrobeCluster } from '../../src/components/art';
-import { Banner, Button, Card, Screen, Skeleton, StateSwitcher, Txt } from '../../src/components/ui';
+import { Banner, Button, Card, ListRow, Screen, StateSwitcher, Txt } from '../../src/components/ui';
+import { useDaily } from '../../src/data/DailyProvider';
 import { useAppTheme } from '../../src/theme/ThemeProvider';
 
 const isHomeState = (v: unknown): v is HomeState => HOME_STATES.some((st) => st.id === v);
 
 export default function HomeScreen() {
+  const { reviewer } = useAppTheme();
+  return reviewer ? <ReviewerHome /> : <CustomerHome />;
+}
+
+function CustomerHome() {
+  const { colors } = useAppTheme();
+  const { width, fontScale } = useWindowDimensions();
+  const { ready, session } = useDaily();
+  const signedIn = session.status === 'signedIn';
+  const stackShortcuts = width < 320 || fontScale > 1.25;
+  return (
+    <Screen contentStyle={s.screen}>
+      <View style={s.greeting}>
+        <Txt variant="title" accessibilityRole="header" style={s.greetingTitle}>
+          {signedIn ? 'Home' : 'Get to know your microbiome'}
+        </Txt>
+        <View accessible={false} importantForAccessibility="no-hide-descendants">
+          <MicrobeCluster size={42} />
+        </View>
+      </View>
+      {signedIn ? (
+        <ListRow
+          title="Check in"
+          detail="Record your mood"
+          leading={<Icon name="log" color={colors.textSecondary} size={20} />}
+          onPress={() => router.push('/log')}
+        />
+      ) : null}
+      <View style={[s.shortcuts, stackShortcuts && s.shortcutsStacked]}>
+        <HomeShortcut
+          stacked={stackShortcuts}
+          title="Explore tests"
+          detail="Find a test kit"
+          icon={<Icon name="lab" color={colors.textSecondary} size={20} />}
+          onPress={() => router.push({ pathname: '/explore', params: { section: 'tests' } })}
+        />
+        <HomeShortcut
+          stacked={stackShortcuts}
+          title="Shop products"
+          detail="Browse the shop"
+          icon={<Icon name="explore" color={colors.textSecondary} size={20} />}
+          onPress={() => router.push({ pathname: '/explore', params: { section: 'products' } })}
+        />
+      </View>
+      {ready && !signedIn ? <Button label="Sign in" kind="quiet" onPress={() => router.push('/sign-in')} /> : null}
+      <MicrobeLibraryShortcut />
+    </Screen>
+  );
+}
+
+function ReviewerHome() {
   const params = useLocalSearchParams<{ state?: string }>();
   const [state, setState] = useState<HomeState>(isHomeState(params.state) ? params.state : 'pendingAction');
   const [note, setNote] = useState<string | null>(null);
@@ -56,12 +109,7 @@ export default function HomeScreen() {
 
 function LoadingHome() {
   return (
-    <View accessibilityLabel="Loading your home screen" accessibilityState={{ busy: true }} style={s.loading}>
-      <Skeleton height={26} width="55%" />
-      <Skeleton height={126} />
-      <Skeleton height={64} />
-      <Skeleton height={48} />
-    </View>
+    <MicrobeLoading size="large">Loading your home screen…</MicrobeLoading>
   );
 }
 
@@ -147,6 +195,7 @@ function HomeBody({
       <View style={[s.shortcuts, stackShortcuts && s.shortcutsStacked]}>
         {!mainIsCheckIn ? (
           <HomeShortcut
+            stacked={stackShortcuts}
             title="Check in"
             detail="Mood & routine"
             icon={<Icon name="log" color={colors.textSecondary} size={20} />}
@@ -156,6 +205,7 @@ function HomeBody({
 
         {fx.week ? (
           <HomeShortcut
+            stacked={stackShortcuts}
             title="Progress"
             detail={`${logged} of 7 days logged`}
             icon={<Icon name="progress" color={colors.textSecondary} size={20} />}
@@ -163,6 +213,7 @@ function HomeBody({
           />
         ) : (
           <HomeShortcut
+            stacked={stackShortcuts}
             title="Sample report"
             detail="Preview a report"
             icon={<Icon name="reports" color={colors.textSecondary} size={20} />}
@@ -171,31 +222,44 @@ function HomeBody({
         )}
       </View>
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Meet the microbes"
-        onPress={() => router.push({ pathname: '/explore', params: { section: 'learn' } })}
-        style={({ pressed }) => [s.library, { borderColor: colors.border }, pressed && s.pressed]}
-      >
-        <KnowledgeArt refName="short_rod" size={34} />
-        <View style={s.libraryCopy}>
-          <Txt variant="bodyStrong" style={s.shortcutTitle}>Meet the microbes</Txt>
-          <Txt variant="caption" tone="muted">Illustrated cards and short notes</Txt>
-        </View>
-        <Chevron />
-      </Pressable>
+      <MicrobeLibraryShortcut />
     </>
   );
 }
 
-function HomeShortcut({ title, detail, icon, onPress }: { title: string; detail: string; icon: ReactNode; onPress: () => void }) {
+function MicrobeLibraryShortcut() {
+  const { colors } = useAppTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Meet the microbes"
+      onPress={() => router.push({ pathname: '/explore', params: { section: 'learn' } })}
+      style={({ pressed }) => [s.library, { borderColor: colors.border }, pressed && s.pressed]}
+    >
+      <KnowledgeArt refName="short_rod" size={34} />
+      <View style={s.libraryCopy}>
+        <Txt variant="bodyStrong" style={s.shortcutTitle}>Meet the microbes</Txt>
+        <Txt variant="caption" tone="muted">Illustrated cards and short notes</Txt>
+      </View>
+      <Chevron />
+    </Pressable>
+  );
+}
+
+function HomeShortcut({ title, detail, icon, onPress, stacked }: {
+  title: string;
+  detail: string;
+  icon: ReactNode;
+  onPress: () => void;
+  stacked: boolean;
+}) {
   const { colors } = useAppTheme();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${title}. ${detail}`}
       onPress={onPress}
-      style={({ pressed }) => [s.shortcut, { borderColor: colors.border }, pressed && s.pressed]}
+      style={({ pressed }) => [s.shortcut, !stacked && s.shortcutColumn, { borderColor: colors.border }, pressed && s.pressed]}
     >
       <View style={s.shortcutHeading}>
         {icon}
@@ -216,7 +280,6 @@ function Chevron({ onAction = false }: { onAction?: boolean }) {
 
 const s = StyleSheet.create({
   screen: { gap: 12 },
-  loading: { gap: 12 },
   greeting: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   greetingTitle: { flex: 1, includeFontPadding: false },
   primaryCard: { padding: 14, gap: 8 },
@@ -229,7 +292,8 @@ const s = StyleSheet.create({
   retry: { alignSelf: 'flex-start', minHeight: 48, marginTop: 6 },
   shortcuts: { flexDirection: 'row', gap: 8 },
   shortcutsStacked: { flexDirection: 'column' },
-  shortcut: { flexGrow: 1, flexBasis: 0, minHeight: 62, borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 10, justifyContent: 'center', gap: 2 },
+  shortcut: { minHeight: 62, borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 10, justifyContent: 'center', gap: 2 },
+  shortcutColumn: { flex: 1 },
   shortcutHeading: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   shortcutTitle: { flexShrink: 1, fontSize: 15, lineHeight: 20, includeFontPadding: false },
   library: { borderTopWidth: StyleSheet.hairlineWidth, minHeight: 54, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 10 },

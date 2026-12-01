@@ -64,6 +64,7 @@ export function accountNextAction(input: { attempt: OrderAttempt | null; cartIte
 
 export interface DashboardSection {
   key: string;
+  group: 'testing' | 'check-ins';
   label: string;
   description: string;
   /** Web route. */
@@ -73,11 +74,11 @@ export interface DashboardSection {
 }
 
 export const DASHBOARD_SECTIONS: readonly DashboardSection[] = [
-  { key: 'account.recent_orders', label: 'Your orders', description: 'Sandbox orders and their status.', href: '/orders', connected: true },
-  { key: 'account.tests', label: 'Your tests', description: 'Test steps after you order a kit.', href: '/account/tests', connected: false },
-  { key: 'account.reports', label: 'Reports', description: 'Reviewed reports, once released.', href: '/account/reports', connected: false },
-  { key: 'account.daily_log', label: 'Daily log', description: 'Your check-ins.', href: '/account/log', connected: true },
-  { key: 'account.progress_summary', label: 'Progress', description: 'Your check-ins over time.', href: '/account/progress', connected: true },
+  { key: 'account.recent_orders', group: 'testing', label: 'Your orders', description: 'Sandbox orders and their status.', href: '/orders', connected: true },
+  { key: 'account.tests', group: 'testing', label: 'Your tests', description: 'Kits you’ve ordered.', href: '/account/tests', connected: true },
+  { key: 'account.reports', group: 'testing', label: 'Reports', description: 'Reviewed reports, once released.', href: '/account/reports', connected: false },
+  { key: 'account.daily_log', group: 'check-ins', label: 'Daily log', description: 'Your check-ins.', href: '/account/log', connected: true },
+  { key: 'account.progress_summary', group: 'check-ins', label: 'Progress', description: 'Your check-ins over time.', href: '/account/progress', connected: true },
 ];
 
 export const NOT_CONNECTED_LABEL = 'Not connected yet';

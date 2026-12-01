@@ -9,6 +9,7 @@
  * so the view shows a proportional bar plus counts, never which days.
  * Patterns + text carry meaning, not colour alone.
  */
+import { MicrobeLoading } from './MicrobeLoading';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
@@ -41,6 +42,7 @@ export function ProgressView() {
   const [to, setTo] = useState('');
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [load, setLoad] = useState<Load>({ s: 'idle' });
+  const [profileAttempt, setProfileAttempt] = useState(0);
   const userId = ctx?.state.status === 'signedIn' ? ctx.state.userId : null;
   const reqSeq = useRef(0);
 
@@ -79,6 +81,7 @@ export function ProgressView() {
   useEffect(() => {
     if (!ctx || !userId || tz) return;
     let alive = true;
+    setLoad({ s: 'loading' });
     ctx.manager
       .authorized((token) => ctx.backend.profile(token))
       .then((p) => {
@@ -107,7 +110,7 @@ export function ProgressView() {
     return () => {
       alive = false;
     };
-  }, [ctx, userId, tz, fetchRange]);
+  }, [ctx, userId, tz, fetchRange, profileAttempt]);
 
   if (!ctx || ctx.state.status === 'restoring') {
     return (
@@ -199,7 +202,7 @@ export function ProgressView() {
       <section className="daily-card" aria-labelledby="coverage-title" aria-busy={load.s === 'loading'}>
         <h2 id="coverage-title">Check-in coverage</h2>
         <div aria-live="polite">
-          {load.s === 'loading' || load.s === 'idle' ? <p className="daily-muted">Loading…</p> : null}
+          {load.s === 'loading' || load.s === 'idle' ? <MicrobeLoading size="large">Loading progress…</MicrobeLoading> : null}
           {load.s === 'error' ? (
             <div className="daily-banner" data-tone={load.kind === 'validation' ? 'warning' : 'danger'} role="alert">
               <span>{load.text}</span>
@@ -207,8 +210,11 @@ export function ProgressView() {
                 <Link href="/sign-in?next=/account/progress" className="btn btn-secondary btn-small">
                   Sign in again
                 </Link>
-              ) : load.kind !== 'validation' && from && to ? (
-                <button type="button" className="btn btn-secondary btn-small" onClick={() => fetchRange(from, to)}>
+              ) : load.kind !== 'validation' ? (
+                <button type="button" className="btn btn-secondary btn-small" onClick={() => {
+                  if (from && to) void fetchRange(from, to);
+                  else setProfileAttempt((attempt) => attempt + 1);
+                }}>
                   Try again
                 </button>
               ) : null}

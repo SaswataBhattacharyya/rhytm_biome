@@ -2,6 +2,19 @@
 
 [Index](00_README.md) · [APIs](02_BACKEND_ARCHITECTURE_AND_APIS.md) · [Content](03_CONTENT_MODELS_AND_JSON_CONTRACTS.md)
 
+## Where data lives
+
+Web, mobile and the API connect to the same hosted Supabase project within each environment. Development, staging and production each have their own project, credentials and allowed sign-in callbacks. Supabase Auth owns sessions and verified identities. Its user UUID is the account key across platforms and sign-in methods.
+
+| Layer | Responsibility |
+|---|---|
+| Supabase Postgres | Authoritative account, health, commerce, support and Admin Hub records, including accepted check-ins and sync revisions. Store external payment references and results. The payment provider handles payment credentials. |
+| Supabase Storage | Private reports and uploads with authorized, short-lived access. Approved public catalogue assets can use versioned URLs and a CDN. |
+| Website host and shared API | Run the website and domain logic. Web and mobile authenticate through Supabase Auth and use the same API for private data. The API validates the session, ownership, consent and revisions before reading or writing Supabase. Use TLS and server-only credentials for privileged work. Send account, report, and Admin Hub responses with private, no-store caching. |
+| Android and iOS | Keep a bounded, encrypted cache of the signed-in person's recent check-ins and drafts, plus their durable queue of unsent edits. Fetch older history on demand and keep private reports online in the first release. Use a separate bounded cache for approved public assets. |
+
+Adapt Little Gorilla's account-specific encryption, durable mutation IDs, revision checks and cursor pulls. Its private workout sync uses authenticated Supabase RPCs. Rhythm Biome keeps its existing shared domain API in front of Supabase so both clients follow the same consent, authorization and business rules. The current pilot has a SecureStore queue and a daily check-in write path. Encrypted SQLite history and general cursor sync are follow-on work.
+
 ## Data model (logical, not migration SQL)
 Use Supabase Postgres as source of truth; Supabase Auth owns identity, Storage owns binary assets. API validates domain actions. Separate private schemas for clinical, wellness, commerce, professional and internal operations; expose only explicitly authorized interfaces. UUID primary keys, FKs, UTC timestamps, local dates/timezone, revision numbers and audit of material changes.
 
@@ -74,12 +87,19 @@ Proposed batch body for `/v1/me/sync/mutations` (client doesn't supply owner):
   "mutations": [{"mutation_id":"mut_demo_001","type":"daily_log.upsert_answer","entity_id":"log_demo","expected_revision":3,"payload":{"local_date":"2026-11-17","timezone":"Asia/Kolkata","question_key":"bloating","value":2},"client_recorded_at":"2026-11-17T14:00:00Z"}]
 }
 ```
-Result per mutation: `applied`, `duplicate`, `conflict`, `invalid`, or `retryable`, canonical revision, safe error, server timestamp. Idempotency scoped to user/device/mutation ID and payload hash; durable result stored atomically; retry exponential backoff, bounded batch and queue. `GET /me/sync` returns cursor, entity revisions and tombstones; expired cursor triggers scoped fresh snapshot without dropping unsynced drafts. Multiple devices: non-overlapping field changes may merge only under explicit server rules; same-field conflict prompts review, no silent last-write-wins. Offline allowed: logs/drafts, optional routine edits only when designed; not checkout, payment, consent, final submission or report publication. Server clock authoritative for timestamps; user's original local date stored and validated. No reliance on background sync completion; foreground/reconnect and visible pending states.
+Result per mutation: `applied`, `duplicate`, `conflict`, `invalid`, or `retryable`, with canonical revision, safe error and server timestamp. Scope idempotency to user, device and mutation ID and bind it to the payload hash. Store the result atomically with the accepted edit. Retry with bounded batches and backoff. `GET /v1/me/sync` returns cursor, entity revisions and tombstones. If the cursor expires, pull a fresh scoped snapshot and preserve unsent edits. On concurrent edits, prompt for same-field conflicts. Merge independent changes only where the server defines safe rules.
+
+- Store edits and their queue entries in one SQLCipher transaction. Use a separate random encryption key per account and installation, kept in the iOS Keychain or Android Keystore via SecureStore. Use native builds that support SQLCipher. If encrypted storage is unavailable, keep private offline saving disabled and show why. Exclude the database and keys from device backups.
+- Resume sync when the app opens, comes to the foreground or reconnects while running, after verifying that the active session matches the queued account. Background work is opportunistic. Show Pending until server acknowledgement, Conflict when a choice is needed, and Saved after the accepted revision is known. Keep queued writes outside cache eviction. If storage reaches its limit, show a clear error before accepting another offline edit.
+- Allow offline logging and supported drafts. Checkout, payment, consent changes, final forms and report access require connectivity. Preserve the user's original local date and validate its timezone. Use server time for audit timestamps.
+- Isolate account switches. Require explicit confirmation before signing out and discarding unsent edits, then delete the local account data and key. Once the device learns that the account or session was revoked, lock and purge its local cache. A disconnected device cannot learn about remote revocation until it reconnects.
 
 ## Authorization and storage
 RLS on exposed tables and Storage; deny by default, revoke unnecessary grants, use own-user policies and verified staff roles. Prefer user-scoped DB access preserving RLS; server jobs using elevated secrets must have narrow actions, explicit ownership validation and audit because elevated roles may bypass RLS. Keep secrets server-only; no broad direct client domain writes. Admin MFA, no clinical access for fulfilment/advertising. Signed URL only after API checks object ownership and feature/consent policy, short TTL, private buckets for reports, health images, practitioner credentials; public bucket/CDN for approved catalog only. Access logs avoid payloads/URLs. Define deletion/retention by data class including backup lifecycle and legal holds, user export, revoke sessions, purge local cache. Test two-user read/write denial, cross-role, signed URL expiry, logout, schema migrations, backup restore and conflict retries.
 
 References: [Supabase RLS](https://supabase.com/docs/guides/database/postgres/row-level-security), [Storage access](https://supabase.com/docs/guides/storage/security/access-control).
+
+Use the [encrypted recovery and rotation plan](21_IMPLEMENTATION_AND_QA.md#encrypted-recovery-and-weekly-rotation) for offsite recovery. Each verified recovery set includes matching database and Storage data. Keep seven verified weekly sets alongside the more frequent recovery coverage needed for live orders and health data.
 
 
 ## v0.3 implementation note

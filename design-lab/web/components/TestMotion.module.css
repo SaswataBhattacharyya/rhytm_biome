@@ -1,0 +1,50 @@
+.tile {
+  display: inline-grid;
+  width: 88px;
+  height: 88px;
+  margin-block-end: 16px;
+  place-items: center;
+  border-radius: 22px;
+}
+.dots, .arcs, .core { grid-area: 1 / 1; transform-origin: center; }
+.overlay { display: none; color: var(--test-ink); background-color: var(--test-color); }
+:global(:root[data-theme='dark']) .overlay { color: var(--test-color); background-color: #1e242b; }
+
+@media (prefers-reduced-motion: no-preference) {
+  :global(:root:not([data-motion='paused'])) .turn .dots {
+    animation: clockwise 700ms 150ms cubic-bezier(.65, 0, .35, 1);
+  }
+  :global(:root:not([data-motion='paused'])) .turn .arcs {
+    animation: anticlockwise 700ms 150ms cubic-bezier(.65, 0, .35, 1);
+  }
+  :global(:root:not([data-motion='paused'])) .overlay:not([hidden]) {
+    position: fixed;
+    z-index: 100;
+    inset: 0;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 26px;
+    pointer-events: none;
+    animation: overlay 950ms both;
+  }
+  :global(:root:not([data-motion='paused']) .account-page):has(.overlay:not([hidden])) > :not(header),
+  :global(:root:not([data-motion='paused']) .account-page):has(.overlay:not([hidden])) > header > :not(.overlay) {
+    animation: reveal-page 750ms steps(1, end) both;
+  }
+  :global(:root:not([data-motion='paused'])) .overlay .turn :is(.dots, .arcs) { animation-delay: 0ms; }
+  :global(:root:not([data-motion='paused'])) .overlay .heroIcon {
+    animation: grow 300ms cubic-bezier(.65, 0, .35, 1) both;
+  }
+  :global(:root:not([data-motion='paused'])) .overlay .label {
+    animation: fade 300ms 220ms both;
+  }
+}
+.label { color: #1e242b; font-size: 20px; font-weight: 600; }
+:global(:root[data-theme='dark']) .label { color: #f8f9f8; }
+@keyframes clockwise { to { transform: rotate(120deg); } }
+@keyframes anticlockwise { to { transform: rotate(-120deg); } }
+@keyframes overlay { 0%, 100% { opacity: 0; } 16.84%, 78.95% { opacity: 1; } }
+@keyframes reveal-page { from { visibility: hidden; } to { visibility: visible; } }
+@keyframes grow { from { transform: scale(.9); } }
+@keyframes fade { from { opacity: 0; transform: translateY(6px); } }

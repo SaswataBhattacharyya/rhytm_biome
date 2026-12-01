@@ -1,8 +1,18 @@
-# Local synthetic daily check-in API
+# Rhythm Biome synthetic pilot API
 
-The API is a NestJS application with the Fastify adapter. It verifies local Supabase Auth access tokens using the configured issuer's asymmetric JWKS. The database uses a private schema, a limited runtime login, and per-transaction row policies. Use only generated synthetic data. Starting the API requires `RB_SYNTHETIC_PILOT=1` and binds it to loopback.
+The API is a NestJS application with the Fastify adapter. It verifies Supabase Auth access tokens using the configured issuer's asymmetric JWKS. The database uses a private schema, a limited runtime login, and per-transaction row policies. Use only generated synthetic data. Starting the API requires `RB_SYNTHETIC_PILOT=1`. The default local profile binds to loopback.
 
 From the workspace root, install and build with `npm ci` and `npm run build`. To check generated client types, run `npm run contract:generate -w @rb/api-client -- --check`. Regenerate without `--check` when the implemented OpenAPI routes change.
+
+## Private staging setup
+
+1. Use a separate Supabase project. Disable public signup, use an active ES256 or RS256 JWT signing key, and provision synthetic reviewer accounts. Apply the SQL migrations in order with an operator connection and seed the sample catalogue. Give the API a separate login that inherits `rb_api`.
+2. On the Node host, set `RB_API_PROFILE=staging`, `RB_SYNTHETIC_PILOT=1`, `SUPABASE_AUTH_ISSUER=https://<project-ref>.supabase.co/auth/v1`, `WEB_ORIGIN=https://<staging-site>`, and the host-assigned `PORT`. Set `DATABASE_URL` in the host's secret store using the restricted login and the direct or session-pooler PostgreSQL connection. Staging verifies the database certificate and hostname. Omit TLS query options from the URL and set `RB_DATABASE_CA_PEM` to the trusted database CA in PEM format when the default trust store needs it.
+3. Serve the API behind HTTPS and restrict staging ingress to reviewers and test devices. Configure the browser origin exactly. CORS only governs browser requests. Start the API and check `GET /healthz` through the staging ingress. This is a liveness probe. The database role and connection are verified on startup.
+4. For web builds, set `NEXT_PUBLIC_RB_API_BASE` to the staging API origin, `NEXT_PUBLIC_RB_AUTH_BASE` to the issuer above, `NEXT_PUBLIC_RB_AUTH_PUBLISHABLE_KEY` to the project's publishable key, and `NEXT_PUBLIC_RB_CATALOG_SOURCE=api`. Leave production indexing disabled. Use the equivalent `EXPO_PUBLIC_RB_*` values for Android and iOS. The publishable key is the only Supabase API key needed by these clients. Keep database credentials and payment secrets server-side.
+5. Check synthetic sign-in and refresh, account isolation, web and Android cart sync, and checkout through delivery quote and sandbox order. Exercise a rejected request, retry and return navigation on web and Android before handing out reviewer access. Run the provider test-mode payment and reconciliation walkthrough separately before considering a paid pilot.
+
+[Supabase API keys](https://supabase.com/docs/guides/getting-started/api-keys) · [Connecting to PostgreSQL](https://supabase.com/docs/guides/database/connecting-to-postgres) · [Database TLS](https://supabase.com/docs/guides/platform/ssl-enforcement)
 
 ## Fresh local environment
 
@@ -58,6 +68,18 @@ Apply `supabase/migrations/20261121000200_catalogue_layout_publication.sql` to t
 
 The subsequent `20261122000100_admin_catalogue_inventory.sql` migration lets the same publisher role read inventory through `GET /v1/admin/catalogue/{kind}` for `tests`, `kits`, or `products`. This staff read includes unpublished rows. The public catalogue stays filtered to published records. Pilot kit rows represent the existing kit offer linked to the test. The endpoint supports literal search, a publication-status filter and cursor paging.
 
+Apply `20261123000200_admin_kit_publication.sql` after the Test and Product publication migration. Staff can read a linked Kit at `GET /v1/admin/catalogue/kits/{id}/copy` and save its visibility at `PUT /v1/admin/catalogue/kits/{id}/publication` with the current revision and a fresh idempotency key. A published test with a hidden kit remains public with `kit_available: false`. New cart quantities, quotes and orders require both records to be published. Existing order snapshots and cart removal continue to work.
+
+Apply `20261123000300_admin_catalogue_lifecycle.sql` next. Staff can send an idempotent `POST /v1/admin/catalogue/tests` or `POST /v1/admin/catalogue/products` to create a draft. A Test creates one linked unpublished Kit. A Product starts with one SKU. Inventory accepts the `archived` filter. The publication endpoint also accepts `archived`. Restore to `unpublished` before editing or republishing. Retrying creation with the same input and key returns the original record. Creation and status changes write an audit receipt in the same transaction.
+
+After `20261124000100_admin_kit_shipping_weight.sql`, catalogue publishers can save or clear a Kit's packaged weight through the Kit editor. Weight is stored in whole grams with its own revision. Run `node apps/api/scripts/verify-kit-shipping-weight.mjs` using a disposable database and the synthetic publisher settings below. The script creates a synthetic draft Kit, archives it and leaves the audit trail in that database.
+
+Apply `20261127000200_admin_product_shipping_weight.sql` to enable packaged weights per Product variant in the Product editor. The private weight records and their revisions stay independent of copy, publication and the storefront response. Run `node apps/api/scripts/verify-product-shipping-weight.mjs` against a freshly migrated disposable database with the synthetic catalogue seeded.
+
+Apply `20261127000300_admin_catalogue_stock.sql` before deploying the private stock editor. Catalogue publishers set whole-unit physical counts with a reason. The audit captures the previous count, new count, actor and revision. An absent opening count reads as null. Apply `20261127000400_sandbox_stock_reservations.sql` before rolling out the stock-aware API. Public catalogue availability is a boolean. The API rejects quantities above available stock when changing a cart, quoting or placing a sandbox order. An uncounted item keeps its existing availability rules. Orders hold their quantities for 15 minutes. Once payment preparation begins, the hold stays until the server verifies an expired or cancelled provider link with zero paid. Verified paid orders continue using stock pending fulfillment. A timed-out or partially paid link keeps its hold for reconciliation. Existing orders created before this migration have no reservations.
+
+Run `node apps/api/scripts/verify-catalogue-stock.mjs` against a freshly migrated disposable database with the synthetic catalogue seeded. Set `RB_TEST_DATABASE_URL` to the restricted API role, `RB_TEST_LAYOUT_PUBLISHER_ID` to the synthetic publisher, and `RB_TEST_ADMIN_DATABASE_URL` to the disposable database owner. The verifier advances reservation expiry in the database and simulates Razorpay responses without making external requests.
+
 Run `npm run build` and then `node apps/api/scripts/verify-layout-publication.mjs` with `RB_TEST_DATABASE_URL` and `RB_TEST_LAYOUT_PUBLISHER_ID` set. Use a disposable database and a granted synthetic UUID. The test restores the starting settings by publishing a new revision. The public endpoint and role-protected save routes are described in the core contract.
 
 ## Synthetic catalogue
@@ -71,7 +93,7 @@ RB_CATALOGUE_SEED_DATABASE_URL=postgresql://postgres:local-test-admin@127.0.0.1:
   node apps/api/scripts/seed-catalogue.mjs
 ```
 
-The seed leaves existing rows intact. The API runtime role can read only published catalogue rows and has no catalogue write grants. The four public routes require no sign-in. Missing and unpublished details return 404. Enable connected reads with `NEXT_PUBLIC_RB_CATALOG_SOURCE=api` on web and `EXPO_PUBLIC_RB_CATALOG_SOURCE=api` on Android, using the existing API base settings.
+The seed leaves existing rows intact. The four public routes require no sign-in and serve published records. Staff routes need an authenticated publisher grant. Missing, unpublished and archived public details return 404. Enable connected reads with `NEXT_PUBLIC_RB_CATALOG_SOURCE=api` on web and `EXPO_PUBLIC_RB_CATALOG_SOURCE=api` on Android, using the existing API base settings.
 
 
 ## Sandbox cart
@@ -97,14 +119,20 @@ Every success returns `{ data: Cart }`. Use the returned revision for the next c
 
 ## Sandbox checkout review
 
-Both routes use the existing signed-in synthetic API at port 3211 and return HTTP 200 with `{ data }`. This pilot has one built-in fictional address, **Sample delivery address**, with PIN `560001` and ID `d0000000-0000-4000-8000-000000000001`. Use that sample selection. There is no address entry or storage in this slice.
+Apply `20261127000500_sandbox_delivery_addresses.sql` before running this API revision. The built-in **Sample delivery address** still works with PIN `560001` and ID `d0000000-0000-4000-8000-000000000001`. In connected checkout, customers can use it or save a fictional address. The sandbox serves only the sample PIN and never ships orders. Use fictional details throughout.
 
 | Operation | Request |
 | --- | --- |
 | Check delivery | `POST /v1/serviceability/check` with `{ postal_code, cart_id }`. Supply the current cart ID when checking from checkout. A syntactically valid unsupported PIN returns `serviceable: false`. The sample PIN returns a synthetic three-day ETA. |
-| Quote | `POST /v1/carts/{id}/quote` with `Idempotency-Key` and `{ delivery_address_id, currency: "INR", cart_revision }`. Use the confirmed cart revision. |
+| Quote | `POST /v1/carts/{id}/quote` with `Idempotency-Key` and `{ delivery_address_id, currency: "INR", cart_revision }`. Include `delivery_address_revision` for a saved address. |
+| List saved addresses | `GET /v1/me/addresses`. Returns the signed-in account's addresses, up to 10. |
+| Add a saved address | `POST /v1/me/addresses` with `Idempotency-Key` and `AddressInput`. |
+| Edit a saved address | `PATCH /v1/me/addresses/{id}` with `Idempotency-Key`, full `AddressInput` fields, and `base_revision`. |
+| Remove a saved address | `DELETE /v1/me/addresses/{id}?base_revision={revision}` with `Idempotency-Key`. |
 
-The server reads current published prices and eligibility and returns the per-line allocations and final total in integer paise, with synthetic shipping of 9900 paise and zero taxes or discounts. It returns no eligible payment methods. Handle `EMPTY_CART`, `ITEM_UNAVAILABLE`, `REVISION_CONFLICT`, malformed input, and 404 for an unknown cart or sample address. An identical retry with the same key returns the original quote, even if it has since expired or the cart changed. A new quote takes a new key. Verify the returned revision and expiry before drawing it, and discard it when the cart or delivery selection changes. The quote lasts 15 minutes. The server validates the fixed sample address directly. A prior PIN check does not create a server-side prerequisite in this pilot.
+The server reads current published prices and eligibility and returns the per-line allocations and final total in integer paise, with synthetic shipping of 9900 paise and zero taxes or discounts. It returns no eligible payment methods. Handle `EMPTY_CART`, `ITEM_UNAVAILABLE`, `REVISION_CONFLICT`, malformed input, and 404 for an unknown cart or sample address. An identical retry with the same key returns the original quote, even if it has since expired or the cart changed. A new quote takes a new key. Verify the returned revision and expiry before drawing it, and discard it when the cart or delivery selection changes. The quote lasts 15 minutes. The server checks the selected address and PIN independently of the PIN preview. For a saved address, it validates ownership and revision when quoting and checks the saved revision again before creating an order. Handle `ADDRESS_CHANGED` by reloading the addresses and asking the customer to select one and request a fresh price.
+
+The clients keep address details in memory. The database keeps saved addresses private to their owner. Address save receipts keep the record ID and a request fingerprint. Replaying a save returns the current address for that ID, or 404 if it has since been removed. The same retry cannot recreate a removed address. Sandbox quotes keep the saved address ID and revision. The sandbox needs no shipping destination on the order. Before launch, define and test immutable fulfillment destinations, restricted staff access, retention and the carrier integration.
 
 ## Sandbox orders
 
@@ -121,4 +149,26 @@ docker exec -i rhythm-biome-foundation-test psql -U postgres -v ON_ERROR_STOP=1 
 | List account orders | `GET /v1/orders?limit=25`. Returns `{ data: Order[], meta: { next_cursor } }`. Pass `cursor` to continue. |
 | Read account order | `GET /v1/orders/{id}`. Returns `{ data: Order }`. |
 
-An order uses the server quote’s total, freezes its line amounts, and clears the confirmed cart in the same transaction while incrementing its revision. An identical retry returns the original order. A different key for the same owned quote and revision returns the same order as well. For a quote with no order, handle `QUOTE_NOT_FOUND`, `QUOTE_EXPIRED`, `QUOTE_REVISION_CONFLICT` or `REVISION_CONFLICT` and return the customer to review. An already accepted order can be recovered after quote expiry. Account history is isolated. All orders are synthetic with `payment_state: pending` and `fulfillment_state: sandbox_only`. Saved addresses, payment simulation and fulfillment are later work.
+An order uses the server quote’s total, freezes its line amounts, and clears the confirmed cart in the same transaction while incrementing its revision. An identical retry returns the original order. A different key for the same owned quote and revision returns the same order as well. For a quote with no order, handle `QUOTE_NOT_FOUND`, `QUOTE_EXPIRED`, `QUOTE_REVISION_CONFLICT` or `REVISION_CONFLICT` and return the customer to review. An already accepted order can be recovered after quote expiry. Account history is isolated. All orders are synthetic with `payment_state: pending` and `fulfillment_state: sandbox_only`. These orders have no fulfillment workflow.
+
+## First super admin and Razorpay test payments
+
+Apply `20261123000400_super_admin.sql` and `20261123000500_sandbox_payments.sql` before starting this API revision. The migration role must be able to access Supabase Auth tables and own the private functions. The runtime continues to use the restricted API role.
+
+For the first setup, inject these values through the deployment's secret runner and run `node apps/api/scripts/bootstrap-super-admin.mjs` once:
+
+| Setup variable | Purpose |
+| --- | --- |
+| `RB_SETUP_DATABASE_URL` | Privileged setup connection to the same database used by Auth and the API |
+| `SUPABASE_AUTH_ISSUER` | Trusted Auth endpoint including any base path, such as `/auth/v1` |
+| `RB_SETUP_AUTH_KEY` | Server key authorized to create Supabase Auth users |
+| `RB_SUPER_ADMIN_EMAIL` | An unused email address controlled by the owner |
+| `RB_SUPER_ADMIN_PASSWORD` | Initial password of at least 16 characters |
+
+Keep the setup database connection, Auth administration key and owner password out of the running API and client environments. If Auth created the account but database setup failed, rerun with the same email and password. A completed setup refuses to replace the owner.
+
+The owner signs in and opens **Admin Hub → Staff and payment settings**. A staff member registers and verifies an email before the owner grants catalogue and publishing access. That access cannot grant additional admins or manage payment credentials. The owner can save, replace or reset Razorpay test keys. Secrets are write-only and encrypted at rest with AES-256-GCM. The runtime needs a deployment-managed 32-byte `RB_GATEWAY_ENCRYPTION_KEY` as 64 hexadecimal characters. Keep a secure backup of that encryption key.
+
+Set `RB_RAZORPAY_TEST_ENABLED=1` on the synthetic API to enable connected order details. Place a sandbox order, select **Prepare test payment**, and use Razorpay's hosted page. Return to the order and select **Check test payment**. The API only confirms payment after Razorpay verifies the order reference, INR currency and exact order amount. A retry uses the existing order reference again. Confirmed test payments appear in **Your orders**. Already issued links can remain usable at Razorpay until they expire. Resetting or replacing credentials stops new checks of unpaid orders pinned to the old revision. Verified receipts remain visible.
+
+The API logs server failure codes, route templates and request references. Public errors for payments give an action and a reference. Set `RB_DEBUG_DIAGNOSTICS=1` temporarily to include the provider failure phase and HTTP status in server logs. Credentials, request bodies and provider response bodies stay out of these logs. Both API profiles serve synthetic data and test payments. Live checkout requires a verified settlement account, production Auth and hosting, and signed webhooks with reconciliation, refunds and fulfillment handling. Any optional customer-facing QR or bank transfer must be verified against the specific order before it can count as paid.

@@ -33,7 +33,7 @@ export interface VisibilityPublicPort {
   readonly mode: BackendMode;
   /** Non-secret target, also used to scope the Android cache. */
   readonly scope: string;
-  read(signal?: AbortSignal): Promise<PublishedVisibility>;
+  read(signal?: AbortSignal): Promise<PublishedVisibility & { catalogueRevision?: number }>;
 }
 
 export interface VisibilityAdminPort {
@@ -107,7 +107,8 @@ export function createHttpVisibility(cfg: { apiBase: string; fetch?: typeof fetc
         }
         const v = parseVisibilityResponse(json);
         if (!v) throw new VisibilityReadError('malformed', 'Unexpected published settings response.');
-        return v;
+        const catalogueRevision = Number(res.headers.get('X-Catalogue-Revision'));
+        return Number.isSafeInteger(catalogueRevision) && catalogueRevision > 0 ? { ...v, catalogueRevision } : v;
       },
     },
     admin: {

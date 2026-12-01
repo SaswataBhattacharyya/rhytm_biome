@@ -8,6 +8,7 @@ export const coldBackDestinations: Readonly<Partial<Record<string, Href>>> = {
   settings: '/',
   account: '/',
   'account-tests': '/account',
+  'account-test-preview': '/account-tests',
   cart: { pathname: '/explore', params: { section: 'tests' } },
   checkout: '/cart',
   'sign-in': '/',

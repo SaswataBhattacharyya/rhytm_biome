@@ -16,7 +16,7 @@ Recommendations, not contracted vendors. No fees or capabilities assumed guarant
 | Push | Expo Push Service + FCM | direct FCM adapter if needed; app notifications primary |
 | WhatsApp | Meta Cloud API directly, opt-in utility templates | approved BSP if support/operations justify; check template category and pricing |
 | Calendar | device calendar export / web .ics | Google OAuth incremental scope later; no full calendar scope just for reminders |
-| Auth | Supabase Auth phone/email; approved SMS vendor | benchmark SMS deliverability, Indian DLT obligations/template registrations and OTP cost |
+| Auth | Supabase Auth for Google and email/password. Email codes for password recovery via custom SMTP. | Configure the sending domain and test recovery delivery. Phone and carrier SMS authentication stay disabled. |
 | AI & speech | server-side model/speech adapter, typed tool calls | select provider on structured output, regional language accuracy, retention/DPA, cost/latency, data transfer; no sensitive payload by default |
 | Lab / LIMS | manual structured import + review before live integration | vendor-specific port once lab contract/schema known; barcode and sample matching safety |
 | Storage/hosting | managed Supabase + regional Node container + worker + Next.js web and CDN | verify backups/restores including storage; India region availability/latency and regulatory contractual review |
@@ -60,6 +60,19 @@ Play Billing: physical products/physical services not paid through Play Billing 
 ## Logistics, maps and specimen chain of custody
 
 Product fulfillment: serviceability pincode, weight/dimensions, warehouse mapping, create shipment, assign AWB, label/manifest, pickup, tracking events, NDR/RTO, delivery and COD remittance. Each shipment has order item allocations. Outbound kits have separate kit IDs, activation check, expiry and lot. Return sample uses separate qualified provider, pickup and transport evidence, accession/QC rejection, recollect process; courier delivered ≠ lab accession. Use verified actual scan time and source. MapPin with lat/lng and evidence type (`scan`,`live`,`none`), age/accuracy, explicit status. Source city if only city verified; no fabricated route or moving icon. Timeline accessible without map. Maps API keys restricted by Android package/signature, web referrer and server identity/IP; no unrestricted keys. Debounce autocomplete, session token, fetch minimal fields, request location permission only on user's tap, confirm map pin and full address, manual pincode fallback. Respect map provider storage/attribution terms. Shipment updates webhook/poll with dedupe, never override lab state with courier status.
+
+### Proof of delivery for outbound kits and products
+
+- **When courier-managed delivery is selected**, use the carrier's tracking events and proof of delivery where available. Confirm what the actual account or aggregator integration exposes before relying on a delivery scan, signature or code as proof. Normalize shipment status and record the source, evidence type and provider reference where supplied. Handle duplicate and out-of-order updates, and route disputed deliveries and missing evidence to support. Customers see tracking and a way to report a delivery problem.
+- **Use a carrier's own stronger handover option when justified.** Some couriers already offer OTP. Delhivery One documents an option that applies to all prepaid shipments when enabled. Confirm fees, scope and whether the option is available through the selected integration before switching it on. Prefer selective coverage for higher-risk shipments where supported. Compare fees and reattempts with losses, replacements and dispute volume before paying for blanket coverage. [Delhivery One communication options](https://help.delhivery.com/docs/communication)
+- **Require a handover OTP when the assigned agent uses Rhythm Biome's delivery workflow.** The customer shares the shipment code after receiving the parcel and the assigned agent enters it in their restricted delivery view before completion. This applies to kits and products handled through our workflow, whether the agent is in-house or from a partner using that workflow. Verify the code server-side, make it short-lived and single-use, limit attempts and record the outcome without logging plaintext codes. A missing code or offline agent goes to a missed-delivery or support path. Record any authorized manual exception separately from code-verified delivery. Defer implementation, provider selection and whether the code is shown in Your Orders or sent via WhatsApp until logistics is decided.
+- Keep handover proof separate from login and password recovery, COD settlement, kit activation and return-sample chain of custody. An outbound delivery code confirms receipt of that parcel only.
+
+## Password recovery code delivery
+
+Use the Supabase password recovery template with `{{ .Token }}` and authenticated SMTP for the Rhythm Biome domain. Request recovery with `resetPasswordForEmail`, verify the emailed code for the recovery purpose, and use the resulting session to set a new password. Verify this sequence with the pinned client in staging. Use rate limits and a resend cooldown. Keep codes, passwords and recovery tokens out of application records, URLs, analytics and logs. [Supabase email templates](https://supabase.com/docs/guides/auth/auth-email-templates) · [Custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp)
+
+WhatsApp is available for independently approved support or notification use. Revisit OTP delivery only when a specific workflow needs it. Cellular SMS remains out of scope.
 
 ## Notifications and calendar
 

@@ -1,17 +1,18 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { defaultSku, formatINR, productDetailSections, skuLabel, spokenINR, visibleSections } from '@rb-lab/shared';
+import { defaultSku, formatINR, productDetailSections, skuLabel, spokenINR, visibleSections, type Product } from '@rb-lab/shared';
 import { AddToCart, usePageIntent } from '../cart/AddToCart';
 import { BackLink } from '../BackLink';
-import { ListSkeleton, NotFound, PreviewLabel, PurchaseNote, ReadError } from './CatalogBits';
+import { ListSkeleton, NotFound, ReadError } from './CatalogBits';
 import { useCatalog, useCatalogRead } from './CatalogContext';
 import { ProductGallery } from './ProductMedia';
 import { ProductReviews } from '../trust/ProductReviews';
 
-export function ProductDetail({ slug }: { slug: string }) {
-  const { source, hidden, withReview } = useCatalog();
-  const [state, retry] = useCatalogRead((s) => s.getProduct(slug), [slug]);
+/** `initial`: the published record the server already read for this route (Relay 15); `null` = not found. */
+export function ProductDetail({ slug, initial }: { slug: string; initial?: Product | null }) {
+  const { hidden, withReview } = useCatalog();
+  const [state, retry] = useCatalogRead((s) => s.getProduct(slug), `product:${slug}`, initial);
   const product = state.s === 'ok' ? state.data : null;
   const [skuId, setSkuId] = useState<string | null>(null);
   // A selection saved before sign-in comes back with the customer (confirmed once).
@@ -30,16 +31,14 @@ export function ProductDetail({ slug }: { slug: string }) {
   return (
     <article className="catalog-detail" aria-busy={state.s === 'loading'}>
       <BackLink href={withReview('/products')}>All products</BackLink>
-      {state.s === 'loading' ? <ListSkeleton rows={3} /> : null}
+      {state.s === 'loading' ? <ListSkeleton rows={3} label="Loading product…" /> : null}
       {state.s === 'error' ? <ReadError message={state.message} onRetry={retry} what="this product" /> : null}
       {product ? (
         <div className="product-layout">
           <ProductGallery media={product.media} title={product.title} />
           <div className="product-info">
             <header className="detail-head">
-              <p className="eyebrow">Product</p>
               <h1>{product.title}</h1>
-              <PreviewLabel source={source} />
               <p className="detail-price" aria-live="polite" aria-label={sku?.available ? `Price ${spokenINR(sku.price_paise)} for ${skuLabel(sku)}` : 'Selected size unavailable'}>
                 {sku?.available ? formatINR(sku.price_paise) : 'Unavailable'}
               </p>
@@ -79,7 +78,6 @@ export function ProductDetail({ slug }: { slug: string }) {
               intent={intent && product.skus.some((s) => s.id === intent.item.subject_id) ? intent : null}
               clearIntent={clearIntent}
             />
-            <PurchaseNote />
             {visibleSections(productDetailSections(product), hidden).map((sec) => (
               <section key={sec.id} className="detail-section" aria-labelledby={`sec-${sec.id}`} data-section={sec.key ?? sec.id}>
                 <h2 id={`sec-${sec.id}`}>{sec.title}</h2>

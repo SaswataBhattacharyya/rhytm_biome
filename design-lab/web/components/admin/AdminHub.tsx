@@ -1,10 +1,8 @@
 'use client';
 
 /**
- * Admin Hub landing (Relays 13–14). Live modules: Catalogue › Tests, Kits and
- * Products (read-only inventories) and Content › Section visibility. Record
- * editors and the operational modules from plans 19/36 are listed as later
- * slices without links, so nothing here pretends to work.
+ * Admin Hub landing. Staff can manage catalogue publication, Test and Product
+ * copy, and section visibility.
  */
 import Link from 'next/link';
 import { useEffect } from 'react';
@@ -12,10 +10,11 @@ import { INVENTORY_COPY, INVENTORY_KINDS } from '@rb-lab/shared';
 import { formatPublishedAt } from './format';
 import { AdminGate } from './AdminGate';
 import { AdminShell } from './AdminShell';
+import { OwnerToolsLink } from './OwnerSettings';
 import { useVisibilityEditor } from './useVisibilityEditor';
 
 const LATER = [
-  { name: 'Catalogue record editing', note: 'Create, edit, publish, hide and archive tests, kits and products' },
+  { name: 'Catalogue variants and stock', note: 'Manage additional sizes and stock levels' },
   { name: 'Orders and returns', note: 'Order queue, fulfilment and refunds' },
   { name: 'Lab and reports', note: 'Samples, report review and release' },
   { name: 'Site settings', note: 'Footer links, business location and other sections' },
@@ -34,6 +33,7 @@ export function AdminHub() {
         <>
           <h1>Admin Hub</h1>
           <p className="lede">Staff tools for what customers see on the website and the Android app.</p>
+          <OwnerToolsLink />
           <h2 className="admin-h2">Catalogue</h2>
           <ul className="admin-modules admin-modules-3">
             {INVENTORY_KINDS.map((k) => (
@@ -41,7 +41,7 @@ export function AdminHub() {
                 <Link href={INVENTORY_COPY[k].path} className="am-link">
                   <span className="am-name">{INVENTORY_COPY[k].title}</span>
                   <span className="am-note">{INVENTORY_COPY[k].hub}</span>
-                  <span className="am-meta">Read-only inventory</span>
+                  <span className="am-meta">{k === 'kits' ? 'Publication controls' : 'Copy and publication controls'}</span>
                 </Link>
               </li>
             ))}

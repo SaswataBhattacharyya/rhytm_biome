@@ -4,6 +4,12 @@
 
 **Scope:** 18 November 2026, targeted source inspection via authorised GitHub access. Findings below are observations, not a full security audit, successful build or certification. No source repos were modified, no scripts executed, no customer data or secrets imported. Codex should re-inspect pinned revisions before copying or adapting anything.
 
+## Deployment, credentials and recovery follow-up
+
+SolRasa’s [production setup](https://github.com/SaswataBhattacharyya/sol_rasa/blob/ea5d421ff1e58a4ed5a47c564019a7e3b4d89913/setup_prod.sh) bootstraps the first superuser and installs a daily offsite backup job. The [setup helpers](https://github.com/SaswataBhattacharyya/sol_rasa/blob/ea5d421ff1e58a4ed5a47c564019a7e3b4d89913/scripts/setup_common.sh) generate separate encryption keys and reuse persisted values. The [backup](https://github.com/SaswataBhattacharyya/sol_rasa/blob/ea5d421ff1e58a4ed5a47c564019a7e3b4d89913/scripts/backup_prod.sh), [offsite upload](https://github.com/SaswataBhattacharyya/sol_rasa/blob/ea5d421ff1e58a4ed5a47c564019a7e3b4d89913/scripts/backup_offsite_prod.sh) and [restore](https://github.com/SaswataBhattacharyya/sol_rasa/blob/ea5d421ff1e58a4ed5a47c564019a7e3b4d89913/scripts/restore_prod.sh) scripts show PostgreSQL dumps, local assets, public-key encryption for offsite copies and separate secret recovery. SolRasa’s offsite job prunes by age with seven-day defaults. Rhythm Biome will adapt the workflow to Supabase object storage and prune by count after verifying the new weekly set. Keep temporary plaintext short-lived. Pass the first super admin password by protected input or secret injection to keep it out of command-line arguments.
+
+Little Gorilla’s [website workflow](https://github.com/ashucodesbio/Littlle-Gorilla/blob/main/.github/workflows/website.yml) builds and verifies the website. Its [analytics change](https://github.com/ashucodesbio/Littlle-Gorilla/commit/e61fb8e5e5de719258739e6381bc538a72136a9b) shows which analytics values can be public and how to restrict the loader. Use SolRasa as the recovery reference and Little Gorilla as a website configuration reference. The decisions are recorded in [04](04_ADMIN_HUB_AND_OPERATIONS.md) and [21](21_IMPLEMENTATION_AND_QA.md).
+
 | Repository | Role | Verified state |
 |---|---|---|
 | `SaswataBhattacharyya/rhytm_biome` | sole target for new development | empty when checked, default `main`, publicly visible then; owner should choose private before proprietary development |
@@ -47,6 +53,10 @@ Candidates identified by filename only or limited tree inspection: `backend/acco
 ### Missing world/landscape source
 
 The desired scroll-driven world experience was not located in the inspected main tree, likely-path search across the two other branches, or targeted commit-message searches. Those searches are not exhaustive history/content searches. It could be a local template, another repo, untracked project or older commit. Ask owner for exact folder/URL/branch/screen recording; inspect actual dependency manifest, scroll controller, scene files and licenses before claiming reuse. Do not block normal platform development. [25](25_IMMERSIVE_WEBSITE_ARCHITECTURE.md) defines a fresh prototype path.
+
+## Little Gorilla account and sync reference
+
+Reviewed commit `5a5ff970e47e63047719b72597d13f0830c92193`. The account design documents Google sign-in with PKCE, an encrypted local namespace per account, an explicit guest-data import, versioned records with durable mutation IDs, and authenticated cursor pulls. Its app Auth and sync code implement those interfaces. Its Supabase notes separately describe immutable, versioned public catalogue objects. Adapt the per-account cache, durable retry and public asset versioning. Keep Rhythm Biome's existing domain API between the clients and its own Supabase data. The reviewed sign-in flow uses Google and does not establish email or WhatsApp OTP delivery. [Account and sync design](https://github.com/ashucodesbio/Littlle-Gorilla/blob/5a5ff970e47e63047719b72597d13f0830c92193/docs/core-systems/account-sync.md)
 
 ## Review limits / risk checks
 

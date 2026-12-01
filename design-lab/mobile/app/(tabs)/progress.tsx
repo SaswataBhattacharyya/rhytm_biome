@@ -1,28 +1,95 @@
-/**
- * Progress — D0 shows only the no-data state. No fake 0%, no derived score.
- */
-import { router } from 'expo-router';
-import { MicrobeSpot } from '../../src/components/art';
-import { Button, Card, Screen, Txt } from '../../src/components/ui';
+import { useIsFocused } from '@react-navigation/native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
+import { addDays, coverageOf, formatDay, localDateIn, type Progress } from '@rb-lab/shared';
+import { MicrobeLoading } from '../../src/components/MicrobeLoading';
+import { Button, Banner, Card, Chip, Screen, Txt } from '../../src/components/ui';
+import { describeError, useDaily } from '../../src/data/DailyProvider';
+
+const ranges = [7, 14, 30];
+type Result = { data: Progress } | { error: string };
+
+function CheckInCoverage() {
+  const { backend, manager, onlineTick } = useDaily();
+  const focused = useIsFocused();
+  const [days, setDays] = useState(7);
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<Result | null>(null);
+
+  useEffect(() => {
+    if (!focused || !manager) return;
+    let active = true;
+    setResult(null);
+    void manager.authorized(async (token) => {
+      const profile = await backend.profile(token);
+      const today = localDateIn(profile.timezone).date;
+      return backend.progress(token, addDays(today, 1 - days), today);
+    }).then(
+      (data) => { if (active) setResult({ data }); },
+      (error: unknown) => { if (active) setResult({ error: describeError(error).text }); },
+    );
+    return () => { active = false; };
+  }, [attempt, backend, days, focused, manager, onlineTick]);
+
+  const data = result && 'data' in result ? result.data : null;
+  const coverage = data ? coverageOf(data) : null;
+
+  return (
+    <>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {ranges.map((range) => (
+          <Chip key={range} label={`${range} days`} selected={range === days} onPress={() => setDays(range)} />
+        ))}
+      </View>
+      <Card>
+        <Txt variant="heading" accessibilityRole="header">Check-in coverage</Txt>
+        {!result && <MicrobeLoading>Loading progress…</MicrobeLoading>}
+        {result && 'error' in result && (
+          <Banner tone="warning" title="Couldn’t load progress" body={result.error}>
+            <Button label="Try again" kind="secondary" onPress={() => setAttempt((n) => n + 1)} />
+          </Banner>
+        )}
+        {coverage && data && (
+          <View style={{ gap: 12 }} accessibilityLiveRegion="polite">
+            <Txt tone="muted">{formatDay(data.from)} – {formatDay(data.to)}</Txt>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12 }}>
+              <Txt><Txt variant="bodyStrong">{coverage.complete}</Txt> complete</Txt>
+              <Txt><Txt variant="bodyStrong">{coverage.partial}</Txt> partial</Txt>
+              <Txt><Txt variant="bodyStrong">{coverage.missing}</Txt> missing</Txt>
+            </View>
+            <Txt tone="muted" variant="caption">
+              {coverage.missing === coverage.expected
+                ? 'No check-ins in this range. Start with today.'
+                : 'Coverage reflects your saved check-ins.'}
+            </Txt>
+          </View>
+        )}
+        <Button label="Open daily log" kind="secondary" onPress={() => router.push('/log')} />
+      </Card>
+    </>
+  );
+}
 
 export default function ProgressScreen() {
+  const { session } = useDaily();
+  const { from } = useLocalSearchParams<{ from?: string }>();
   return (
     <Screen>
-      <Txt variant="display" accessibilityRole="header">
-        Progress
-      </Txt>
-      <Card style={{ alignItems: 'flex-start' }}>
-        <MicrobeSpot kind="hairy" color="#7FB3AE" />
-        <Txt variant="title">Nothing to show yet</Txt>
-        <Txt tone="muted">
-          Progress appears after you log a few days. Missing days are shown as missing, never as zero, and your
-          check-ins are kept separate from lab results.
-        </Txt>
-        <Button label="Log today" onPress={() => router.push('/log')} />
-      </Card>
-      <Txt variant="caption" tone="muted">
-        Real progress views arrive with the daily-value slice (B1) using logged data from the shared API.
-      </Txt>
+      <Txt variant="display" accessibilityRole="header">Progress</Txt>
+      {session.status === 'restoring' ? (
+        <MicrobeLoading>Checking your session…</MicrobeLoading>
+      ) : session.status === 'signedIn' ? (
+        <CheckInCoverage key={session.userId} />
+      ) : (
+        <Card>
+          <Txt>{session.status === 'expired' ? 'Sign in again to see your progress.' : 'Sign in to see your check-in coverage.'}</Txt>
+          <Button label="Sign in" onPress={() => router.push({ pathname: '/sign-in', params: { next: '/progress' } })} />
+        </Card>
+      )}
+      {from === 'account' && (
+        <Button label="Back to Account" kind="quiet" onPress={() => router.dismissTo('/account')} />
+      )}
     </Screen>
   );
 }

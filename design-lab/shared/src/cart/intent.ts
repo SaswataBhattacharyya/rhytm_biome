@@ -15,7 +15,7 @@
  */
 import type { CartItemRef } from './types';
 
-export type ReturnPlatform = 'web' | 'android';
+import { safeReturnTo, UUID, type ReturnPlatform } from '../navigation';
 
 export interface CartIntent {
   v: 1;
@@ -35,70 +35,6 @@ export interface IntentStore {
 
 export const INTENT_TTL_MS = 30 * 60 * 1000;
 const KEY = 'rb.cartIntent.v1';
-
-const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
-const SLUG = '[a-z0-9](?:[a-z0-9-]{0,78}[a-z0-9])?';
-
-/** Exact internal paths a sign-in flow may return to. Everything else falls back. */
-const ALLOW: Record<ReturnPlatform, RegExp[]> = {
-  web: [
-    /^\/$/,
-    /^\/tests$/,
-    new RegExp(`^/tests/${UUID}$`),
-    /^\/products$/,
-    new RegExp(`^/products/${SLUG}$`),
-    /^\/cart$/,
-    /^\/checkout$/,
-    /^\/orders$/,
-    new RegExp(`^/orders/${UUID}$`),
-    /^\/experts$/,
-    /^\/account$/,
-    /^\/account\/(progress|log|reports|tests)$/,
-    // Relay 13: staff Admin Hub. Returning here grants nothing: access is
-    // decided by the protected GET on arrival.
-    /^\/admin$/,
-    /^\/admin\/content\/layouts\/visibility$/,
-    // Relay 14: catalogue inventory pages (exact paths; filters are not carried).
-    /^\/admin\/catalogue\/(tests|kits|products)$/,
-  ],
-  android: [
-    /^\/explore$/,
-    new RegExp(`^/catalog/test/${UUID}$`),
-    new RegExp(`^/catalog/product/${SLUG}$`),
-    /^\/cart$/,
-    /^\/checkout$/,
-    /^\/orders$/,
-    new RegExp(`^/orders/${UUID}$`),
-    /^\/(log|progress|reports)$/,
-    /^\/account$/,
-  ],
-};
-
-/** Review-only query parameters that may ride along (values are simple tokens). */
-const SAFE_QUERY = new Set(['catalog', 'hide', 'backend', 'cartFault', 'authPreview']);
-
-/**
- * Validate an internal return destination. Accepts only an allowlisted path,
- * optionally followed by review-only query parameters; rejects absolute
- * URLs, protocol-relative and backslash tricks, fragments, encoded slashes
- * and anything over 300 characters.
- */
-export function safeReturnTo(raw: string | null | undefined, platform: ReturnPlatform, fallback: string): string {
-  if (!raw || raw.length > 300 || /[\\#\s]|%2f|%5c/i.test(raw)) return fallback;
-  const [path, query = ''] = raw.split('?', 2);
-  if (!ALLOW[platform].some((re) => re.test(path))) return fallback;
-  if (!query) return path;
-  const kept: string[] = [];
-  for (const part of query.split('&')) {
-    const [k, v = ''] = part.split('=', 2);
-    if (!SAFE_QUERY.has(k) || !/^[\w.,-]{1,120}$/.test(v)) return fallback;
-    kept.push(`${k}=${v}`);
-  }
-  return `${path}?${kept.join('&')}`;
-}
-
-/** Path part only (for matching an intent to the page it belongs to). */
-export const returnPath = (r: string) => r.split('?')[0];
 
 function newFlowId() {
   const b = new Uint8Array(12);
@@ -124,7 +60,7 @@ function valid(v: unknown, platform: ReturnPlatform): CartIntent | null {
   return i;
 }
 
-export function memoryIntentStore(platform: ReturnPlatform = 'android'): IntentStore {
+export function memoryIntentStore(platform: ReturnPlatform = 'native'): IntentStore {
   let cur: CartIntent | null = null;
   return {
     get: () => (cur = valid(cur, platform)),

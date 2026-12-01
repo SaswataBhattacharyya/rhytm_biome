@@ -1,9 +1,8 @@
 /**
  * Six-test storefront preview (Relay 12, plans 35 and 36).
  *
- * The typed catalogue (`TestType`, generated from OpenAPI) currently allows
- * only `gut | skin | vaginal` and has no kits, feature icons, "How this test
- * works" steps, turnaround or sample-report fields. This module keeps the
+ * The typed catalogue (`TestType`, generated from OpenAPI) supports all six
+ * report families and carries kit availability. This module keeps the
  * missing PRESENTATION metadata in a separate, clearly synthetic fixture and
  * merges it with whatever the active CatalogSource returns:
  *
@@ -228,7 +227,7 @@ export interface StorefrontTest {
 }
 
 /** Purchase is offered only for a test in the active catalogue. */
-export const isPurchasable = (e: StorefrontTest) => !e.previewOnly && !!e.test;
+export const isPurchasable = (e: StorefrontTest) => !e.previewOnly && !!e.test && e.test.kit_available !== false;
 
 function fromTest(t: TestType, p: TestPresentation | null): StorefrontTest {
   return {

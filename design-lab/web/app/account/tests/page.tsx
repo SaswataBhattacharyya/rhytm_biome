@@ -1,20 +1,33 @@
 import Link from 'next/link';
+import { motionTest, motionTests } from '@rb-lab/shared';
 import { AccountPage } from '../../../components/AccountPage';
+import { OrdersView } from '../../../components/orders/OrdersView';
 
 export const metadata = { title: 'Your tests — Rhythm Biome' };
 
-/** Your tests: registered as an account section; no test-journey service is connected yet (Relay 12). */
-export default function Page() {
+export default async function Page({ searchParams }: { searchParams: Promise<{ reviewer?: string }> }) {
+  const reviewer = (await searchParams).reviewer === '1' && process.env.NEXT_PUBLIC_RB_CATALOG_SOURCE !== 'api';
   return (
-    <AccountPage eyebrow="Your account" title="Your tests" lede="After you order a kit, each test’s steps will appear here: questionnaire, collection, return and report.">
-      <div className="notice account-unconnected" role="note">
-        <strong>Not connected yet.</strong> The test journey arrives in a later step. Your sandbox orders are already in Your orders.
-      </div>
-      <div className="hero-actions">
-        <Link href="/orders" className="btn btn-primary">
-          Your orders
-        </Link>
-      </div>
+    <AccountPage title="Your tests" lede="Find the kits you’ve ordered and check their order status.">
+      <OrdersView kitsOnly />
+      {reviewer && (
+        <section className="dashboard-group account-status" aria-labelledby="test-previews">
+          <h2 id="test-previews">Test animation previews</h2>
+          <p>Sample screens for design review.</p>
+          <ul>
+            {Object.keys(motionTests).map((family) => {
+              const test = motionTest(family);
+              return test && (
+                <li key={family}>
+                  <Link className="dashboard-row" href={`/account/tests/${family}?reviewer=1`}>
+                    <span>{test.name} test</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
     </AccountPage>
   );
 }

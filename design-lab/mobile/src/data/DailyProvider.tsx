@@ -72,7 +72,11 @@ const BACKOFF_S = [10, 30, 60, 120];
 
 export function DailyProvider({ children }: { children: ReactNode }) {
   const [backend] = useState<DailyBackend>(() =>
-    selectBackend({ apiBase: process.env.EXPO_PUBLIC_RB_API_BASE, authBase: process.env.EXPO_PUBLIC_RB_AUTH_BASE }),
+    selectBackend({
+      apiBase: process.env.EXPO_PUBLIC_RB_API_BASE,
+      authBase: process.env.EXPO_PUBLIC_RB_AUTH_BASE,
+      authPublishableKey: process.env.EXPO_PUBLIC_RB_AUTH_PUBLISHABLE_KEY,
+    }),
   );
   const [kv, setKv] = useState<SecureKV | null>(null);
   const [manager, setManager] = useState<SessionManager | null>(null);

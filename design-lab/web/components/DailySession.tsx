@@ -34,6 +34,7 @@ export function DailySessionProvider({ children }: { children: ReactNode }) {
     const be = selectBackend({
       apiBase: process.env.NEXT_PUBLIC_RB_API_BASE,
       authBase: process.env.NEXT_PUBLIC_RB_AUTH_BASE,
+      authPublishableKey: process.env.NEXT_PUBLIC_RB_AUTH_PUBLISHABLE_KEY,
       forceFixture: forceFixture(),
     });
     return { backend: be, manager: new SessionManager(be, new MemoryKV()) };

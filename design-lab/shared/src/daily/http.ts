@@ -1,5 +1,5 @@
 /**
- * Connected adapter: local Supabase Auth (GoTrue, endpoints directly under
+ * Connected adapter: Supabase Auth (GoTrue, endpoints directly under
  * the base URL) + the synthetic daily API (apps/api). Paths and shapes follow
  * the generated contract types. Tokens are only ever placed in the
  * Authorization header; they are never logged or put in URLs.
@@ -10,6 +10,7 @@ import { SYNTHETIC_NOTICE, type ApiErrorBody, type DailyLog, type LogInput, type
 export interface HttpBackendConfig {
   apiBase: string;
   authBase: string;
+  authPublishableKey?: string;
   /** Injected for tests; defaults to global fetch. */
   fetch?: typeof fetch;
   timeoutMs?: number;
@@ -88,9 +89,28 @@ export function createHttpBackend(cfg: HttpBackendConfig): DailyBackend {
   const api = trim(cfg.apiBase);
   const auth = trim(cfg.authBase);
   const { send, call } = createApiCaller(cfg);
+  let authUrl: URL | undefined;
+  try {
+    authUrl = new URL(auth);
+  } catch {
+    // Show the sign-in error on use instead of breaking every account screen.
+  }
+  const key = cfg.authPublishableKey;
+  const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(authUrl?.hostname ?? '');
+  const authConfigured = authUrl && !authUrl.username && !authUrl.password && !authUrl.search && !authUrl.hash &&
+    (authUrl.protocol === 'https:' ? loopback || !!key : authUrl.protocol === 'http:' && loopback);
+
+  function sendAuth(path: string, init: RequestInit) {
+    if (!authConfigured || (key && !/^sb_publishable_[\w-]+$/.test(key))) {
+      throw new DailyError('unavailable', 'Sign-in is temporarily unavailable.');
+    }
+    const headers = new Headers(init.headers);
+    if (key) headers.set('apikey', key);
+    return send(`${auth}${path}`, { ...init, headers, redirect: 'error' });
+  }
 
   async function token(grant: 'password' | 'refresh_token', body: object, onReject: 'invalid_credentials' | 'session_expired') {
-    const res = await send(`${auth}/token?grant_type=${grant}`, {
+    const res = await sendAuth(`/token?grant_type=${grant}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(body),
@@ -130,7 +150,7 @@ export function createHttpBackend(cfg: HttpBackendConfig): DailyBackend {
       try {
         // scope=local ends only this client's session, so signing out on the
         // web doesn't revoke the phone's refresh token (GoTrue defaults to global).
-        await send(`${auth}/logout?scope=local`, { method: 'POST', headers: { Authorization: `Bearer ${s.accessToken}` } });
+        await sendAuth('/logout?scope=local', { method: 'POST', headers: { Authorization: `Bearer ${s.accessToken}` } });
       } catch {
         /* local sign-out still proceeds; the refresh token expires server-side */
       }

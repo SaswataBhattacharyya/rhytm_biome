@@ -32,7 +32,7 @@ Use the full navigation and operational workflows in the [Sol Rasa Admin Hub sou
 | Payment details | Provider configuration, connection test, sandbox/live state, masked settlement details and finance reconciliation. |
 | Payment structure | Tax, delivery fees, price rules, discounts and coupons, with quote preview and approvals. |
 | Delivery details | Courier setup, service coverage, dispatch and return locations, shipping methods and connection status. Keep product delivery, test-kit dispatch and specimen transport distinct. |
-| Orders | Searchable order queue, order detail, payment status, fulfillment, shipment tracking and exception handling. |
+| Orders | Searchable order queue, order detail, payment status, fulfillment, shipment tracking, proof-of-delivery source and dispute handling. [Handover policy](20_INDIA_PROVIDER_INTEGRATIONS.md#proof-of-delivery-for-outbound-kits-and-products) |
 | Returns | Return eligibility, request review, return shipping, refund and reconciliation. Apply distinct rules to products, kits and specimens. |
 | Analytics | Commerce and operations overview with filters, covering sales, orders, inventory and fulfillment. Add aggregate test pipeline and support metrics with scoped access. |
 
@@ -40,12 +40,20 @@ Retain the existing Rhythm Biome modules for questionnaires, report templates an
 
 Build in slices: first staff access and catalogue/content publishing verified on web and Android, then checkout configuration, orders, delivery and returns, then analytics and remaining operational modules as their data and workflows become available. Keep the planned lab/report and support milestones in [30](30_PHASED_DELIVERY_AND_AGENT_HANDOFF.md).
 
+### Website and Admin Hub analytics
+
+- **Admin Hub** gets a staff-only overview modelled on SolRasa’s Analytics page. Start with date-filtered order counts, confirmed payments and refunds, available stock and fulfilment status from the shared backend. Define paid totals from verified payment records and show refunds separately. Keep sandbox and live totals separate. Verify the figures against seeded orders, failed payments, duplicate provider events and refunds. Start with links to provider dashboards for staff who already have access.
+- **Cloudflare Web Analytics** covers traffic and performance on approved public pages. Start with explicit page scope and verify the beacon’s payloads. Keep queries containing account or checkout information, private paths and clinical routes outside the collection boundary. [Cloudflare Web Analytics](https://developers.cloudflare.com/web-analytics/)
+- **Microsoft Clarity** is optional for heatmaps and usability research on approved generic marketing pages after opt-in, provider eligibility and privacy review. Little Gorilla uses an asynchronous loader restricted to its production hostname, alongside a Cloudflare beacon and explicit security-header rules. For Rhythm Biome, add a document boundary so client-side navigation cannot carry an active tracker into account, sign-in, checkout, reports, logs, test-specific journeys, support or admin. Use strict masking and inspect referrers, clicked URLs and network requests as well as recorded content. Keep replay off until tests show that decline, withdrawal and navigation to excluded pages stop collection. [Little Gorilla analytics integration](https://github.com/ashucodesbio/Littlle-Gorilla/commit/e61fb8e5e5de719258739e6381bc538a72136a9b) · [Clarity URL and consent FAQ](https://learn.microsoft.com/en-us/clarity/faq/)
+
+The Android and iOS apps use the same first-party order and payment records for Admin Hub reporting. Keep third-party tracking SDKs out of the mobile bundles. Both website integrations start disabled. Check that blocking either provider leaves sign-in, buying and logging usable, and use only synthetic activity for staging verification.
+
 ## 2. Permissions and approval model
 
 | Role | Access boundary |
 |---|---|
 | Owner / security administrator | Role delegation, security settings, emergency controls; not automatically unrestricted clinical access |
-| Integration administrator | Provider connections and credential rotation, no raw secret retrieval |
+| Integration administrator | Provider status, approved non-secret settings and read-only connection checks. Credential changes require the super admin. |
 | Finance | Payments, reconciliation, tax configuration, promotions, refunds and settlement changes under approval |
 | Catalog manager | Product content, media, pricing proposals and merchandising; no health records |
 | Logistics operator | Address/parcel/kit details necessary for fulfilment; no questionnaires or report content |
@@ -59,12 +67,18 @@ MFA for privileged accounts, no shared admin logins, least privilege, environmen
 
 ## 3. Integration settings: keys and passwords
 
-Admins should be able to configure providers without a developer redeploy, but the Admin Hub is **not a password spreadsheet**.
+Give every setting one authoritative place to enter or change it. Validate required values during setup and fail closed if they are absent. Optional integrations stay disabled until configured and tested.
+
+| Where | Values and control |
+|---|---|
+| Server setup or hosting secret manager | Database and privileged Supabase credentials, deployment credentials, provider secrets required by the platform itself (such as Auth SMTP or Google OAuth), encryption keys, backup identity and target configuration. The first super admin enters email and password once via the existing bootstrap, using a hidden prompt or secret injection. Remove the bootstrap password from the deployment environment after success. Generate strong encryption keys only on first setup, preserve them across redeploys, and recover them from a separate secure store. |
+| Admin Hub → Staff and payment settings / provider settings | The super admin enters, replaces and resets backend-managed provider credentials such as payment and webhook secrets. Extend the same controls to other backend-managed integrations when added. Ordinary staff can view permitted status and manage their assigned non-secret settings. Only the super admin can add or revoke admins. Reauthenticate with MFA before sensitive changes in production and retain the existing dual-approval policy where applicable. |
+| Public configuration | Browser-safe project identifiers, Supabase publishable keys, and approved analytics tag IDs may ship to clients. Enter deploy-bound values during setup and editable public settings in Admin Hub. Cloudflare management tokens, privileged Supabase keys and provider secrets are server-only. |
 
 ```mermaid
 flowchart LR
-    A[Authorized admin] --> B[Write-only credential form]
-    B --> C[Secret manager / vault]
+    A[Super admin] --> B[Write-only credential form]
+    B --> C[Server-side credential storage]
     C --> D[Scoped backend adapter]
     A --> E[Public-safe provider configuration]
     E --> D
@@ -78,11 +92,12 @@ flowchart LR
 | Courier | Account identifier, permitted service levels, pickup/warehouse routing, webhook URL | API token/password, webhook signing secret |
 | Lab/LIMS | Approved endpoint, lab IDs, routing, result schema/version, sync interval | API key/client secret, signing credentials |
 | WhatsApp | Business/phone account IDs, approved template mapping, supported locale | Access token, webhook signing secret |
-| Push/OTP/email | Sender identity, service/project ID, template mapping | Service credentials and API keys |
+| Supabase Auth email recovery | Configure SMTP and the password recovery template during setup. Admin Hub can show a redacted status. | Store SMTP credentials in Supabase Auth configuration. |
+| App notifications and push | Sender identity, service/project ID, template mapping | Service credentials and API keys |
 | AI/speech | Model/provider selection, usage limits, enabled actions, retention config | API key/service identity |
 | Storage | Bucket/container reference, CDN origin, upload size limits | Scoped identities or credentials if necessary |
 
-Use allowlisted provider endpoints to prevent server-side request forgery. Prefer provider OAuth or managed service identities where available. Write secrets directly to a managed vault via secured backend, encrypted in transit, never persist in normal config tables, frontend bundles, exports, logs, analytics or Git. Show only masked status/fingerprint, last rotation, expiry and test result. Rotation supports safe rollback/revocation and immutable audit metadata without values. Separate test and production credentials. Never store users' plaintext passwords, raw card details, bank login credentials or OTPs.
+Use allowlisted provider endpoints and scoped service identities. Keep the current pilot’s AES-256-GCM encrypted payment records in a restricted server-only table with `RB_GATEWAY_ENCRYPTION_KEY` held separately by deployment. Use a managed secret store for production root keys and for provider credentials where the selected host supports secure write-only updates. Any database-backed provider secret stays authenticated ciphertext under versioned keys. Keep secrets out of ordinary settings tables, frontend bundles, exports, logs, analytics and Git. Show only configuration status, safe fingerprints, last rotation and connection results. A failed replacement leaves the previous configuration active. Reset is an explicit audited action. Keep sandbox and live settings separate. Store user passwords through Auth and keep raw card details, bank login credentials and OTPs out of application records. Show actionable errors with a request ID and keep detailed server diagnostics redacted.
 
 Example admin provider response (no live keys):
 

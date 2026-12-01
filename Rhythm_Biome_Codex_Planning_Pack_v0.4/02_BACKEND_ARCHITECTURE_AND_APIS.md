@@ -77,7 +77,7 @@ Endpoints are representative; define exact bodies, permissions and state transit
 
 | Method / path | Purpose |
 |---|---|
-| POST `/auth/otp/request`, `/auth/otp/verify` | Sign-in flow; rate-limited |
+| Supabase Auth password recovery | Auth owns recovery code generation, verification and sessions. Configured SMTP delivers the code. See [provider plan](20_INDIA_PROVIDER_INTEGRATIONS.md#password-recovery-code-delivery). |
 | GET/PATCH `/me` | Profile |
 | GET/PUT `/me/preferences`, `/me/consents` | Channel settings and consent state/history |
 | GET/POST `/me/addresses` | Saved addresses |

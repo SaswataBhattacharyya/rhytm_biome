@@ -7,6 +7,13 @@
  *    controls, headings, paragraphs, panels, the header or lower page.
  *  - A hovered target latches: it stops following the organism and stays put
  *    while the engine holds that organism in place and lets it wriggle.
+ *  - Relay 17: an escaping organism is never held, so its target never
+ *    latches — it keeps following the live body and a click still opens the
+ *    card. Once the organism has recovered, the ordinary latch applies.
+ *  - Relay 19: with `mouseLatch: false` a mouse never latches through the
+ *    padded target. The engine holds an organism only when the mouse is on its
+ *    visible body contour; the target keeps following the body (which the
+ *    catch keeps still), so a click on the caught body opens its card.
  *  - Targets are aria-hidden and not focusable; the semantic "Meet the
  *    microbes" list is the keyboard / screen-reader / static equivalent.
  */
@@ -17,6 +24,8 @@ export interface HitTargetOptions {
   container: HTMLElement;
   onHover: (index: number | null) => void;
   onSelect: (kind: MicrobeKind, el: HTMLElement) => void;
+  /** Relay 19: false → mouse hover neither latches the target nor holds the organism. */
+  mouseLatch?: boolean;
 }
 
 interface Live {
@@ -83,9 +92,14 @@ export class HitTargets {
     return this.exclusions;
   }
 
+  /** Relay 17: whether organism `index` currently has a selection target. */
+  has(index: number) {
+    return this.enabled && this.live.has(index);
+  }
+
   /** Current live targets (for review tooling). */
   targets() {
-    return [...this.live.values()].map((t) => ({ index: t.index, kind: t.kind, x: t.x, y: t.y, R: t.R, latched: t.hovering || t.latchedUntil > performance.now() }));
+    return [...this.live.values()].map((t) => ({ index: t.index, kind: t.kind, x: t.x, y: t.y, R: t.R, latched: t.hovering || t.latchedUntil > performance.now(), hovering: t.hovering }));
   }
 
   update(info: FrameInfo) {
@@ -117,7 +131,7 @@ export class HitTargets {
 
     // 1 — refresh or retire existing targets
     for (const t of [...this.live.values()]) {
-      const latched = t.hovering || t.latchedUntil > now;
+      const latched = (t.hovering || t.latchedUntil > now) && !info.organisms[t.index]?.escaping;
       if (latched) {
         // Stays put while the engine holds its organism here — unless page
         // content has scrolled underneath it, which would risk interception.
@@ -126,6 +140,8 @@ export class HitTargets {
       }
       const o = info.organisms[t.index];
       const R = Math.max(MIN_RADIUS, o.r * 1.35 + 6);
+      if (o.escaping && (t.hovering || t.latchedUntil > now)) t.el.dataset.escaping = 'true';
+      else delete t.el.dataset.escaping;
       if (o.hidden || !o.inFocus || o.depth < 0.35 || !free(o.x, o.y, R, t.index)) {
         this.remove(t);
         continue;
@@ -169,13 +185,16 @@ export class HitTargets {
     el.dataset.kind = kind;
     el.dataset.index = String(index);
     const t: Live = { index, kind, el, x, y, R, latchedUntil: 0, hovering: false };
-    el.addEventListener('pointerenter', () => {
+    const ignore = (e: PointerEvent) => e.pointerType === 'mouse' && this.opts.mouseLatch === false;
+    el.addEventListener('pointerenter', (e) => {
+      if (ignore(e)) return;
       t.hovering = true;
       if (this.hovered && this.hovered !== t) this.hovered.hovering = false;
       this.hovered = t;
       this.opts.onHover(index);
     });
-    el.addEventListener('pointerleave', () => {
+    el.addEventListener('pointerleave', (e) => {
+      if (ignore(e) && !t.hovering) return;
       t.hovering = false;
       t.latchedUntil = performance.now() + LATCH_MS;
       window.setTimeout(() => {

@@ -11,6 +11,7 @@
  *  conflict     → latest cart loaded; offer the add again, never automatic
  *  unavailable  → the button is disabled with the reason (unavailable size)
  */
+import { MicrobeLoading } from '../MicrobeLoading';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -146,7 +147,7 @@ export function AddToCart({
         <p className="cart-hint">You’ll sign in first, then confirm.</p>
       ) : null}
       <div id="add-status" ref={statusRef} tabIndex={-1} className="add-status" aria-live="polite">
-        {busy ? <span className="cart-pending">Adding to your cart…</span> : null}
+        {busy ? <MicrobeLoading announce={false}>Adding to your cart…</MicrobeLoading> : null}
         {pending?.status === 'unknown' ? (
           <div className="daily-banner" data-tone="warning" role="alert">
             <span>{pending.message} It may already be in your cart.</span>

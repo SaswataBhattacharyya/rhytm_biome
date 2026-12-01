@@ -12,10 +12,11 @@
  * reads the API, otherwise the SYNTHETIC inventory fixture (one per page
  * lifecycle, identity from the daily fixture, publisher = synthetic staff).
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   FIXTURE_STAFF_ACCOUNT,
   InventoryListController,
+  inventoryFilterParams,
   normaliseFilters,
   selectInventoryPort,
   type FixtureBackend,
@@ -29,7 +30,8 @@ import { useDailySession } from '../DailySession';
 
 let shared: { port: InventoryPort; fixture: InventoryFixture | null } | null = null;
 
-function inventoryPort(daily: ReturnType<typeof useDailySession>) {
+/** One adapter per page lifecycle; the copy editor's synthetic adapter shares its rows. */
+export function inventoryPort(daily: ReturnType<typeof useDailySession>) {
   if (shared) return shared;
   const fx = daily?.backend.mode === 'fixture' ? (daily.backend as FixtureBackend) : null;
   shared = selectInventoryPort({
@@ -50,10 +52,7 @@ function filtersFromUrl(): Partial<InventoryFilters> {
 }
 
 function writeUrl(f: InventoryFilters) {
-  const q = new URLSearchParams();
-  if (f.search) q.set('search', f.search);
-  if (f.status) q.set('status', f.status);
-  const qs = q.toString();
+  const qs = inventoryFilterParams(f).toString();
   const next = window.location.pathname + (qs ? `?${qs}` : '');
   if (next !== window.location.pathname + window.location.search) window.history.replaceState(window.history.state, '', next);
 }
@@ -62,9 +61,14 @@ export function useInventory(kind: InventoryKind) {
   const daily = useDailySession();
   const manager = daily?.manager ?? null;
   const { port, fixture } = inventoryPort(daily);
-  const controller = useMemo(() => (manager ? new InventoryListController(port, manager, kind, filtersFromUrl()) : null), [manager, port, kind]);
-  const [state, setState] = useState<InventoryState | null>(controller?.state ?? null);
+  const [controller, setController] = useState<InventoryListController | null>(null);
+  const [state, setState] = useState<InventoryState | null>(null);
   const status = daily?.state.status ?? 'restoring';
+
+  useEffect(() => {
+    // Next commits the destination URL after rendering a client-side transition.
+    setController(manager ? new InventoryListController(port, manager, kind, filtersFromUrl()) : null);
+  }, [manager, port, kind]);
 
   useEffect(() => {
     if (!controller) return;

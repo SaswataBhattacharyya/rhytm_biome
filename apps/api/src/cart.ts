@@ -3,18 +3,20 @@ import { Body, ConflictException, Controller, Delete, Get, Headers, HttpCode, In
 import type { components } from '@rb/api-client';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
+import { catalogueItemDetails } from './catalogue-purchase.js';
 import { idempotencyKey } from './daily-contract.js';
+import { deliveryAddressChanged, readDeliveryAddress } from './delivery-addresses.js';
 import { UserId, validated } from './request.js';
 import { DailyStore } from './store.js';
 
 type Cart = components['schemas']['Cart'];
 type Line = components['schemas']['CartLine'];
 type Quote = components['schemas']['Quote'];
-type Details = Pick<Line, 'title' | 'option_label' | 'unit_price_paise'>;
 const pilotAddressId = 'd0000000-0000-4000-8000-000000000001';
 const pilotPostalCode = '560001';
 const quoteInput = z.object({
   delivery_address_id: z.uuid(),
+  delivery_address_revision: z.number().int().min(1).max(2147483647).optional(),
   cart_revision: z.number().int().min(1).max(2147483647),
   currency: z.literal('INR'),
   coupon_codes: z.array(z.string()).max(0).optional(),
@@ -66,13 +68,20 @@ export class CartController {
       client, user, 'cart_quote', key, { cartId, ...input }, async (): Promise<Quote> => {
         const cart = await this.read(client, user, cartId);
         this.checkRevision(cart, input.cart_revision);
-        if (input.delivery_address_id !== pilotAddressId) throw new NotFoundException('Sample delivery address not found.');
+        const address = input.delivery_address_id === pilotAddressId ? null : await readDeliveryAddress(client, user, input.delivery_address_id);
+        if (!address && input.delivery_address_id !== pilotAddressId) {
+          throw new NotFoundException({ code: 'ADDRESS_NOT_FOUND', message: 'Choose another delivery address.' });
+        }
+        if (address && address.revision !== input.delivery_address_revision) throw deliveryAddressChanged();
+        if (address && address.postal_code !== pilotPostalCode) {
+          throw new UnprocessableEntityException({ code: 'DELIVERY_UNSUPPORTED', message: 'This synthetic preview only supports the sample delivery PIN.' });
+        }
         if (!cart.items.length) {
           throw new UnprocessableEntityException({ code: 'EMPTY_CART', message: 'Add an item before requesting a quote.' });
         }
-        const prices = await this.itemDetails(client, cart.items);
+        const prices = await catalogueItemDetails(client, cart.items);
         const allocations = cart.items.map((line, index) => {
-          const amount = this.requireDetails(prices[index]).unit_price_paise * line.quantity;
+          const amount = prices[index]!.unit_price_paise * line.quantity;
           return {
             line_id: line.line_id, component_key: 'item', base_paise: amount,
             discount_paise: 0, tax_paise: 0, final_paise: amount, promotion_refs: [],
@@ -88,8 +97,9 @@ export class CartController {
           allocations, eligible_methods: [], coupon_messages: [],
         };
         await client.query(
-          'insert into rb_private.sandbox_quotes (id, user_id, cart_id, document) values ($1, $2, $3, $4)',
-          [quote.id, user, cartId, JSON.stringify(quote)],
+          `insert into rb_private.sandbox_quotes (id, user_id, cart_id, document, delivery_address_id, delivery_address_revision)
+           values ($1, $2, $3, $4, $5, $6)`,
+          [quote.id, user, cartId, JSON.stringify(quote), address?.id ?? null, address?.revision ?? null],
         );
         return quote;
       },
@@ -150,9 +160,8 @@ export class CartController {
             throw new ConflictException({ code: 'CART_LINE_CONFLICT', message: 'Use the existing cart line for this item.' });
           }
           if (items.length >= 30) throw new UnprocessableEntityException('The cart holds at most 30 distinct items.');
-          const [match] = await this.itemDetails(client, [input]);
-          const details = this.requireDetails(match);
-          const line = { line_id: lineKey, ...input, ...details };
+          const [details] = await catalogueItemDetails(client, [input]);
+          const line = { line_id: lineKey, ...input, ...details! };
           if (existing) items.splice(cart.items.indexOf(existing), 0, line);
           else items.push(line);
         } else if (!existing) {
@@ -172,36 +181,6 @@ export class CartController {
     if (cart.revision !== base) {
       throw new ConflictException({ code: 'REVISION_CONFLICT', message: 'Reload the current cart before retrying.' });
     }
-  }
-
-  private async itemDetails(client: PoolClient, items: Pick<Line, 'kind' | 'subject_id'>[]) {
-    const { rows } = await client.query<Details>(
-      `select details.* from jsonb_array_elements($1::jsonb) with ordinality as input(item, position)
-       left join lateral (
-         select document ->> 'title' as title, null::text as option_label,
-                document -> 'price_paise' as unit_price_paise
-         from rb_private.catalogue_entries
-         where input.item ->> 'kind' = 'test' and kind = 'test' and published
-           and lookup_key = input.item ->> 'subject_id'
-         union all
-         select document ->> 'title', sku ->> 'size_label', sku -> 'price_paise'
-         from rb_private.catalogue_entries
-         cross join lateral jsonb_array_elements(case when kind = 'product' then document -> 'skus' else '[]'::jsonb end) as sku
-         where input.item ->> 'kind' = 'sku' and kind = 'product' and published
-           and sku ->> 'id' = input.item ->> 'subject_id' and sku -> 'available' = 'true'::jsonb
-         limit 1
-       ) details on true order by input.position`,
-      [JSON.stringify(items)],
-    );
-    return rows;
-  }
-
-  private requireDetails(details: Details | undefined) {
-    if (!details?.title || !Number.isSafeInteger(details.unit_price_paise) || details.unit_price_paise < 0) {
-      throw new UnprocessableEntityException({ code: 'ITEM_UNAVAILABLE', message: 'An item is unavailable. Review your cart.' });
-    }
-    const { option_label, ...required } = details;
-    return option_label === null ? required : details;
   }
 }
 

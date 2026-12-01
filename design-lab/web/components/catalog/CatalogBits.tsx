@@ -1,24 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { PREVIEW_LABEL, PILOT_PURCHASE_NOTE, type CatalogSource } from '@rb-lab/shared';
-
-export function PreviewLabel({ source }: { source: CatalogSource | null }) {
-  return (
-    <p className="preview-label">
-      <span>{PREVIEW_LABEL}</span>
-      {source && source.mode === 'connected' ? <span className="preview-source">Connected catalogue ({source.label})</span> : null}
-    </p>
-  );
-}
-
-export function PurchaseNote() {
-  return (
-    <p className="catalog-note" role="note">
-      {PILOT_PURCHASE_NOTE}
-    </p>
-  );
-}
+import { MicrobeLoading } from '../MicrobeLoading';
 
 export function ReadError({ message, onRetry, what }: { message: string; onRetry: () => void; what: string }) {
   return (
@@ -45,11 +28,12 @@ export function NotFound({ what, href, back }: { what: string; href: string; bac
   );
 }
 
-export function ListSkeleton({ rows = 2 }: { rows?: number }) {
+export function ListSkeleton({ rows = 2, label }: { rows?: number; label: string }) {
   return (
-    <div className="catalog-skeleton" aria-busy="true" aria-label="Loading">
+    <div className="catalog-skeleton">
+      <MicrobeLoading>{label}</MicrobeLoading>
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="skeleton-row" />
+        <div key={i} className="skeleton-row" aria-hidden="true" />
       ))}
     </div>
   );

@@ -11,6 +11,11 @@
  * can be handed to the foreground crossing layer and back without losing
  * identity.
  *
+ * Relay 17: a mouse moving toward a selectable organism (≈20 CSS px from its
+ * visible body) cues one directional escape (motion.ts ESCAPE-01). The
+ * organism stays live while it escapes: it is never frozen by hover, its hit
+ * target keeps following it, and crossings/encounters leave it alone.
+ *
  * Projection is a fixed orthographic mapping of CSS px. Organism size changes
  * only through the explicit `enlarge` term of the realm state.
  *
@@ -30,8 +35,14 @@ import {
 import { buildRoamPath, realmAt, roamPoseAt, type Anchor, type Pt, type RealmState, type RoamPath } from './layout';
 import {
   createMovers,
+  caughtWriggleAt,
+  ESCAPE,
   EncounterDirector,
+  escapeBursting,
+  escapeDeform,
   scaleDeform,
+  triggerEscape,
+  updateEscapeArming,
   stepMover,
   triggerRecoil,
   wriggleAt,
@@ -62,8 +73,12 @@ export interface OrganismScreen {
   speed: number;
   /** Rendered body angle (rad). */
   angle: number;
-  /** Busy with an encounter or crossing — not available for new events. */
+  /** Busy with an encounter, crossing or escape — not available for new events. */
   busy: boolean;
+  /** Relay 17: escaping (burst or recovery) — the hit target must follow the live body. */
+  escaping: boolean;
+  /** Relay 19: held by the mouse on its body contour (wriggling in place). */
+  caught: boolean;
 }
 
 export interface FrameInfo {
@@ -200,6 +215,28 @@ export class MicroscopeEngine {
   /** Review: render a fixed wriggle frame (index, tau). */
   private preview: { index: number; tau: number } | null = null;
   private screen: OrganismScreen[] = [];
+  /** Relay 17: latest mouse position (CSS px, viewport = canvas) and the one used last frame. */
+  private pointer: { x: number; y: number } | null = null;
+  private prevPointer: { x: number; y: number } | null = null;
+  private interactive = true;
+  private escapeFilter: ((index: number) => boolean) | null = null;
+  /**
+   * Relay 19: the mouse catch. Decided on the visible body contour (not the
+   * padded hit target, tails or cilia): a mouse inside the contour holds that
+   * organism in place and it wriggles in small waves; it is released once the
+   * pointer is more than ESCAPE.band[0] px outside the contour or leaves.
+   */
+  private caught = -1;
+  /** Per organism: 1 when the wriggle envelope plays the catch timeline. */
+  private wriggleCatch = new Uint8Array(0);
+  private catchLog: { t: number; index: number; kind: MicrobeKind; event: 'catch' | 'release'; during: string; distCss: number; why?: string }[] = [];
+  /** Last release (index, engine time): a re-catch within 0.4 s continues the same wriggle. */
+  private lastRelease = { index: -1, t: -Infinity };
+  /** Review: why the nearest organism within the cue distance did or didn't escape (last moving frame). */
+  private cueNote: { index: number; distCss: number; result: string } | null = null;
+  /** Last frame's pointer→body distance per organism (relative approach test). */
+  private cueDist = new Float32Array(0);
+  private escapeLog: { t: number; index: number; kind: MicrobeKind; from: [number, number]; at: [number, number]; distCss: number }[] = [];
   private lastRealm: RealmState | null = null;
   private lastRoamPose: Pt = { x: 0, y: 0 };
   private emptyVao: WebGLVertexArrayObject;
@@ -271,6 +308,7 @@ export class MicroscopeEngine {
 
   setPaused(paused: boolean) {
     this.paused = paused;
+    if (paused) this.releaseCatch('paused');
     if (paused) this.stopLoop();
     this.start();
   }
@@ -299,11 +337,61 @@ export class MicroscopeEngine {
     if (next === this.hovered) return;
     if (this.hovered >= 0 && this.movers[this.hovered]) this.movers[this.hovered].frozen = this.crossing[this.hovered] === 1 || this.dormant[this.hovered] === 1;
     this.hovered = next;
-    if (next >= 0 && this.movers[next]) {
-      this.movers[next].frozen = true; // selection identity stays put
+    // Touch/pen (and the ?escape=0 review mode) latch through the hit target.
+    // The mouse catch is decided on the body contour instead (updateCatch()).
+    // An escaping organism stays live; the latch applies once it has recovered.
+    const m = next >= 0 ? this.movers[next] : undefined;
+    if (m && !m.esc) {
+      m.frozen = true; // selection identity stays put
       this.wriggleTau[next] = 0;
+      this.wriggleCatch[next] = 0;
     }
     this.start();
+  }
+
+  /** Relay 17: latest mouse position in CSS px, or null when it left / isn't a mouse. */
+  setPointer(x: number | null, y?: number) {
+    this.pointer = x === null || y === undefined ? null : { x, y };
+  }
+
+  /** Relay 17: escapes only while the scene is the interactive surface (targets enabled). */
+  setInteractive(on: boolean) {
+    this.interactive = on;
+    if (!on) {
+      this.prevPointer = null;
+      this.releaseCatch('scene inactive');
+    }
+  }
+
+  /** Relay 19 review: index held by the mouse (or -1) and the catch/release log. */
+  caughtIndex() {
+    return this.caught;
+  }
+  catches() {
+    return this.catchLog.map((e) => ({ ...e }));
+  }
+
+  /** Relay 19: let go of the caught organism; it returns to drift (or finishes recovering). */
+  releaseCatch(why = 'released', distCss = NaN) {
+    const i = this.caught;
+    if (i < 0) return;
+    this.caught = -1;
+    this.lastRelease = { index: i, t: this.time };
+    const m = this.movers[i];
+    if (!m) return;
+    m.frozen = this.hovered === i || this.crossing[i] === 1 || this.dormant[i] === 1;
+    this.catchLog.push({ t: +this.time.toFixed(3), index: i, kind: m.o.kind, event: 'release', during: m.esc ? m.esc.phase : 'drift', distCss: +distCss.toFixed(1), why });
+    if (this.catchLog.length > 60) this.catchLog.shift();
+  }
+
+  /** Relay 17: limit escapes to organisms that currently have a selection target. */
+  setEscapeFilter(fn: ((index: number) => boolean) | null) {
+    this.escapeFilter = fn;
+  }
+
+  /** Review: escapes started so far. */
+  escapes() {
+    return this.escapeLog.map((e) => ({ ...e }));
   }
 
   /** Review: hold organism `index` at a fixed wriggle time and draw. */
@@ -316,7 +404,7 @@ export class MicroscopeEngine {
   beginCrossing(index: number): OrganismVisual | null {
     const m = this.movers[index];
     const g = this.orgs[index];
-    if (!m || !g || m.frozen || this.crossing[index] || this.dormant[index]) return null;
+    if (!m || !g || m.frozen || m.esc || this.hovered === index || this.crossing[index] || this.dormant[index]) return null;
     this.crossing[index] = 1;
     this.hidden[index] = 1;
     m.frozen = true;
@@ -334,6 +422,8 @@ export class MicroscopeEngine {
     m.y = cy + (sy - cy) / realm.spread;
     m.heading = heading;
     m.angle = angle ?? (m.swimmer ? heading : m.angle);
+    // Short rods may lead with either end; keep the handed-back orientation.
+    m.facing = m.o.kind === 'shortRod' && Math.abs(Math.atan2(Math.sin(m.angle - heading), Math.cos(m.angle - heading))) > Math.PI / 2 ? Math.PI : 0;
     this.crossing[index] = 0;
     this.hidden[index] = 0;
     m.frozen = this.hovered === index || this.dormant[index] === 1;
@@ -397,6 +487,13 @@ export class MicroscopeEngine {
       modes,
       encounter: e ? { phase: e.phase, a: e.a, b: e.b, link: e.link } : null,
       crossing: Array.from(this.crossing).reduce((n, v) => n + v, 0),
+      escapes: this.movers
+        .map((m, index) => (m.esc ? { index, kind: m.o.kind, phase: m.esc.phase, t: +m.esc.t.toFixed(3), travelledCss: +(m.esc.travelled * (realm?.spread ?? 1)).toFixed(1) } : null))
+        .filter((e) => e !== null),
+      disarmed: this.movers.reduce((n, m) => n + (m.escArmed || m.esc ? 0 : 1), 0),
+      cue: this.cueNote ? { ...this.cueNote } : null,
+      caught: this.caught,
+      caughtWriggle: this.caught >= 0 ? { tau: +this.wriggleTau[this.caught].toFixed(3), env: +this.wriggleEnv[this.caught].toFixed(3) } : null,
     };
   }
 
@@ -466,10 +563,12 @@ export class MicroscopeEngine {
     }
     if (this.raf) return;
     this.lastFrame = performance.now();
+    this.prevPointer = null; // a resumed loop never reads a stale pointer as movement
     const tick = (now: number) => {
       this.raf = 0;
       if (!this.running()) return;
-      const dt = Math.min(0.1, (now - this.lastFrame) / 1000);
+      // rAF timestamps can precede the performance.now() taken in start(): never step backwards.
+      const dt = Math.max(0, Math.min(0.1, (now - this.lastFrame) / 1000));
       this.lastFrame = now;
       this.advance(dt, false);
       this.draw();
@@ -484,6 +583,7 @@ export class MicroscopeEngine {
     this.recoilCooldown = 0;
     this.recoilRng = createRng((this.seed ^ 0x5eed) >>> 0);
     this.eventLog = [];
+    this.caught = -1;
     this.movers = createMovers(
       this.orgs.map((g) => g.o),
       this.seed,
@@ -502,7 +602,8 @@ export class MicroscopeEngine {
     if (this.progress <= 0.0005) this.roamClock += dt;
     // Hover wriggle envelopes (timeline keeps running while the envelope eases out).
     for (let i = 0; i < this.wriggleTau.length; i++) {
-      if (i === this.hovered) {
+      const held = (i === this.hovered && !this.movers[i]?.esc) || (i === this.caught && !!this.movers[i] && !escapeBursting(this.movers[i]));
+      if (held) {
         this.wriggleTau[i] += dt;
         this.wriggleEnv[i] = Math.min(1, this.wriggleEnv[i] + dt * 8);
       } else if (this.wriggleEnv[i] > 0) {
@@ -515,7 +616,14 @@ export class MicroscopeEngine {
     for (let i = 0; i < this.movers.length; i++) if (!this.dormant[i] && this.movers[i].mode === 'push') pushes++;
     const ctx = { t: this.time, dt, bounds, activePushes: pushes };
     for (let i = 0; i < this.movers.length; i++) {
+      const wasEscaping = !!this.movers[i].esc;
       if (!this.dormant[i]) stepMover(this.movers[i], ctx);
+      if (wasEscaping && !this.movers[i].esc && this.hovered === i && this.caught !== i) {
+        // Recovered under the pointer: the ordinary hover latch takes over.
+        this.movers[i].frozen = true;
+        this.wriggleTau[i] = 0;
+        this.wriggleCatch[i] = 0;
+      }
       const want = this.dormant[i] ? 0 : 1;
       if (this.fade[i] !== want) this.fade[i] = want ? Math.min(1, this.fade[i] + dt / FADE_S) : Math.max(0, this.fade[i] - dt / FADE_S);
     }
@@ -523,6 +631,11 @@ export class MicroscopeEngine {
     if (this.progress < 0.95) {
       this.director.tryStart(this.movers, this.time, bounds);
       this.director.step(this.movers, this.time, dt);
+    }
+    if (!simulated) {
+      this.updateEscapes();
+      const realmOk = this.pointer && this.interactive && this.lastRealm;
+      this.updateCatch(realmOk ? this.pointer : null);
     }
     // Lens-cued recoil while the lens roams (stage A only), rare.
     this.recoilCooldown = Math.max(0, this.recoilCooldown - dt);
@@ -538,6 +651,146 @@ export class MicroscopeEngine {
         }
       }
     }
+  }
+
+  /**
+   * Relay 17: cue escapes from real mouse movement only. A parked cursor
+   * (no movement) never starts one, and an organism that recovered next to
+   * the pointer re-arms only after the pointer backs off or leaves.
+   */
+  private updateEscapes() {
+    const realm = this.lastRealm;
+    const cur = this.pointer && this.interactive && realm ? this.pointer : null;
+    const prev = this.prevPointer;
+    this.prevPointer = cur ? { ...cur } : null;
+    const moved = cur && prev ? Math.hypot(cur.x - prev.x, cur.y - prev.y) : 0;
+    const enc = this.director.current;
+    const [inner, outer] = ESCAPE.band;
+    let bursting = 0;
+    for (const m of this.movers) if (escapeBursting(m)) bursting++;
+    if (this.cueDist.length !== this.movers.length) this.cueDist = new Float32Array(this.movers.length).fill(Infinity);
+    for (let i = 0; i < this.movers.length; i++) {
+      const m = this.movers[i];
+      const scr = this.screen[i];
+      if (!scr || this.dormant[i] || this.hidden[i] || this.crossing[i]) continue;
+      if (!cur) {
+        updateEscapeArming(m, null);
+        this.cueDist[i] = Infinity;
+        continue;
+      }
+      const d = this.bodyDistanceCss(i, cur.x, cur.y);
+      const lastD = this.cueDist[i];
+      this.cueDist[i] = d;
+      updateEscapeArming(m, d);
+      // Cue only inside the band outside the body contour. A fast pointer
+      // landing on the body can catch it in the same frame.
+      const inBand = d >= inner && d <= outer;
+      if (moved < 0.75 || !inBand) continue;
+      const note = (result: string) => {
+        if (!this.cueNote || d <= this.cueNote.distCss || this.cueNote.index === i) this.cueNote = { index: i, distCss: +d.toFixed(1), result };
+      };
+      if (bursting >= ESCAPE.maxConcurrent) { note('too many bursting'); continue; }
+      if (m.esc) { note(`escaping (${m.esc.phase})`); continue; }
+      if (!m.escArmed) { note('not re-armed (pointer has not backed off)'); continue; }
+      if (m.frozen) { note('held (caught, hover latch, crossing or sleeping)'); continue; }
+      if (this.fade[i] < 0.99) { note('fading'); continue; }
+      if (!scr.inFocus || scr.depth < 0.35) { note('not clearly visible / selectable'); continue; }
+      if (enc && (enc.a === i || enc.b === i)) { note('in an encounter'); continue; }
+      if (this.escapeFilter && !this.escapeFilter(i)) { note('no selection target'); continue; }
+      // A fresh approach: with the mouse moving, pointer and body got closer since last frame.
+      if (!(lastD - d >= 0.25)) { note('pointer not approaching'); continue; }
+      if (m.mode === 'steer' || m.mode === 'pair' || m.mode === 'recoil') { note(`busy (${m.mode})`); continue; }
+      note('escape');
+      const cx = this.cssW / 2;
+      const cy = this.cssH / 2;
+      const wx = cx + (cur.x - cx) / realm!.spread;
+      const wy = cy + (cur.y - cy) / realm!.spread;
+      if (triggerEscape(m, wx, wy, realm!.spread)) {
+        bursting++;
+        this.escapeLog.push({ t: +this.time.toFixed(3), index: i, kind: m.o.kind, from: [+cur.x.toFixed(1), +cur.y.toFixed(1)], at: [+scr.x.toFixed(1), +scr.y.toFixed(1)], distCss: +d.toFixed(1) });
+        if (this.escapeLog.length > 60) this.escapeLog.shift();
+        this.eventLog.push({ t: this.time, kind: 'escape', a: m.o.id, morphologies: m.o.kind });
+      }
+    }
+  }
+
+  /**
+   * Relay 19: decide the mouse catch on the visible body contour. Runs after
+   * the escape cues, so an organism that just started a burst is never caught.
+   * A held pointer keeps the organism (past the end of its recovery too); it
+   * cannot start a burst because a catch disarms it until the pointer backs off.
+   */
+  private updateCatch(cur: { x: number; y: number } | null) {
+    if (!cur) {
+      this.releaseCatch('pointer gone');
+      return;
+    }
+    const enc = this.director.current;
+    const usable = (i: number) => {
+      const m = this.movers[i];
+      const scr = this.screen[i];
+      return (
+        !!m && !!scr && !this.dormant[i] && !this.hidden[i] && !this.crossing[i] && this.fade[i] >= 0.99 &&
+        scr.inFocus && scr.depth >= 0.35 && !escapeBursting(m) &&
+        !(enc && (enc.a === i || enc.b === i)) && m.mode !== 'steer' && m.mode !== 'pair' && m.mode !== 'recoil' &&
+        (!this.escapeFilter || this.escapeFilter(i))
+      );
+    };
+    if (this.caught >= 0) {
+      const i = this.caught;
+      const d = this.bodyDistanceCss(i, cur.x, cur.y);
+      if (!usable(i)) this.releaseCatch('unavailable', d);
+      else if (d > ESCAPE.band[0]) this.releaseCatch('pointer off body', d);
+      else return;
+    }
+    let best = -1;
+    let bestD = 0;
+    for (let i = 0; i < this.movers.length; i++) {
+      if (this.hovered === i || !usable(i)) continue;
+      const d = this.bodyDistanceCss(i, cur.x, cur.y);
+      if (d <= 0 && (best < 0 || d < bestD)) {
+        best = i;
+        bestD = d;
+      }
+    }
+    if (best < 0) return;
+    const m = this.movers[best];
+    this.caught = best;
+    m.frozen = true;
+    m.escArmed = false; // re-arms only after the pointer backs off (ESCAPE.rearm)
+    // A pointer blip (e.g. a momentary leave event) must not restart the wave.
+    if (!(this.lastRelease.index === best && this.time - this.lastRelease.t < 0.4 && this.wriggleCatch[best])) this.wriggleTau[best] = 0;
+    this.wriggleCatch[best] = 1;
+    this.catchLog.push({ t: +this.time.toFixed(3), index: best, kind: m.o.kind, event: 'catch', during: m.esc ? m.esc.phase : 'drift', distCss: +bestD.toFixed(1) });
+    if (this.catchLog.length > 60) this.catchLog.shift();
+  }
+
+  /**
+   * Distance (CSS px) from (px, py) to organism i's visible body outline —
+   * appendages excluded — using last frame's screen pose. Negative inside.
+   */
+  bodyDistanceCss(i: number, px: number, py: number): number {
+    const g = this.orgs[i];
+    const m = this.movers[i];
+    const scr = this.screen[i];
+    if (!g || !m || !scr || !g.extent) return Infinity;
+    const scale = scr.r / g.extent;
+    if (!(scale > 0)) return Infinity;
+    const dx = (px - scr.x) / scale;
+    const dy = (py - scr.y) / scale;
+    const c = Math.cos(-m.angle);
+    const sn = Math.sin(-m.angle);
+    const lx = dx * c - dy * sn;
+    const ly = dx * sn + dy * c;
+    const s = g.o.size;
+    let d: number;
+    if (g.o.kind === 'hairy') d = Math.hypot(lx, ly) - s;
+    else {
+      const hw = g.o.kind === 'shortRod' ? s * 0.36 : g.o.kind === 'flagellate' ? s * 0.38 : s * 1.12;
+      const straight = Math.max(0, (g.o.kind === 'chain' ? g.half : s) - hw);
+      d = Math.hypot(Math.max(0, Math.abs(lx) - straight), ly) - hw;
+    }
+    return d * scale;
   }
 
   private requestDraw() {
@@ -579,6 +832,8 @@ export class MicroscopeEngine {
     const n = this.orgs.length;
     this.wriggleTau = new Float32Array(n);
     this.wriggleEnv = new Float32Array(n);
+    this.wriggleCatch = new Uint8Array(n);
+    this.caught = -1;
     this.hidden = new Uint8Array(n);
     this.crossing = new Uint8Array(n);
     this.dormant = new Uint8Array(n);
@@ -638,7 +893,7 @@ export class MicroscopeEngine {
   /** Organisms that an interaction currently owns are never put to sleep. */
   private busyIndex(i: number) {
     const e = this.director.current;
-    return this.hovered === i || this.crossing[i] === 1 || (!!e && (e.a === i || e.b === i));
+    return this.hovered === i || this.caught === i || this.crossing[i] === 1 || (!!e && (e.a === i || e.b === i));
   }
 
   private nearestActive(x: number, y: number, skip: number) {
@@ -745,6 +1000,7 @@ export class MicroscopeEngine {
     };
     this.wriggleTau = growF(this.wriggleTau);
     this.wriggleEnv = growF(this.wriggleEnv);
+    this.wriggleCatch = growU(this.wriggleCatch);
     this.hidden = growU(this.hidden);
     this.crossing = growU(this.crossing);
     this.dormant = growU(this.dormant);
@@ -771,7 +1027,7 @@ export class MicroscopeEngine {
   }
 
   private blankScreen(i: number, o: Organism): OrganismScreen {
-    return { index: i, kind: o.kind, x: 0, y: 0, r: 0, depth: o.depth, inFocus: false, hidden: false, heading: 0, speed: 0, angle: 0, busy: false };
+    return { index: i, kind: o.kind, x: 0, y: 0, r: 0, depth: o.depth, inFocus: false, hidden: false, heading: 0, speed: 0, angle: 0, busy: false, escaping: false, caught: false };
   }
 
   /** Review: active organisms on screen in the left and right halves. */
@@ -941,7 +1197,12 @@ export class MicroscopeEngine {
   private deformFor(i: number, g: OrgGpu, m: Mover): DeformParams {
     if (this.preview && this.preview.index === i) return wriggleAt(g.o.kind, this.preview.tau, this.asym[i], this.lag[i]);
     const env = this.wriggleEnv[i];
-    if (env > 0) return scaleDeform(wriggleAt(g.o.kind, this.wriggleTau[i], this.asym[i], this.lag[i]), env);
+    const esc = escapeDeform(m, this.asym[i], this.lag[i]);
+    if (esc) return esc;
+    if (env > 0) {
+      const wriggle = this.wriggleCatch[i] ? caughtWriggleAt : wriggleAt;
+      return scaleDeform(wriggle(g.o.kind, this.wriggleTau[i], this.asym[i], this.lag[i]), env);
+    }
     if (m.pulse > 0.01) {
       // Slower flex/pulse (LIFE-01): gentle for every form.
       const w = Math.sin(m.beatPhase * 0.7) * m.pulse;
@@ -1037,7 +1298,9 @@ export class MicroscopeEngine {
       scr.speed = m.speed;
       scr.angle = m.angle;
       scr.hidden = this.hidden[i] === 1 || this.dormant[i] === 1;
-      scr.busy = !!this.crossing[i] || (!!enc && (enc.a === i || enc.b === i)) || m.mode === 'recoil';
+      scr.busy = !!this.crossing[i] || (!!enc && (enc.a === i || enc.b === i)) || m.mode === 'recoil' || !!m.esc || this.caught === i;
+      scr.escaping = !!m.esc;
+      scr.caught = this.caught === i;
       scr.inFocus = !realm.composite || Math.hypot(sx - realm.cx, sy - realm.cy) < realm.r - scr.r * 0.5;
       if (this.hidden[i] === 1 || this.fade[i] < 0.01) continue;
       if (sx < -160 || sy < -160 || sx > this.cssW + 160 || sy > this.cssH + 160) continue;

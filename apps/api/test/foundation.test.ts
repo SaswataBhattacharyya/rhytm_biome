@@ -55,6 +55,10 @@ test('two signed sessions with durable check-in, cart, quotes and orders', async
     assert.equal(profile.body.data.user_id, userA);
     assert.equal((await request('GET', '/v1/admin/catalogue/tests')).status, 401);
     assert.equal((await request('GET', '/v1/admin/catalogue/tests', tokenA)).status, 403);
+    const visibility = await request('GET', '/v1/app/layouts/catalogue-visibility');
+    assert.equal(visibility.status, 200);
+    assert.match(String(visibility.headers['x-catalogue-revision']), /^[1-9]\d*$/);
+    assert.deepEqual(Object.keys(visibility.body.data).sort(), ['hidden', 'published_at', 'revision']);
     assert.equal(profile.headers['cache-control'], 'private, no-store');
     assert.equal((await request('PATCH', '/v1/me', tokenA, { base_revision: 1, user_id: userB })).status, 422);
     assert.equal((await request('PATCH', '/v1/me', tokenA, { base_revision: 1, display_name: 'Synthetic' })).body.data.revision, 2);
@@ -125,6 +129,41 @@ test('two signed sessions with durable check-in, cart, quotes and orders', async
     assert.equal((await request('POST', quoteUrl, tokenB, quoteRequest, 'quote-other-cart')).status, 404);
     assert.equal((await request('POST', quoteUrl, tokenA, { ...quoteRequest, cart_revision: 2 }, 'quote-stale')).body.error.code, 'REVISION_CONFLICT');
     assert.equal((await request('POST', quoteUrl, tokenA, { ...quoteRequest, delivery_address_id: randomUUID() }, 'quote-invalid-address')).status, 404);
+    const addressesUrl = '/v1/me/addresses';
+    const addressDraft = {
+      label: 'Sample office', recipient_name: 'Fictional Reviewer', phone: '00000 00000',
+      line1: '1 Example Road', city: 'Bengaluru', state: 'Karnataka', postal_code: '560001', country: 'IN',
+    };
+    assert.equal((await request('GET', addressesUrl)).status, 401);
+    assert.equal((await request('POST', addressesUrl, tokenA, { ...addressDraft, postal_code: 'bad' }, 'address-invalid')).status, 422);
+    const [createdAddress, replayedAddress] = await Promise.all([
+      request('POST', addressesUrl, tokenA, addressDraft, 'address-create'),
+      request('POST', addressesUrl, tokenA, addressDraft, 'address-create'),
+    ]);
+    assert.equal(createdAddress.status, 201);
+    assert.deepEqual(replayedAddress.body, createdAddress.body);
+    const address = createdAddress.body.data;
+    const addressUrl = addressesUrl + '/' + address.id;
+    const addressList = await request('GET', addressesUrl, tokenA);
+    assert.deepEqual(addressList.body.data, [address]);
+    assert.equal(addressList.headers['cache-control'], 'private, no-store');
+    assert.deepEqual((await request('GET', addressesUrl, tokenB)).body.data, []);
+    assert.equal((await request('PATCH', addressUrl, tokenB, { ...addressDraft, base_revision: 1 }, 'address-foreign-edit')).status, 404);
+    assert.equal((await request('DELETE', addressUrl + '?base_revision=1', tokenB, undefined, 'address-foreign-delete')).status, 404);
+
+    const savedQuoteInput = { ...quoteRequest, delivery_address_id: address.id, delivery_address_revision: 1 };
+    const otherCart = (await request('POST', '/v1/carts', tokenB, undefined, 'cart-open-b')).body.data;
+    assert.equal((await request('POST', `/v1/carts/${otherCart.id}/quote`, tokenB, { ...savedQuoteInput, cart_revision: otherCart.revision }, 'address-foreign-quote')).status, 404);
+    const addressQuote = await request('POST', quoteUrl, tokenA, savedQuoteInput, 'address-review');
+    assert.equal(addressQuote.status, 200);
+    assert(!JSON.stringify(addressQuote.body).includes(addressDraft.line1));
+    assert.equal((await request('PATCH', addressUrl, tokenA, { ...addressDraft, postal_code: '110001', base_revision: 1 }, 'address-edit')).body.data.revision, 2);
+    assert.equal((await request('PATCH', addressUrl, tokenA, { ...addressDraft, base_revision: 1 }, 'address-stale')).body.error.code, 'ADDRESS_CHANGED');
+    assert.equal((await request('DELETE', addressUrl + '?base_revision=1', tokenA, undefined, 'address-stale-delete')).body.error.code, 'ADDRESS_CHANGED');
+    assert.equal((await request('POST', quoteUrl, tokenA, { ...savedQuoteInput, delivery_address_revision: 2 }, 'address-unserved')).body.error.code, 'DELIVERY_UNSUPPORTED');
+    const quotedOrder = { quote_id: addressQuote.body.data.id, quote_revision: 1, payment_method: 'online' };
+    assert.equal((await request('POST', '/v1/orders', tokenA, quotedOrder, 'address-order')).body.error.code, 'ADDRESS_CHANGED');
+    assert.equal((await request('PATCH', addressUrl, tokenA, { ...addressDraft, base_revision: 2 }, 'address-restore')).body.data.revision, 3);
     const quote = await request('POST', quoteUrl, tokenA, quoteRequest, 'cart-quote-first');
     assert.equal(quote.status, 200);
     assert.equal(quote.body.data.subtotal_paise, 269800);
@@ -174,7 +213,7 @@ test('two signed sessions with durable check-in, cart, quotes and orders', async
     assert.equal((await request('POST', ordersUrl, undefined, oldOrder, 'order-guest')).status, 401);
     assert.equal((await request('POST', ordersUrl, tokenB, oldOrder, 'order-foreign-quote')).status, 404);
     assert.equal((await request('POST', ordersUrl, tokenA, oldOrder, 'order-stale-cart')).body.error.code, 'REVISION_CONFLICT');
-    const price = await request('POST', quoteUrl, tokenA, { ...quoteRequest, cart_revision: 5 }, 'cart-new-price');
+    const price = await request('POST', quoteUrl, tokenA, { ...savedQuoteInput, cart_revision: 5, delivery_address_revision: 3 }, 'cart-new-price');
     assert.equal(price.status, 200);
     const otherPrice = await request('POST', quoteUrl, tokenA, { ...quoteRequest, cart_revision: 5 }, 'cart-other-price');
     assert.equal(otherPrice.status, 200);
@@ -192,8 +231,16 @@ test('two signed sessions with durable check-in, cart, quotes and orders', async
     assert.equal(order.body.data.payment_state, 'pending');
     assert.equal(order.body.data.fulfillment_state, 'sandbox_only');
     assert.equal(order.body.data.total_paise, price.body.data.total_paise);
+    assert.equal(order.body.data.items[0].kind, 'sku');
     assert.equal(order.body.data.items[0].option_label, 'Small');
     assert.equal(order.body.data.items[0].final_paise, price.body.data.subtotal_paise);
+    const removeAddress = () => request('DELETE', addressUrl + '?base_revision=3', tokenA, undefined, 'address-delete');
+    const deleted = await removeAddress();
+    assert.equal(deleted.status, 200);
+    assert.deepEqual((await removeAddress()).body, deleted.body);
+    assert.deepEqual((await request('GET', addressesUrl, tokenA)).body.data, []);
+    assert.equal((await request('POST', addressesUrl, tokenA, addressDraft, 'address-create')).status, 404);
+    assert.deepEqual((await request('POST', ordersUrl, tokenA, orderInput, 'address-order-after-delete')).body, order.body);
     const orderUrl = ordersUrl + '/' + order.body.data.id;
     assert.deepEqual((await request('GET', orderUrl, tokenA)).body, order.body);
     assert.equal((await request('GET', orderUrl, tokenB)).status, 404);

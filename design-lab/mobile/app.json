@@ -9,14 +9,18 @@
     "icon": "./assets/brand/rhythmbiome-app-icon.png",
     "newArchEnabled": true,
     "platforms": [
-      "android"
+      "android",
+      "ios"
     ],
+    "ios": {
+      "bundleIdentifier": "com.rhythmbiome.d0specimen"
+    },
     "android": {
       "package": "com.rhythmbiome.d0specimen",
       "edgeToEdgeEnabled": true,
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/brand/rhythmbiome-icon-simplified-white.png",
+        "foregroundImage": "./assets/brand/rhythmbiome-adaptive-foreground.png",
         "backgroundColor": "#0F3D3E"
       }
     },
@@ -25,9 +29,13 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/brand/rhythmbiome-icon-simplified-white.png",
-          "imageWidth": 120,
-          "backgroundColor": "#0F3D3E"
+          "image": "./assets/brand/rhythmbiome-icon-master-bronze.png",
+          "imageWidth": 144,
+          "backgroundColor": "#F8F9F8",
+          "dark": {
+            "image": "./assets/brand/rhythmbiome-icon-master-copper.png",
+            "backgroundColor": "#0F3D3E"
+          }
         }
       ],
       [
@@ -42,7 +50,8 @@
           ]
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      "./plugins/withVectorLaunch.cjs"
     ],
     "experiments": {
       "typedRoutes": false

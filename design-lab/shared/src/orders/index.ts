@@ -6,3 +6,4 @@ export * from './attempts';
 export * from './placement';
 export * from './history';
 export * from './config';
+export * from './test-payment';

@@ -8,6 +8,7 @@
  * (same request) or Check cart. Stops at review: delivery, quote, order and
  * payment are the next sandbox slice.
  */
+import { MicrobeLoading } from '../MicrobeLoading';
 import Link from 'next/link';
 import { useEffect } from 'react';
 import { MAX_LINE_QUANTITY, cartCount, cartEstimate, formatINR, lineEstimate, spokenINR, type CartLine, type CartOp } from '@rb-lab/shared';
@@ -26,7 +27,7 @@ export function CartView() {
     if (ctrl && daily?.state.status === 'signedIn' && ctrl.state.cart) void ctrl.reload();
   }, [ctrl, daily?.state.status]);
 
-  if (!daily || daily.state.status === 'restoring') return <p className="daily-muted">Checking your session…</p>;
+  if (!daily || daily.state.status === 'restoring') return <MicrobeLoading>Checking your session…</MicrobeLoading>;
   if (!backend) {
     return (
       <div className="catalog-empty" role="status">
@@ -62,10 +63,7 @@ export function CartView() {
       {backend.mode === 'fixture' ? <p className="daily-muted">Cart: {backend.label}. Nothing here reaches a real account.</p> : null}
 
       {state?.status === 'opening' && !cart ? (
-        <div className="catalog-skeleton" aria-busy="true" aria-label="Loading your cart">
-          <div className="skeleton-row" />
-          <div className="skeleton-row" />
-        </div>
+        <MicrobeLoading size="large">Loading your cart…</MicrobeLoading>
       ) : null}
 
       {state?.error && !cart ? (

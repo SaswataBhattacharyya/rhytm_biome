@@ -1,0 +1,7 @@
+# Relay 18 — Microbe loading animation
+
+Design a small, reusable loading animation for Rhythm Biome web, Android and iOS. Use the round, bristled microbe from the existing magnifying-glass artwork as the visual reference. It should follow a tight circular path with its body leaning into the turn. Animate the short cilia in a staggered wave so it looks as if the microbe is crawling around the circle under its own power. Make a seamless calm loop around 1.5–2 seconds as a starting point.
+
+- Show a compact inline version and a larger content-loading version in light and dark themes. Keep the silhouette legible at small sizes and reserve a fixed footprint. Include a still version for reduced motion and the site's Pause setting.
+- Use a small vector or simple primitives and built-in motion. Use one standalone HTML preview with embedded assets so Codex can review it offline and translate the same design into React Native. Use examples like “Loading tests” and “Checking payment” to show how an accessible status label fits. The illustration is decorative. No artificial percentage or repeated announcements.
+- Keep writes inside the new `design-lab/evidence/claude-session-r18/` folder and `relay/18_CLAUDE_RESULT.md`. Save the preview as `loader.html` in that evidence folder. In the result include the visual specs, a reduced-motion demonstration and what you actually checked. Stop at design handoff. Codex will integrate and verify the web and native components, slow/offline transitions, and checkout behaviour.

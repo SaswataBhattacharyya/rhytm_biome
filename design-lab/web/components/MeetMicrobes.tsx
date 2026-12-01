@@ -5,6 +5,7 @@
  * and non-WebGL equivalent of selecting microbes in the scene (34 LEARN-01/02).
  * A bounded list of unique cards, one tab stop each.
  */
+import { MicrobeLoading } from './MicrobeLoading';
 import { useCallback, useEffect, useState } from 'react';
 import { DEMO_MISSING_KEY, getDemoKnowledgeTransport, type DemoKnowledgeRecord } from '@rb-lab/shared';
 import { KnowledgeArt } from './KnowledgeArt';
@@ -51,11 +52,7 @@ export function MeetMicrobes() {
       </p>
 
       {state.status === 'loading' ? (
-        <ul className="meet-list" aria-busy="true" aria-label="Loading cards">
-          {[0, 1, 2, 3].map((i) => (
-            <li key={i} className="meet-item meet-skeleton" />
-          ))}
-        </ul>
+        <MicrobeLoading size="large">Loading cards…</MicrobeLoading>
       ) : null}
 
       {state.status === 'error' ? (

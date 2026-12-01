@@ -7,32 +7,42 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { REPORT_LAYOUT, REPORT_PROCESSING, REPORTS_STATES, reportPalettes, type ReportCard, type ReportsState } from '@rb-lab/shared';
-import { Icon, MicrobeSpot } from '../../src/components/art';
+import { Icon } from '../../src/components/art';
 import { Banner, Button, Card, Screen, Skeleton, StateSwitcher, Txt } from '../../src/components/ui';
+import { useCatalog } from '../../src/data/CatalogProvider';
 import { useAppTheme } from '../../src/theme/ThemeProvider';
 
 const isState = (v: unknown): v is ReportsState => REPORTS_STATES.some((st) => st.id === v);
 
 export default function ReportsScreen() {
-  const params = useLocalSearchParams<{ state?: string }>();
-  const [state, setState] = useState<ReportsState>(isState(params.state) ? params.state : 'none');
-  const [loading, setLoading] = useState(false);
+  const params = useLocalSearchParams<{ state?: string; from?: string }>();
+  const { reviewer } = useAppTheme();
+  const { publishedMode } = useCatalog();
+  const showFixtures = reviewer && publishedMode === 'fixture';
+  const [preview, setState] = useState<ReportsState>('none');
+  const state = showFixtures ? preview : 'none';
+  const [retrying, setRetrying] = useState(false);
+  const loading = showFixtures && retrying;
 
   useEffect(() => {
-    if (isState(params.state)) setState(params.state);
-  }, [params.state]);
+    setState(showFixtures && isState(params.state) ? params.state : 'none');
+  }, [params.state, showFixtures]);
 
   const retry = () => {
-    setLoading(true);
+    setRetrying(true);
     setTimeout(() => {
-      setLoading(false);
+      setRetrying(false);
       setState('processing');
     }, 900);
   };
 
   return (
     <Screen>
-      <StateSwitcher states={REPORTS_STATES} value={state} onChange={setState} />
+      {params.from === 'account' && (
+        <Button label="Back to Account" kind="quiet" style={{ alignSelf: 'flex-start' }}
+          onPress={() => router.dismissTo('/account')} />
+      )}
+      {showFixtures && <StateSwitcher states={REPORTS_STATES} value={state} onChange={setState} />}
       <Txt variant="display" accessibilityRole="header">
         Reports
       </Txt>
@@ -43,10 +53,9 @@ export default function ReportsScreen() {
         </Card>
       ) : null}
       {!loading && state === 'none' ? (
-        <Card style={{ alignItems: 'flex-start' }}>
-          <MicrobeSpot />
+        <Card>
           <Txt variant="title">No reports yet</Txt>
-          <Txt tone="muted">After your sample is analysed and reviewed, your report appears here.</Txt>
+          <Txt tone="muted">Personal reports are coming later. Browse the tests to see which have a sample report.</Txt>
           <Button label="Explore tests" onPress={() => router.push({ pathname: '/explore', params: { section: 'tests' } })} />
         </Card>
       ) : null}

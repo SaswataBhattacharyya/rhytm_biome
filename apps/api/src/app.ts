@@ -1,3 +1,4 @@
+import { DeliveryAddressController } from './delivery-addresses.js';
 import 'reflect-metadata';
 import {
   Body, Catch, Controller, Get, Headers, HttpException, Inject, Module, Param, Patch, Put,
@@ -12,6 +13,10 @@ import { z } from 'zod';
 import { consentChange, consentQuery, dailyLogInput, date, idempotencyKey, profilePatch, progressQuery } from './daily-contract.js';
 import { CatalogueController, CATALOGUE_POOL, PUBLIC_ROUTE } from './catalogue.js';
 import { AdminCatalogueController } from './admin-catalogue.js';
+import { AdminCatalogueStockController } from './admin-catalogue-stock.js';
+import { AdminCatalogueCoverController, coverBodyLimit, coverRoute } from './catalogue-cover.js';
+import { SandboxPaymentController } from './sandbox-payment.js';
+import { SuperAdminController } from './super-admin.js';
 import { DailyStore } from './store.js';
 import { CartController } from './cart.js';
 import { OrderController } from './orders.js';
@@ -60,14 +65,25 @@ class ApiErrors implements ExceptionFilter {
     const status = error instanceof HttpException ? error.getStatus() : 503;
     const response = error instanceof HttpException ? error.getResponse() : undefined;
     const details = typeof response === 'object' && response !== null
-      ? response as { message?: string; code?: string }
+      ? response as { message?: string; code?: string; diagnostic?: { phase: string; provider_http_status?: number } }
       : {};
+    const safePaymentCodes = ['GATEWAY_KEY_UNAVAILABLE', 'TEST_PAYMENTS_DISABLED', 'PAYMENT_PROVIDER_UNAVAILABLE'];
+    const publicMessage = status < 500 || (details.code && safePaymentCodes.includes(details.code));
+    const request = context.getRequest();
+    if (status >= 500) {
+      console.error(JSON.stringify({
+        event: 'api_request_failed', request_id: request.id, route: request.routeOptions?.url,
+        status, code: details.code ?? 'UNAVAILABLE',
+        ...(process.env.RB_DEBUG_DIAGNOSTICS === '1' && details.code === 'PAYMENT_PROVIDER_UNAVAILABLE'
+          ? { provider: details.diagnostic } : {}),
+      }));
+    }
     context.getResponse().status(status).send({
       error: {
         code: details.code ?? ({ 400: 'INVALID_REQUEST', 401: 'UNAUTHORIZED', 403: 'FORBIDDEN',
           404: 'NOT_FOUND', 409: 'CONFLICT', 422: 'VALIDATION_FAILED' } as Record<number, string>)[status] ?? 'UNAVAILABLE',
-        message: typeof details.message === 'string' && status < 500 ? details.message : 'Request temporarily unavailable.',
-        request_id: context.getRequest().id,
+        message: typeof details.message === 'string' && publicMessage ? details.message : 'Request temporarily unavailable.',
+        request_id: request.id,
       },
     });
   }
@@ -133,7 +149,7 @@ class MeController {
 
 export async function createApp(pool: Pool, verify: ReturnType<typeof sessionVerifier>, webOrigin?: string) {
   @Module({
-    controllers: [MeController, CatalogueController, CartController, OrderController, LayoutPublicationController, AdminCatalogueController],
+    controllers: [MeController, DeliveryAddressController, CatalogueController, CartController, OrderController, LayoutPublicationController, AdminCatalogueController, AdminCatalogueStockController, AdminCatalogueCoverController, SuperAdminController, SandboxPaymentController],
     providers: [
       { provide: CATALOGUE_POOL, useValue: pool },
       { provide: DailyStore, useValue: new DailyStore(pool) },
@@ -143,12 +159,20 @@ export async function createApp(pool: Pool, verify: ReturnType<typeof sessionVer
   class ApiModule {}
 
   const adapter = new FastifyAdapter({ bodyLimit: 16384 });
+  adapter.getInstance().addHook('onRoute', route => {
+    if (route.url === coverRoute && route.method === 'PUT') route.bodyLimit = coverBodyLimit;
+  });
   adapter.getInstance().addHook('onRequest', (_request, reply, done) => {
     reply.header('Cache-Control', 'private, no-store');
     done();
   });
   const app = await NestFactory.create<NestFastifyApplication>(ApiModule, adapter, { logger: false, abortOnError: false });
-  if (webOrigin) app.enableCors({ origin: webOrigin, allowedHeaders: ['Authorization', 'Content-Type', 'Idempotency-Key'], methods: ['GET', 'HEAD', 'POST', 'PATCH', 'PUT', 'DELETE'] });
+  if (webOrigin) app.enableCors({
+    origin: webOrigin,
+    allowedHeaders: ['Authorization', 'Content-Type', 'Idempotency-Key'],
+    exposedHeaders: ['X-Catalogue-Revision'],
+    methods: ['GET', 'HEAD', 'POST', 'PATCH', 'PUT', 'DELETE'],
+  });
   app.useGlobalFilters(new ApiErrors());
   return app;
 }

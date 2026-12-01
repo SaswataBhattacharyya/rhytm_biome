@@ -1,5 +1,38 @@
 // Generated from the OpenAPI contract. Run npm run contract:generate -w @rb/api-client.
 export interface paths {
+    "/v1/me/addresses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Returns all saved addresses for the signed-in account, up to ten. */
+        get: operations["getV1MeAddresses"];
+        put?: never;
+        post: operations["postV1MeAddresses"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/addresses/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteV1MeAddressesId"];
+        options?: never;
+        head?: never;
+        patch: operations["patchV1MeAddressesId"];
+        trace?: never;
+    };
     "/v1/me": {
         parameters: {
             query?: never;
@@ -157,6 +190,7 @@ export interface paths {
         };
         get: operations["getV1Orders"];
         put?: never;
+        /** @description Creates a sandbox order at the quoted price. If a cart line is no longer purchasable, returns ITEM_UNAVAILABLE without changing the cart. Previously created orders remain available. */
         post: operations["postV1Orders"];
         delete?: never;
         options?: never;
@@ -174,6 +208,26 @@ export interface paths {
         get: operations["getV1OrdersId"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{id}/test-payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** Read local sandbox payment status without contacting the provider */
+        get: operations["getSandboxPaymentStatus"];
+        put?: never;
+        /** Prepare or check the same hosted test payment for an order */
+        post: operations["syncSandboxPayment"];
         delete?: never;
         options?: never;
         head?: never;
@@ -294,6 +348,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getOwnerAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["grantPublishingStaff"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/gateway": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getGatewaySettings"];
+        put: operations["configureGatewaySettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/catalogue/{kind}": {
         parameters: {
             query?: never;
@@ -304,6 +406,172 @@ export interface paths {
         /** @description Publisher-only inventory including unpublished records. Pilot kit rows represent the existing offer linked to a test. */
         get: operations["listAdminCatalogueInventory"];
         put?: never;
+        /** @description Create an unpublished Test with its linked Kit, or an unpublished Product with one SKU. A retry uses the same body and key. */
+        post: operations["createAdminCatalogueDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalogue/{kind}/{id}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "tests" | "kits" | "products";
+                id: string;
+            };
+            cookie?: never;
+        };
+        get: operations["getAdminCatalogueCopy"];
+        /** @description Save title and description only. The record retains its publication status. Retry uncertain saves with the same body and key. */
+        put: operations["saveAdminCatalogueCopy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalogue/{kind}/{id}/stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "kits" | "products";
+                id: string;
+            };
+            cookie?: never;
+        };
+        get: operations["listAdminCatalogueStock"];
+        put: operations["saveAdminCatalogueStock"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalogue/kits/{id}/shipping-weight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get: operations["getAdminKitShippingWeight"];
+        put: operations["saveAdminKitShippingWeight"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalogue/products/{id}/shipping-weights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get: operations["listAdminProductShippingWeights"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalogue/products/{id}/skus/{sku}/shipping-weight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                sku: string;
+            };
+            cookie?: never;
+        };
+        get: operations["getAdminProductShippingWeight"];
+        put: operations["saveAdminProductShippingWeight"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalogue/{group}/{id}/cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group: "kits" | "products";
+                id: string;
+            };
+            cookie?: never;
+        };
+        get: operations["readAdminCatalogueCover"];
+        put: operations["changeAdminCatalogueCover"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalogue/{group}/{id}/cover/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["previewAdminCatalogueCover"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/catalog/media/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["readPublishedCatalogueCover"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalogue/{kind}/{id}/publication": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "tests" | "kits" | "products";
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Publish, hide, archive or restore a Test, Kit or Product using its current revision. Restore archived records to unpublished before publishing. Retry uncertain changes with the same body and key. */
+        put: operations["saveAdminCataloguePublication"];
         post?: never;
         delete?: never;
         options?: never;
@@ -315,14 +583,25 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        Profile: {
+        Address: components["schemas"]["AddressInput"] & {
             /** Format: uuid */
-            user_id: string;
-            display_name: string | null;
-            timezone: string;
-            locale: string;
-            onboarding_state: string;
+            id: string;
             revision: number;
+        };
+        AddressInput: {
+            label: string;
+            recipient_name: string;
+            phone: string;
+            line1: string;
+            line2?: string;
+            landmark?: string;
+            city: string;
+            state: string;
+            postal_code: string;
+            /** @constant */
+            country: "IN";
+            /** @constant */
+            location_source?: "manual";
         };
         Error: {
             error: {
@@ -333,6 +612,24 @@ export interface components {
                     [key: string]: unknown;
                 };
             };
+        };
+        AddressUpdate: components["schemas"]["AddressInput"] & {
+            base_revision: number;
+        };
+        Ack: {
+            /** Format: uuid */
+            id: string;
+            status: string;
+            revision?: number;
+        };
+        Profile: {
+            /** Format: uuid */
+            user_id: string;
+            display_name: string | null;
+            timezone: string;
+            locale: string;
+            onboarding_state: string;
+            revision: number;
         };
         ProfilePatch: {
             display_name?: string | null;
@@ -396,6 +693,11 @@ export interface components {
         SandboxOrderLine: {
             /** Format: uuid */
             line_id: string;
+            /**
+             * @description Item type captured when the order is placed. Older order snapshots may omit it.
+             * @enum {string}
+             */
+            kind?: "sku" | "test";
             title: string;
             option_label?: string;
             quantity: number;
@@ -510,12 +812,14 @@ export interface components {
             /** Format: uuid */
             version_id: string;
             /** @enum {string} */
-            domain: "gut" | "skin" | "vaginal";
+            domain: "gut" | "skin" | "vaginal" | "infant" | "pet" | "protein";
             title: string;
             specimen_type: string;
             description: string;
             /** Format: int64 */
             price_paise: number;
+            /** @description False when the linked kit is unavailable. Omission means available. */
+            kit_available?: boolean;
             /** @constant */
             currency: "INR";
             media?: components["schemas"]["Media"][];
@@ -524,7 +828,7 @@ export interface components {
         Media: {
             /** Format: uuid */
             id: string;
-            /** Format: uri */
+            /** Format: uri-reference */
             url: string;
             width: number;
             height: number;
@@ -536,10 +840,13 @@ export interface components {
             slug: string;
             title: string;
             description: string;
+            category?: components["schemas"]["ProductCategory"];
             version: number;
             media: components["schemas"]["Media"][];
             skus: components["schemas"]["Sku"][];
         };
+        /** @enum {string} */
+        ProductCategory: "gut" | "skin" | "vaginal" | "infant" | "pet" | "protein";
         Sku: {
             /** Format: uuid */
             id: string;
@@ -558,6 +865,12 @@ export interface components {
             quote_revision: number;
             /** @enum {string} */
             payment_method: "online" | "cod";
+        };
+        SandboxPayment: {
+            /** @enum {string} */
+            status: "disabled" | "configuration_changed" | "pending" | "created" | "paid" | "partially_paid" | "expired" | "cancelled";
+            /** Format: uri */
+            url: string | null;
         };
         Serviceability: {
             serviceable: boolean;
@@ -610,6 +923,8 @@ export interface components {
         QuoteInput: {
             /** Format: uuid */
             delivery_address_id: string;
+            /** @description Required for a saved address. Omit for the built-in sample address. */
+            delivery_address_revision?: number;
             coupon_codes?: string[];
             /** @constant */
             currency: "INR";
@@ -663,6 +978,23 @@ export interface components {
             base_revision: number;
             hidden: components["schemas"]["CatalogueVisibilitySettings"];
         };
+        GatewaySettings: {
+            revision: number;
+            configured: boolean;
+            /** Format: date-time */
+            updated_at: string | null;
+        };
+        GatewaySettingsInput: {
+            /** @constant */
+            action: "reset";
+            base_revision: number;
+        } | {
+            /** @constant */
+            action: "replace";
+            base_revision: number;
+            key_id: string;
+            key_secret: string;
+        };
         AdminCatalogueInventoryResponse: {
             data: components["schemas"]["AdminCatalogueInventoryItem"][];
             meta: {
@@ -673,8 +1005,95 @@ export interface components {
             id: string;
             title: string;
             /** @enum {string} */
-            status: "published" | "unpublished";
+            status: "published" | "unpublished" | "archived";
             linked_test_id: string | null;
+        };
+        AdminTestDraftInput: {
+            title: string;
+            description: string;
+            /** @enum {string} */
+            domain: "gut" | "skin" | "vaginal" | "infant" | "pet" | "protein";
+            specimen_type: string;
+            eligibility_summary: string;
+            price_paise: number;
+        };
+        AdminProductDraftInput: {
+            title: string;
+            description: string;
+            slug: string;
+            format: string;
+            size_label: string;
+            price_paise: number;
+        };
+        AdminCatalogueCopyResponse: {
+            data: {
+                id: string;
+                title: string;
+                description: string;
+                /** @enum {string} */
+                status: "published" | "unpublished" | "archived";
+                revision: number;
+                category?: components["schemas"]["ProductCategory"];
+            };
+        };
+        AdminCatalogueCopyInput: {
+            base_revision: number;
+            title: string;
+            description: string;
+            /** @description Product only. Omit to preserve the category, or send null to clear it. */
+            category?: components["schemas"]["ProductCategory"] | null;
+        };
+        AdminCatalogueStockItem: {
+            item_id: string;
+            label: string;
+            sku_code: string | null;
+            on_hand: number | null;
+            revision: number;
+        };
+        AdminCatalogueStockInput: {
+            item_id: string;
+            base_revision: number;
+            on_hand: number;
+            reason: string;
+        };
+        AdminKitShippingWeightResponse: {
+            data: {
+                id: string;
+                revision: number;
+                weight_grams: number | null;
+            };
+        };
+        AdminKitShippingWeightInput: {
+            base_revision: number;
+            weight_grams: number | null;
+        };
+        AdminProductShippingWeightsResponse: {
+            data: {
+                /** Format: uuid */
+                id: string;
+                sku_code: string;
+                size_label: string;
+                revision: number;
+                weight_grams: number | null;
+            }[];
+        };
+        AdminCatalogueCoverResponse: {
+            data: {
+                revision: number;
+                cover: components["schemas"]["Media"] | null;
+            };
+        };
+        AdminCatalogueCoverInput: {
+            base_revision: number;
+            image: {
+                base64: string;
+                alt_text: string;
+            } | null;
+        };
+        AdminCataloguePublicationInput: {
+            base_revision: number;
+            /** @enum {string} */
+            status: "published" | "unpublished" | "archived";
         };
     };
     responses: never;
@@ -685,6 +1104,405 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getV1MeAddresses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["Address"][];
+                        meta: {
+                            next_cursor: string | null;
+                        };
+                    };
+                };
+            };
+            /** @description Malformed request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden or feature disabled */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description State or revision conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Temporarily unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postV1MeAddresses: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddressInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["Address"];
+                    };
+                };
+            };
+            /** @description Malformed request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden or feature disabled */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description State or revision conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Temporarily unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteV1MeAddressesId: {
+        parameters: {
+            query: {
+                base_revision: number;
+            };
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["Ack"];
+                    };
+                };
+            };
+            /** @description Malformed request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden or feature disabled */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description State or revision conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Temporarily unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    patchV1MeAddressesId: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddressUpdate"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["Address"];
+                    };
+                };
+            };
+            /** @description Malformed request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden or feature disabled */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description State or revision conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Temporarily unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getV1Me: {
         parameters: {
             query?: never;
@@ -2155,6 +2973,144 @@ export interface operations {
             };
         };
     };
+    getSandboxPaymentStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sandbox status and, when payable, a hosted Razorpay URL */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["SandboxPayment"];
+                    };
+                };
+            };
+            /** @description Sign-in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Order unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Payment settings changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Test payment or provider unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    syncSandboxPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sandbox status and, when payable, a hosted Razorpay URL */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["SandboxPayment"];
+                    };
+                };
+            };
+            /** @description Sign-in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Order unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Payment settings changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Test payment or provider unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     postV1ServiceabilityCheck: {
         parameters: {
             query?: never;
@@ -2763,6 +3719,8 @@ export interface operations {
             /** @description Current published visibility */
             200: {
                 headers: {
+                    /** @description Advances when published catalogue data changes. Independent of the layout revision in the body. */
+                    "X-Catalogue-Revision"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2898,11 +3856,151 @@ export interface operations {
             };
         };
     };
+    getOwnerAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            super_admin: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description Request failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    grantPublishingStaff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: email */
+                    email: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            /** @constant */
+                            granted: true;
+                        };
+                    };
+                };
+            };
+            /** @description Request failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getGatewaySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["GatewaySettings"];
+                    };
+                };
+            };
+            /** @description Request failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    configureGatewaySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GatewaySettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["GatewaySettings"];
+                    };
+                };
+            };
+            /** @description Request failed */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     listAdminCatalogueInventory: {
         parameters: {
             query?: {
                 search?: string;
-                status?: "published" | "unpublished";
+                status?: "published" | "unpublished" | "archived";
                 limit?: number;
                 cursor?: string;
             };
@@ -2946,6 +4044,620 @@ export interface operations {
             };
             /** @description Temporarily unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    createAdminCatalogueDraft: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                kind: "tests" | "products";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminTestDraftInput"] | components["schemas"]["AdminProductDraftInput"];
+            };
+        };
+        responses: {
+            /** @description Saved draft */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCatalogueCopyResponse"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Publishing permission required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Product URL already exists or the idempotency key was used with another request */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid draft details or key */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getAdminCatalogueCopy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "tests" | "kits" | "products";
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current title, description and copy revision */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCatalogueCopyResponse"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Publishing permission required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Record not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid record kind or ID */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    saveAdminCatalogueCopy: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                kind: "tests" | "products";
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminCatalogueCopyInput"];
+            };
+        };
+        responses: {
+            /** @description Saved copy or replay of the original save */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCatalogueCopyResponse"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Publishing permission required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Record not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description REVISION_CONFLICT or IDEMPOTENCY_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid fields or save key */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listAdminCatalogueStock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "kits" | "products";
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Private stock counts for the kit or its product variants. Null means the opening count is missing. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AdminCatalogueStockItem"][];
+                    };
+                };
+            };
+            /** @description Sign-in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Catalogue staff access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Catalogue record missing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    saveAdminCatalogueStock: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                kind: "kits" | "products";
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminCatalogueStockInput"];
+            };
+        };
+        responses: {
+            /** @description Saved physical count with an audited reason */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AdminCatalogueStockItem"];
+                    };
+                };
+            };
+            /** @description Sign-in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Catalogue staff access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Catalogue record or stock item missing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Stale revision */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid request or count equals the current count */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getAdminKitShippingWeight: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current packaged kit weight and its revision */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminKitShippingWeightResponse"];
+                };
+            };
+        };
+    };
+    saveAdminKitShippingWeight: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminKitShippingWeightInput"];
+            };
+        };
+        responses: {
+            /** @description Saved packaged kit weight */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminKitShippingWeightResponse"];
+                };
+            };
+            /** @description Stale revision, archived kit, or reused key with a different input */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listAdminProductShippingWeights: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Packaged weights and independent revisions for the product variants */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminProductShippingWeightsResponse"];
+                };
+            };
+            /** @description Product not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getAdminProductShippingWeight: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                sku: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current packaged product variant weight and its revision */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminKitShippingWeightResponse"];
+                };
+            };
+        };
+    };
+    saveAdminProductShippingWeight: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+                sku: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminKitShippingWeightInput"];
+            };
+        };
+        responses: {
+            /** @description Saved packaged product variant weight */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminKitShippingWeightResponse"];
+                };
+            };
+            /** @description Stale revision, archived product, or reused key with a different input */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    readAdminCatalogueCover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group: "kits" | "products";
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saved cover and its revision */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCatalogueCoverResponse"];
+                };
+            };
+        };
+    };
+    changeAdminCatalogueCover: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                group: "kits" | "products";
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminCatalogueCoverInput"];
+            };
+        };
+        responses: {
+            /** @description Saved cover, or null after removal */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCatalogueCoverResponse"];
+                };
+            };
+            /** @description Stale revision, archived record, or conflicting retry */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid cover or unsupported image */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    previewAdminCatalogueCover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group: "kits" | "products";
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Private cover image */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+        };
+    };
+    readPublishedCatalogueCover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Published catalogue image */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description Image absent or unpublished */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    saveAdminCataloguePublication: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                kind: "tests" | "kits" | "products";
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminCataloguePublicationInput"];
+            };
+        };
+        responses: {
+            /** @description Saved publication status or replay of the original change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCatalogueCopyResponse"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Publishing permission required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Record not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description REVISION_CONFLICT or IDEMPOTENCY_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid fields or save key */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

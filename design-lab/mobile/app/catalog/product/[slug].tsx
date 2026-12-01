@@ -4,13 +4,14 @@
  * description (key product.description); Relay 09 adds Add to cart for the
  * selected size. Android Back returns to Explore → Products.
  */
+import { MicrobeLoading } from '../../../src/components/MicrobeLoading';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { defaultSku, formatINR, productDetailSections, skuLabel, spokenINR, visibleSections } from '@rb-lab/shared';
+import { FAMILY_LABEL, defaultSku, formatINR, productDetailSections, skuLabel, spokenINR, visibleSections } from '@rb-lab/shared';
 import { AddToCart, useScreenIntent } from '../../../src/components/cart';
 import { BackRow, PreviewLabel, ProductGallery, PurchaseNote, ReadError, SizePicker, useSelectedSku } from '../../../src/components/catalog';
-import { Banner, Card, Screen, Skeleton, Txt } from '../../../src/components/ui';
+import { Banner, Card, Screen, Txt } from '../../../src/components/ui';
 import { useCatalog, useCatalogRead } from '../../../src/data/CatalogProvider';
 
 export default function ProductDetailScreen() {
@@ -31,10 +32,7 @@ export default function ProductDetailScreen() {
     <Screen header={false}>
       <BackRow label="Products" />
       {state.s === 'loading' ? (
-        <View accessibilityLabel="Loading" accessibilityState={{ busy: true }} style={{ gap: 10 }}>
-          <Skeleton height={220} />
-          <Skeleton height={34} width="70%" />
-        </View>
+        <MicrobeLoading size="large">Loading product…</MicrobeLoading>
       ) : null}
       {state.s === 'error' ? <ReadError message={state.message} onRetry={retry} what="this product" /> : null}
       {state.s === 'ok' && !product ? <Banner title="This product isn’t available" body="It may have been removed or isn’t published yet." /> : null}
@@ -43,7 +41,7 @@ export default function ProductDetailScreen() {
           <ProductGallery media={product.media} title={product.title} />
           <View style={{ gap: 6 }}>
             <Txt variant="label" tone="secondary">
-              Product
+              {product.category ? `${FAMILY_LABEL[product.category]} · Product` : 'Product'}
             </Txt>
             <Txt variant="display" accessibilityRole="header">
               {product.title}

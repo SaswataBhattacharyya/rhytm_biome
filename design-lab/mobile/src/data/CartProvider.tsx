@@ -71,7 +71,7 @@ const Ctx = createContext<CartCtx | null>(null);
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const daily = useDaily();
-  const [intents] = useState(() => memoryIntentStore('android'));
+  const [intents] = useState(() => memoryIntentStore('native'));
   const [fault, setFault] = useState<CartFault>('none');
   const backend = useMemo(
     () =>

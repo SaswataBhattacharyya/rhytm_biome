@@ -7,6 +7,7 @@
  *   disabled with the reason; signed out → one saved selection, sign in,
  *   confirm once on return.
  */
+import { MicrobeLoading } from './MicrobeLoading';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { AccessibilityInfo, Pressable, View } from 'react-native';
@@ -27,7 +28,7 @@ import {
 import { useCart } from '../data/CartProvider';
 import { useDaily } from '../data/DailyProvider';
 import { useAppTheme } from '../theme/ThemeProvider';
-import { Banner, Button, Card, Skeleton, Txt } from './ui';
+import { Banner, Button, Card, Txt } from './ui';
 
 const itemText = (i: Pick<CartItemRef, 'title' | 'option_label'>) => (i.option_label ? `${i.title} · ${i.option_label}` : i.title);
 
@@ -75,7 +76,7 @@ export function AddToCart({
   const add = async (ref: CartItemRef) => {
     setLocalError(null);
     if (!signedIn || !ctrl) {
-      const saved = createIntent(ref, returnTo, 'android');
+      const saved = createIntent(ref, returnTo, 'native');
       if (saved) intents.set(saved);
       router.push({ pathname: '/sign-in', params: { next: returnTo } });
       return;
@@ -192,10 +193,7 @@ export function CartContent() {
         {daily.mode === 'connected' ? `Connected · synthetic pilot (${backend.label})` : `Fixture preview · ${backend.label} · not connected to an account`}
       </Txt>
       {state?.status === 'opening' && !cart ? (
-        <View accessibilityLabel="Loading your cart" accessibilityState={{ busy: true }} style={{ gap: 10 }}>
-          <Skeleton height={72} />
-          <Skeleton height={72} />
-        </View>
+        <MicrobeLoading size="large">Loading your cart…</MicrobeLoading>
       ) : null}
       {state?.error && !cart ? (
         <Banner tone="danger" title="Couldn’t load your cart" body={state.error}>

@@ -16,9 +16,10 @@
  *
  * Routine and symptom inputs remain specimen areas (reviewer mode).
  */
+import { MicrobeLoading } from './MicrobeLoading';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import {
   MOODS,
   addDays,
@@ -48,9 +49,7 @@ export function DailyCheckIn() {
         <Txt variant="display" accessibilityRole="header">
           Today&apos;s check-in
         </Txt>
-        <Txt tone="muted" accessibilityLiveRegion="polite">
-          Checking your session…
-        </Txt>
+        <MicrobeLoading>Checking your session…</MicrobeLoading>
       </Screen>
     );
   }
@@ -61,11 +60,15 @@ export function DailyCheckIn() {
 
 function BackendLine() {
   const { backend, persistent } = useDaily();
+  const { reviewer } = useAppTheme();
+  if (!reviewer && persistent) return null;
   return (
     <View style={{ gap: 6 }}>
-      <Txt variant="caption" tone="muted">
-        {backend.mode === 'connected' ? `Connected · synthetic pilot (${backend.label})` : 'Fixture preview · not connected to an account'}
-      </Txt>
+      {reviewer ? (
+        <Txt variant="caption" tone="muted">
+          {backend.mode === 'connected' ? `Connected · synthetic pilot (${backend.label})` : 'Fixture preview · not connected to an account'}
+        </Txt>
+      ) : null}
       {!persistent ? (
         <Banner
           tone="warning"
@@ -208,11 +211,8 @@ function SignedInLog() {
         <Txt variant="display" accessibilityRole="header">
           {date && todayDate && date !== todayDate ? 'Check-in' : 'Today’s check-in'}
         </Txt>
-        <Txt tone="muted">
-          {date ? formatDay(date) : '…'}
-          {tz ? ` · ${tz}` : ''}
-        </Txt>
       </View>
+      {date && tz ? <CheckInDay date={date} days={days} timezone={tz} onChange={setDate} /> : null}
       <BackendLine />
       <ProfileNotice />
       {today && !today.exact ? <Banner tone="warning" title="Device date in use" body="This device can’t read your profile timezone; dates may differ near midnight." /> : null}
@@ -223,17 +223,6 @@ function SignedInLog() {
           <Txt tone="muted">The pilot stores check-ins only after you allow synthetic daily logging (notice demo-1). You can still look around without it.</Txt>
           <Button label="Allow synthetic logging" onPress={grant} loading={busy} />
         </Card>
-      ) : null}
-
-      {days.length ? (
-        <View style={{ gap: 8 }}>
-          <SectionTitle>Day</SectionTitle>
-          <View style={s.row} accessibilityRole="radiogroup" accessibilityLabel="Day to check in">
-            {days.map((d, i) => (
-              <Chip key={d} label={i === 0 ? 'Today' : i === 1 ? 'Yesterday' : formatDay(d)} selected={d === date} onPress={() => setDate(d)} />
-            ))}
-          </View>
-        </View>
       ) : null}
 
       {date ? <DayStatus date={date} item={item} view={view} /> : null}
@@ -280,6 +269,63 @@ function SignedInLog() {
   );
 }
 
+function CheckInDay({ date, days, timezone, onChange }: {
+  date: string;
+  days: string[];
+  timezone: string;
+  onChange: (date: string) => void;
+}) {
+  const { colors } = useAppTheme();
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <View style={{ gap: 8 }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Change day. ${formatDay(date)}. ${timezone}`}
+        accessibilityState={{ expanded }}
+        onPress={() => setExpanded(!expanded)}
+        style={({ pressed }) => [dayStyles.button, { borderColor: colors.border }, pressed && { opacity: 0.8 }]}
+      >
+        <Txt variant="bodyStrong">{formatDay(date)}</Txt>
+        <Txt variant="label" tone="secondary">{expanded ? 'Close' : 'Change day'}</Txt>
+      </Pressable>
+      {expanded ? (
+        <>
+          <Txt variant="caption" tone="muted">{timezone}</Txt>
+          <View style={s.row} accessibilityRole="radiogroup" accessibilityLabel="Day to check in">
+            {days.map((day, i) => (
+              <Chip
+                key={day}
+                label={i === 0 ? 'Today' : i === 1 ? 'Yesterday' : formatDay(day)}
+                selected={day === date}
+                onPress={() => {
+                  onChange(day);
+                  setExpanded(false);
+                }}
+              />
+            ))}
+          </View>
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+const dayStyles = StyleSheet.create({
+  button: {
+    minHeight: 48,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 12,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+});
+
 /** Profile verification state: cached-timezone warning clears once the service confirms it. */
 function ProfileNotice() {
   const daily = useDaily();
@@ -309,9 +355,7 @@ function ProfileNotice() {
     );
   }
   return (
-    <Txt tone="muted" accessibilityLiveRegion="polite">
-      Loading your profile…
-    </Txt>
+    <MicrobeLoading>Loading your profile…</MicrobeLoading>
   );
 }
 

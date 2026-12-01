@@ -4,7 +4,7 @@
  * One CheckoutController per CartController (so per account); it is disposed
  * with it on sign-out or account change, discarding every checkout field.
  *
- * Selection = account + cart id + confirmed cart revision + sample address +
+ * Selection = account + cart id + confirmed cart revision + delivery address +
  * PIN. Any change to it bumps `version`: the shown quote is cleared and any
  * response still in flight for the old selection is dropped on arrival. A
  * quote is drawn only if it matches the latest selection, the session's
@@ -24,7 +24,7 @@ import type { Cart } from '../cart/types';
 import { isDailyError, newIdempotencyKey } from '../daily/backend';
 import type { SessionManager } from '../daily/session';
 import type { CheckoutBackend } from './backend';
-import { SAMPLE_DELIVERY_ADDRESS, isValidPin, quoteExpiresInMs, type Quote, type QuoteInput, type Serviceability } from './types';
+import { ADDRESS_FIELDS, EMPTY_ADDRESS, SAMPLE_DELIVERY_ADDRESS, isValidPin, quoteExpiresInMs, type Address, type AddressInput, type Quote, type QuoteInput, type Serviceability } from './types';
 
 export type DeliveryStatus = 'idle' | 'checking' | 'serviceable' | 'unsupported' | 'invalid' | 'error';
 export type QuoteStatus = 'idle' | 'requesting' | 'unknown' | 'ready' | 'expired' | 'stale' | 'unavailable' | 'empty' | 'error';
@@ -51,6 +51,12 @@ export interface QuoteView {
 export interface CheckoutState {
   pin: string;
   addressSelected: boolean;
+  addressId: string | null;
+  addresses: Address[];
+  addressList: 'idle' | 'loading' | 'ready' | 'error';
+  addressEditor: { original: Address | null; draft: AddressInput; remove: boolean } | null;
+  addressSave: 'idle' | 'sending' | 'unknown' | 'error' | 'stale';
+  addressMessage: string | null;
   delivery: { status: DeliveryStatus; service: Serviceability | null; message: string | null };
   quote: QuoteView;
   /** Bumped on every selection change (diagnostics / tests). */
@@ -72,7 +78,10 @@ const CART_CHANGED = 'Your cart changed, so the price was cleared. Request a new
 const IDLE_QUOTE: QuoteView = { status: 'idle', data: null, priceChanges: [], lines: [], message: null };
 
 export class CheckoutController {
-  private st: CheckoutState = { pin: '', addressSelected: false, delivery: { status: 'idle', service: null, message: null }, quote: IDLE_QUOTE, version: 0 };
+  private selected: Pick<Address, 'id' | 'revision' | 'postal_code'> | typeof SAMPLE_DELIVERY_ADDRESS | null = null;
+  private addressKey: string | null = null;
+  private st: CheckoutState = { pin: '', addressSelected: false, addressId: null,
+    addresses: [], addressList: 'idle', addressEditor: null, addressSave: 'idle', addressMessage: null, delivery: { status: 'idle', service: null, message: null }, quote: IDLE_QUOTE, version: 0 };
   private listeners = new Set<Listener>();
   private pending: PendingQuote | null = null;
   private disposed = false;
@@ -103,7 +112,9 @@ export class CheckoutController {
   dispose() {
     this.disposed = true;
     this.pending = null;
-    this.st = { ...this.st, version: this.st.version + 1 };
+    this.selected = null;
+    this.addressKey = null;
+    this.st = { ...this.st, addressId: null, addressSelected: false, addresses: [], addressEditor: null, version: this.st.version + 1 };
     this.offCart();
     this.listeners.clear();
   }
@@ -135,15 +146,116 @@ export class CheckoutController {
   setPin(raw: string) {
     const pin = raw.replace(/\D/g, '').slice(0, 6);
     if (pin === this.st.pin) return;
-    this.set({ pin, addressSelected: pin === SAMPLE_DELIVERY_ADDRESS.postal_code && this.st.addressSelected, delivery: { status: 'idle', service: null, message: null } });
+    this.selected = null;
+    this.set({ pin, addressSelected: false, addressId: null, delivery: { status: 'idle', service: null, message: null } });
     this.bump();
   }
 
-  /** Choose the labelled sample address (PIN 560001) and check it. */
-  selectSampleAddress(): Promise<void> {
-    this.set({ pin: SAMPLE_DELIVERY_ADDRESS.postal_code, addressSelected: true, delivery: { status: 'idle', service: null, message: null } });
+  selectSampleAddress() {
+    return this.selectAddress(SAMPLE_DELIVERY_ADDRESS);
+  }
+
+  selectAddress(address: Exclude<typeof this.selected, null>) {
+    this.selected = address;
+    this.set({ pin: address.postal_code, addressId: address.id, addressSelected: true, delivery: { status: 'idle', service: null, message: null } });
     this.bump();
     return this.checkDelivery();
+  }
+
+  async loadAddresses() {
+    const backend = this.backend.addresses;
+    if (!backend || this.disposed || this.st.addressList === 'loading' || this.st.addressSave === 'sending') return;
+    this.set({ addressList: 'loading' });
+    try {
+      const addresses = await this.auth(t => backend.list(t));
+      if (this.disposed) return;
+      const selected = this.selected;
+      if (selected && 'revision' in selected && !addresses.some(a => a.id === selected.id && a.revision === selected.revision)) {
+        this.clearChangedAddress();
+      }
+      this.set({ addresses, addressList: 'ready' });
+    } catch {
+      this.set({ addressList: 'error' });
+    }
+  }
+
+  clearChangedAddress() {
+    this.selected = null;
+    this.set({ addressId: null, addressSelected: false, pin: '', delivery: { status: 'idle', service: null, message: null } });
+    this.bump({ ...IDLE_QUOTE, status: 'stale', message: 'The delivery address changed. Choose an address and request a new price.' });
+  }
+
+  openAddressEditor(original: Address | null = null, remove = false) {
+    if (this.st.addressEditor) return;
+    let draft = { ...EMPTY_ADDRESS };
+    if (original) {
+      const { id: _id, revision: _revision, ...details } = original;
+      draft = details;
+    }
+    this.set({ addressEditor: { original, draft, remove }, addressSave: 'idle', addressMessage: null });
+  }
+
+  closeAddressEditor() {
+    if (this.st.addressSave === 'sending') return;
+    const unconfirmed = this.st.addressSave === 'unknown';
+    this.addressKey = null;
+    this.set({ addressEditor: null, addressSave: 'idle', addressMessage: null });
+    if (unconfirmed) void this.loadAddresses();
+  }
+
+  changeAddressField(name: typeof ADDRESS_FIELDS[number]['name'], value: string) {
+    const { addressEditor, addressSave } = this.st;
+    if (!addressEditor || addressSave === 'sending' || addressSave === 'unknown' || addressSave === 'stale') return;
+    this.set({ addressEditor: { ...addressEditor, draft: { ...addressEditor.draft, [name]: value } } });
+  }
+
+  async saveAddress() {
+    const backend = this.backend.addresses;
+    const { addressEditor: editor, addressSave } = this.st;
+    if (!backend || !editor || addressSave === 'sending' || addressSave === 'stale' || this.st.addressList === 'loading') return;
+    const { draft, original, remove } = editor;
+    if (!remove) {
+      const missing = ADDRESS_FIELDS.find(field => field.name !== 'line2' && !draft[field.name]?.trim());
+      const message = missing ? `Enter ${missing.label.toLowerCase()}.`
+        : !isValidPin(draft.postal_code.trim()) ? 'Enter a 6-digit PIN code that doesn’t start with 0.'
+        : !/^\+?[0-9]{10,15}$/.test(draft.phone.replace(/[() -]/g, '')) ? 'Enter a phone number with 10 to 15 digits.' : null;
+      if (message) {
+        this.set({ addressSave: 'error', addressMessage: message });
+        return;
+      }
+    }
+    const key = this.addressKey ??= newIdempotencyKey('rb-address');
+    this.set({ addressSave: 'sending', addressMessage: null });
+    try {
+      const saved = await this.auth(async t => {
+        if (remove && original) {
+          await backend.remove(t, original, key);
+          return null;
+        }
+        return backend.save(t, draft, original, key);
+      });
+      if (this.disposed) return;
+      const addresses = this.st.addresses.filter(a => a.id !== original?.id && a.id !== saved?.id);
+      if (saved) addresses.push(saved);
+      this.set({ addresses, addressSave: 'idle' });
+      this.closeAddressEditor();
+      if (saved && (!original || original.id === this.st.addressId)) void this.selectAddress(saved);
+      if (remove && original?.id === this.st.addressId) this.clearChangedAddress();
+    } catch (e) {
+      if (this.disposed) return;
+      const error = isDailyError(e) ? e : null;
+      if (!error || ['network', 'unavailable', 'unauthorized', 'session_expired'].includes(error.kind)) {
+        this.set({ addressSave: 'unknown', addressMessage: 'We couldn’t confirm this change. Retry the same request, or close and check the saved list before adding again.' });
+        return;
+      }
+      this.addressKey = null;
+      if (error.kind === 'conflict' || error.kind === 'not_found') {
+        this.set({ addressSave: 'stale', addressMessage: 'This address changed. Close this form and check the updated list before making another edit.' });
+        void this.loadAddresses();
+      } else {
+        this.set({ addressSave: 'error', addressMessage: error.message });
+      }
+    }
   }
 
   async checkDelivery(): Promise<void> {
@@ -181,7 +293,8 @@ export class CheckoutController {
     if (!c.cart) return 'Your cart is still loading.';
     if (c.op || c.conflict) return 'Finish your cart changes first.';
     if (!c.cart.items.length) return 'Your cart is empty.';
-    if (!this.st.addressSelected) return 'Choose the sample delivery address.';
+    if (this.st.addressEditor) return 'Finish or close the address form first.';
+    if (!this.selected) return this.backend.addresses ? 'Choose a delivery address.' : 'Choose the sample delivery address.';
     if (this.st.delivery.status !== 'serviceable') return 'Check delivery to this PIN first.';
     return null;
   }
@@ -191,11 +304,12 @@ export class CheckoutController {
     if (this.quoteBlocker() || this.st.quote.status === 'requesting') return Promise.resolve();
     const cart = this.cart.state.cart!;
     const userId = this.session.state.userId;
-    if (!userId) return Promise.resolve();
+    if (!userId || !this.selected) return Promise.resolve();
     this.pending = {
       key: newIdempotencyKey('rb-quote'),
       cartId: cart.id,
-      input: { delivery_address_id: SAMPLE_DELIVERY_ADDRESS.id, currency: 'INR', cart_revision: cart.revision },
+      input: { delivery_address_id: this.selected.id, currency: 'INR', cart_revision: cart.revision,
+        ...('revision' in this.selected ? { delivery_address_revision: this.selected.revision } : {}) },
       version: this.st.version,
       userId,
       lines: cart.items,
@@ -214,9 +328,11 @@ export class CheckoutController {
    * `expired` keeps the breakdown but marks it expired (Refresh price);
    * `stale` clears it so a new price must be requested.
    */
-  invalidateQuote(kind: 'expired' | 'stale') {
+  invalidateQuote(kind: 'expired' | 'stale' | 'unavailable') {
     const q = this.st.quote;
-    if (kind === 'expired' && q.data) {
+    if (kind === 'unavailable') {
+      this.bump({ ...IDLE_QUOTE, status: 'unavailable', message: 'An item in your cart is no longer available. Edit your cart to continue.' });
+    } else if (kind === 'expired' && q.data) {
       this.set({ quote: { ...q, status: 'expired', message: 'This price expired before the order was placed. Refresh it, then confirm again.' } });
     } else {
       this.bump({ ...IDLE_QUOTE, status: 'stale', message: 'That price can’t be used any more. Request a new price, then confirm again.' });
@@ -281,9 +397,15 @@ export class CheckoutController {
       if (code === 'REVISION_CONFLICT') {
         await this.cart.reload();
         this.set({ quote: { ...IDLE_QUOTE, status: 'stale', message: 'Your cart changed somewhere else. We loaded the latest cart. Request a new price for it.' } });
+      } else if (code === 'ADDRESS_CHANGED' || code === 'ADDRESS_NOT_FOUND') {
+        this.clearChangedAddress();
+        void this.loadAddresses();
+      } else if (code === 'DELIVERY_UNSUPPORTED') {
+        this.set({ delivery: { status: 'unsupported', service: null, message: 'This synthetic preview only supports the sample delivery PIN.' } });
+        this.bump();
       } else if (code === 'ITEM_UNAVAILABLE') {
         void this.cart.reload();
-        this.set({ quote: { ...IDLE_QUOTE, status: 'unavailable', message: 'An item in your cart is no longer available. Edit your cart to continue.' } });
+        this.invalidateQuote('unavailable');
       } else if (code === 'EMPTY_CART') {
         this.set({ quote: { ...IDLE_QUOTE, status: 'empty', message: 'Your cart is empty. Add an item before checking out.' } });
       } else {

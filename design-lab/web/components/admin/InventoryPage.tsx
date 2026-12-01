@@ -3,18 +3,26 @@
 /**
  * Admin Hub › Catalogue › Tests | Kits | Products (Relay 14).
  *
- * Read-only inventory: server-side search and status filters, cursor paging
- * ("Load more"), loading / empty / retry / permission states. No create,
- * edit, publish, hide, archive or delete controls exist until the matching
- * record-level write API does. Rows render only after the protected GET
- * succeeds; every state keeps Back to Admin Hub and Exit Admin Hub.
+ * Inventory: server-side search and status filters, cursor paging
+ * ("Load more"), loading / empty / retry / permission states. Rows render
+ * only after the protected GET succeeds; every state keeps Back to Admin Hub
+ * and Exit Admin Hub.
+ *
+ * Relay 16: Tests and Products rows offer **Edit copy** (title and
+ * description), linking to /admin/catalogue/{kind}/{id}/copy with the
+ * current filters so the editor's Back link restores this list. The same
+ * editor also manages publication. Kits have a separate publication action.
  */
+import { MicrobeLoading } from '../MicrobeLoading';
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import {
   INVENTORY_COPY,
   INVENTORY_SEARCH_MAX,
   STATUS_LABEL,
+  copyEditorHref,
+  inventoryFilterParams,
+  isCopyId,
   type EditorState,
   type InventoryKind,
   type InventoryState,
@@ -23,11 +31,13 @@ import {
 import { AdminGate } from './AdminGate';
 import { AdminShell } from './AdminShell';
 import { useInventory } from './useInventory';
+import { CreateCatalogueDraft } from './CreateCatalogueDraft';
 
 const STATUS_OPTIONS: { value: InventoryStatus | null; label: string }[] = [
   { value: null, label: 'All' },
   { value: 'published', label: 'Published' },
   { value: 'unpublished', label: 'Unpublished' },
+  { value: 'archived', label: 'Archived' },
 ];
 
 /** Map inventory access to the shared Admin Hub gate states. */
@@ -50,13 +60,14 @@ export function InventoryPage({ kind }: { kind: InventoryKind }) {
     document.title = `${copy.title} — Admin Hub — Rhythm Biome`;
   }, [copy.title]);
   const gate = gateState(state, sessionStatus);
+  const filters = state ? inventoryFilterParams(state.filters).toString() : '';
   return (
     <AdminShell backToHub>
       {gate || !state || !controller ? (
         <AdminGate
           state={gate ?? { s: 'loading' }}
           sessionStatus={sessionStatus}
-          path={copy.path}
+          path={filters ? `${copy.path}?${filters}` : copy.path}
           title={copy.title}
           onRetry={() => void controller?.retry()}
         />
@@ -140,15 +151,21 @@ function Inventory({
           ? `No ${copy.plural} to show.`
           : `Showing ${rows.length} ${rows.length === 1 ? copy.singular : copy.plural}${state.nextCursor ? ' · more available' : ''}${filtered ? ' for these filters' : ''}.`;
 
+  const actionLabel = kind === 'kits' ? 'Manage visibility' : 'Edit copy';
+
   return (
     <>
       <p className="eyebrow">Catalogue</p>
       <h1>{copy.title}</h1>
       <p className="lede">{copy.lede}</p>
       <p className="inv-readonly">
-        <strong>Read-only for now.</strong> Creating, editing, publishing, hiding and archiving arrive with the record write API.
+        <strong>{actionLabel}</strong> {kind === 'kits' ? 'opens the kit publication controls.' : 'opens the title, description and publication controls.'}
         {synthetic ? <span className="inv-synthetic"> Showing synthetic rows — not the pilot inventory.</span> : null}
       </p>
+
+      {!synthetic && kind !== 'kits' ? (
+        <CreateCatalogueDraft kind={kind} filters={filters} onCreated={() => void controller.setFilters({}, true)} />
+      ) : null}
 
       <form className="inv-filters" role="search" aria-label={`Filter ${copy.plural}`} onSubmit={onSubmit}>
         <div className="inv-search">
@@ -203,11 +220,7 @@ function Inventory({
           </button>
         </div>
       ) : phase === 'loading' ? (
-        <div className="inv-skeleton" aria-hidden="true">
-          {[0, 1, 2, 3].map((i) => (
-            <span key={i} />
-          ))}
-        </div>
+        <MicrobeLoading size="large">Loading {copy.plural}…</MicrobeLoading>
       ) : rows.length === 0 ? (
         <div className="inv-empty">
           <p>
@@ -226,7 +239,7 @@ function Inventory({
       ) : (
         <table className="inv-table" ref={tableRef} data-kind={kind}>
           <caption className="sr-only">
-            {copy.title}: {rows.length} shown, ordered by record ID. Read-only.
+            {copy.title}: {rows.length} shown, ordered by record ID. Each row has a {actionLabel} link.
           </caption>
           <thead>
             <tr>
@@ -234,6 +247,7 @@ function Inventory({
               <th scope="col">Status</th>
               {kind === 'kits' ? <th scope="col">Linked test</th> : null}
               <th scope="col">Record ID</th>
+              <th scope="col"><span className="sr-only">Actions</span></th>
             </tr>
           </thead>
           <tbody>
@@ -250,6 +264,15 @@ function Inventory({
                 ) : null}
                 <td data-label="Record ID">
                   <code className="inv-id">{r.id}</code>
+                </td>
+                <td data-label="Actions" className="inv-actions">
+                  {isCopyId(r.id) ? (
+                    <Link href={copyEditorHref(kind, r.id, filters)} className="btn btn-secondary inv-edit">
+                      {actionLabel}<span className="sr-only"> for {r.title || 'untitled record'}</span>
+                    </Link>
+                  ) : (
+                    <span className="inv-untitled">Can’t be edited here</span>
+                  )}
                 </td>
               </tr>
             ))}
@@ -276,7 +299,7 @@ function Inventory({
               void controller.more();
             }}
           >
-            {phase === 'more' ? 'Loading…' : `Load more ${copy.plural}`}
+            {phase === 'more' ? <MicrobeLoading announce={false}>Loading…</MicrobeLoading> : `Load more ${copy.plural}`}
           </button>
         </div>
       ) : null}

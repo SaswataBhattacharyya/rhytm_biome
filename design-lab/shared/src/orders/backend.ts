@@ -3,7 +3,7 @@
  * to an OrdersBackend — the connected adapter or the fixture — with the same
  * DailyError mapping as the cart and checkout:
  *   404 QUOTE_NOT_FOUND · 409 QUOTE_EXPIRED / QUOTE_REVISION_CONFLICT /
- *   REVISION_CONFLICT / IDEMPOTENCY_CONFLICT · 422 validation · 404 for an
+ *   REVISION_CONFLICT / IDEMPOTENCY_CONFLICT · 422 ITEM_UNAVAILABLE or validation · 404 for an
  *   order that is not in this account.
  */
 import type { BackendMode } from '../daily/backend';

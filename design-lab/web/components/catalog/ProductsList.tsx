@@ -1,22 +1,20 @@
 'use client';
 
 import Link from 'next/link';
-import { formatINR, fromPrice, spokenINR } from '@rb-lab/shared';
-import { ListSkeleton, PreviewLabel, ReadError } from './CatalogBits';
+import { FAMILY_LABEL, formatINR, fromPrice, spokenINR, type Product } from '@rb-lab/shared';
+import { ListSkeleton, ReadError } from './CatalogBits';
 import { useCatalog, useCatalogRead } from './CatalogContext';
 import { CardMedia } from './ProductMedia';
 
-export function ProductsList() {
-  const { source, withReview } = useCatalog();
-  const [state, retry] = useCatalogRead((s) => s.listProducts(), []);
+/** `initial`: published products the server read from the same public source (Relay 15). */
+export function ProductsList({ initial }: { initial?: Product[] } = {}) {
+  const { withReview } = useCatalog();
+  const [state, retry] = useCatalogRead((s) => s.listProducts(), 'products', initial);
   return (
     <section aria-labelledby="products-title" className="catalog-section">
-      <p className="eyebrow">Products</p>
       <h1 id="products-title">Products</h1>
-      <p className="lede">Accessories and supplies, separate from tests. Each has its own page with sizes and prices.</p>
-      <PreviewLabel source={source} />
       <div aria-live="polite">
-        {state.s === 'loading' ? <ListSkeleton rows={3} /> : null}
+        {state.s === 'loading' ? <ListSkeleton rows={3} label="Loading products…" /> : null}
         {state.s === 'error' ? <ReadError message={state.message} onRetry={retry} what="products" /> : null}
         {state.s === 'ok' && state.data.length === 0 ? (
           <p className="catalog-empty-text" role="status">
@@ -34,6 +32,7 @@ export function ProductsList() {
                     <span className="card-body">
                       <span className="row-title">{p.title}</span>
                       <span className="row-sub">
+                        {p.category && `${FAMILY_LABEL[p.category]} · `}
                         {p.skus.length} {p.skus.length === 1 ? 'size' : 'sizes'}
                         {p.skus.some((s) => !s.available) ? ' · some unavailable' : ''}
                       </span>
@@ -49,7 +48,7 @@ export function ProductsList() {
         ) : null}
       </div>
       <p className="catalog-crosslink">
-        Looking for a kit? <Link href={withReview('/tests')}>Browse tests</Link>
+        <Link className="btn btn-secondary" href={withReview('/tests')}>Browse Tests</Link>
       </p>
     </section>
   );

@@ -63,11 +63,3 @@ export function AdminShell({
     </div>
   );
 }
-
-/** Sign-in link that returns to this admin page after sign-in (allowlisted return). */
-/** Admin pages a sign-in may return to (each is on the shared return allowlist). */
-export type AdminPath = '/admin' | '/admin/content/layouts/visibility' | '/admin/catalogue/tests' | '/admin/catalogue/kits' | '/admin/catalogue/products';
-
-export function adminSignInHref(path: AdminPath) {
-  return `/sign-in?next=${encodeURIComponent(path)}`;
-}

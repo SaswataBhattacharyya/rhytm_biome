@@ -15,6 +15,7 @@
  *    choice afterwards.
  *  - Placeholder content is labelled; missing keys show "Content coming soon".
  */
+import { MicrobeLoading } from './MicrobeLoading';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { AccessibilityInfo, Linking, Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -254,11 +255,7 @@ export function KnowledgeSheet({ cardKey, onClosed }: { cardKey: string | null; 
 function SheetBody({ view, titleRef, onRetry }: { view: View_; titleRef: RefObject<Text | null>; onRetry: () => void }) {
   if ('state' in view) {
     return (
-      <View accessibilityLabel="Loading card" accessibilityState={{ busy: true }} style={{ gap: 12 }}>
-        <Skeleton height={96} width={96} />
-        <Skeleton height={26} width="70%" />
-        <Skeleton height={16} />
-      </View>
+      <MicrobeLoading size="large">Loading card…</MicrobeLoading>
     );
   }
   if (view.status === 'error') {
@@ -309,7 +306,7 @@ function SheetBody({ view, titleRef, onRetry }: { view: View_; titleRef: RefObje
             Sources
           </Txt>
           {c.sources.map((s) => (
-            <Pressable key={s.url} accessibilityRole="link" onPress={() => Linking.openURL(s.url)} style={{ minHeight: 44, justifyContent: 'center' }}>
+            <Pressable key={s.url} accessibilityRole="link" onPress={() => Linking.openURL(s.url)} style={{ minHeight: 48, minWidth: 48, justifyContent: 'center' }}>
               <Txt tone="secondary" style={{ textDecorationLine: 'underline' }}>
                 {s.title}
               </Txt>

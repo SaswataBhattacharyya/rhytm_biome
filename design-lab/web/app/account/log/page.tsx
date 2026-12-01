@@ -8,7 +8,7 @@ export default function Page() {
     <AccountPage
       eyebrow="Check-ins"
       title="Daily log"
-      lede="Record your mood in the Rhythm Biome Android app under Home → Check in or in the Log tab. Use the same account to see your saved check-ins in web Progress."
+      lede="Record your mood in the Rhythm Biome app under Home → Check in or in the Log tab. Use the same account to see your saved check-ins in web Progress."
     >
       <div className="hero-actions">
         <Link href="/account/progress" className="btn btn-primary">

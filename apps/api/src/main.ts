@@ -1,14 +1,10 @@
 import { Pool } from 'pg';
 import { createApp, sessionVerifier } from './app.js';
+import { StartupConfigError, startupConfig } from './startup-config.js';
 
 async function main() {
-  const { DATABASE_URL, SUPABASE_AUTH_ISSUER, WEB_ORIGIN, RB_SYNTHETIC_PILOT } = process.env;
-  if (RB_SYNTHETIC_PILOT !== '1' || !DATABASE_URL || !SUPABASE_AUTH_ISSUER) throw new Error('Missing pilot configuration.');
-  const issuer = new URL(SUPABASE_AUTH_ISSUER);
-  if (!['http:', 'https:'].includes(issuer.protocol) || !['127.0.0.1', 'localhost'].includes(issuer.hostname)) {
-    throw new Error('The pilot requires a local issuer.');
-  }
-  const pool = new Pool({ connectionString: DATABASE_URL });
+  const config = startupConfig(process.env);
+  const pool = new Pool(config.database);
   pool.on('error', () => console.error('Idle database connection lost.'));
   const { rows: [role] } = await pool.query(`
     select not (rolsuper or rolbypassrls or rolcreaterole)
@@ -16,19 +12,22 @@ async function main() {
       and not pg_has_role(current_user, nspowner, 'member') as restricted
     from pg_roles, pg_namespace where rolname = current_user and nspname = 'rb_private'
   `);
-  if (!role?.restricted) throw new Error('A restricted API database role is required.');
-  const app = await createApp(pool, sessionVerifier(issuer), WEB_ORIGIN);
-  await app.listen(Number(process.env.PORT ?? 3001), '127.0.0.1');
+  if (!role?.restricted) throw new StartupConfigError('A restricted API database role is required.');
+  const app = await createApp(pool, sessionVerifier(config.issuer), config.webOrigin);
+  app.getHttpAdapter().getInstance().get('/healthz', async () => ({ status: 'ok' }));
+  await app.listen(config.port, config.host);
   for (const signal of ['SIGTERM', 'SIGINT'] as const) {
     process.once(signal, async () => {
       await app.close();
       await pool.end();
     });
   }
-  console.log('Rhythm Biome API listening on loopback.');
+  console.log(`Rhythm Biome synthetic API listening in ${config.profile} mode.`);
 }
 
-main().catch(() => {
-  console.error('Rhythm Biome API failed to start. Check port, issuer, migration and database role configuration.');
+main().catch((error: unknown) => {
+  console.error(error instanceof StartupConfigError
+    ? error.message
+    : 'Rhythm Biome API failed to start. Check port, database connectivity, TLS and migration state.');
   process.exit(1);
 });

@@ -131,6 +131,7 @@ export class OrderPlacement {
     if (!this.st.ready) return 'Checking for an earlier order attempt…';
     if (this.st.status === 'sending') return 'Placing your sandbox order…';
     if (this.st.attempt) return 'Check the earlier order attempt first.';
+    if (this.checkout.state.addressEditor) return 'Finish or close the address form first.';
     const q = this.checkout.state.quote;
     if (q.status === 'expired' || (q.status === 'ready' && q.data && quoteExpiresInMs(q.data, now) <= 0)) return 'This price expired. Refresh it, then confirm.';
     if (q.status !== 'ready' || !q.data) return 'Get a current price first.';
@@ -209,6 +210,10 @@ export class OrderPlacement {
       if (code === 'QUOTE_EXPIRED') {
         this.checkout.invalidateQuote('expired');
         this.set({ status: 'review', attempt: null, restored: false, outcome, message: PLACE_MESSAGES.expired });
+      } else if (code === 'ADDRESS_CHANGED') {
+        this.checkout.clearChangedAddress();
+        void this.checkout.loadAddresses();
+        this.set({ status: 'review', attempt: null, restored: false, outcome, message: 'Your delivery address changed. Choose an address, then request a new price.' });
       } else if (code === 'QUOTE_REVISION_CONFLICT' || code === 'QUOTE_NOT_FOUND') {
         this.checkout.invalidateQuote('stale');
         this.set({ status: 'review', attempt: null, restored: false, outcome, message: PLACE_MESSAGES.quoteGone });
@@ -216,6 +221,9 @@ export class OrderPlacement {
         this.set({ status: 'review', attempt: null, restored: false, outcome, message: PLACE_MESSAGES.cartChanged });
         await this.cart.reload();
         this.checkout.invalidateQuote('stale');
+      } else if (code === 'ITEM_UNAVAILABLE') {
+        this.checkout.invalidateQuote('unavailable');
+        this.set({ status: 'idle', attempt: null, restored: false, outcome, message: null });
       } else {
         this.set({ status: 'error', attempt: null, restored: false, outcome, message: PLACE_MESSAGES.failed });
       }

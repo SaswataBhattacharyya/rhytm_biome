@@ -3,20 +3,25 @@ import { useFonts } from 'expo-font';
 import { router, Stack, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
-import { BackHandler, Pressable } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { BackHandler, Platform, Pressable, StyleSheet, View, useColorScheme } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { LaunchSplash } from '../src/components/LaunchSplash';
 import { Txt } from '../src/components/ui';
 import { CartProvider } from '../src/data/CartProvider';
 import { CatalogProvider } from '../src/data/CatalogProvider';
 import { DailyProvider } from '../src/data/DailyProvider';
+import { TestIntroProvider } from '../src/data/TestIntroProvider';
 import { coldBackDestinations } from '../src/navigation/back';
 import { AppThemeProvider, F, useAppTheme } from '../src/theme/ThemeProvider';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function Navigation() {
-  const { theme, colors, ready } = useAppTheme();
+  const { theme, colors, ready, motionOff } = useAppTheme();
+  const system = useColorScheme();
+  const [opening, setOpening] = useState(true);
+  const finishOpening = useCallback(() => setOpening(false), []);
   const routeName = useSegments().join('/');
   const [fontsLoaded, fontError] = useFonts({
     [F.regular]: require('../assets/fonts/HankenGrotesk-Regular.ttf'),
@@ -28,10 +33,7 @@ function Navigation() {
   const done = (fontsLoaded || !!fontError) && ready;
 
   useEffect(() => {
-    if (done) SplashScreen.hideAsync().catch(() => {});
-  }, [done]);
-
-  useEffect(() => {
+    if (Platform.OS !== 'android') return;
     const fallback = coldBackDestinations[routeName];
     if (!fallback) return;
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -42,7 +44,7 @@ function Navigation() {
     return () => listener.remove();
   }, [routeName]);
 
-  if (!done) return null;
+  if (!ready) return null;
 
   const base = theme === 'dark' ? DarkTheme : DefaultTheme;
   const navTheme = {
@@ -59,7 +61,10 @@ function Navigation() {
 
   return (
     <ThemeProvider value={navTheme}>
-      <StatusBar style={theme === 'dark' ? 'light' : 'dark'} />
+      <StatusBar style={(opening ? system === 'dark' : theme === 'dark') ? 'light' : 'dark'} />
+      <View style={styles.root}>
+        {done && <View style={styles.root} accessibilityElementsHidden={opening}
+          importantForAccessibility={opening ? 'no-hide-descendants' : 'auto'}>
       <Stack
         screenOptions={({ route, navigation }) => {
           const fallback = coldBackDestinations[route.name];
@@ -69,8 +74,8 @@ function Navigation() {
             ...(fallback && !navigation.canGoBack() && {
               headerLeft: () => (
                 <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={() => router.replace(fallback)}
-                  style={{ minWidth: 48, minHeight: 48, justifyContent: 'center' }}>
-                  <Txt variant="bodyStrong">‹ Back</Txt>
+                  style={{ width: 48, height: 48, justifyContent: 'center' }}>
+                  <Txt allowFontScaling={false} style={{ fontSize: 26, lineHeight: 32 }}>‹</Txt>
                 </Pressable>
               ),
             }),
@@ -178,6 +183,9 @@ function Navigation() {
           }}
         />
       </Stack>
+        </View>}
+        {opening && <LaunchSplash ready={done} still={motionOff} onFinish={finishOpening} />}
+      </View>
     </ThemeProvider>
   );
 }
@@ -189,7 +197,7 @@ export default function RootLayout() {
         <DailyProvider>
           <CatalogProvider>
             <CartProvider>
-              <Navigation />
+              <TestIntroProvider><Navigation /></TestIntroProvider>
             </CartProvider>
           </CatalogProvider>
         </DailyProvider>
@@ -197,3 +205,5 @@ export default function RootLayout() {
     </SafeAreaProvider>
   );
 }
+
+const styles = StyleSheet.create({ root: { flex: 1 } });

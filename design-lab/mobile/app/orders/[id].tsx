@@ -3,17 +3,20 @@
  * visit straight after Place sandbox order; the same screen reopens any
  * order of this account.
  */
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { OrderDetailContent } from '../../src/components/orders';
-import { Screen } from '../../src/components/ui';
+import { Button, Screen } from '../../src/components/ui';
 
 export default function OrderScreen() {
-  const { id, placed } = useLocalSearchParams<{ id: string; placed?: string }>();
+  const { id, placed, from } = useLocalSearchParams<{ id: string; placed?: string; from?: string }>();
   const isPlaced = placed === '1';
   return (
     <Screen header={false} contentStyle={{ paddingTop: 16 }}>
       <Stack.Screen options={{ title: isPlaced ? 'Sandbox order placed' : 'Order details' }} />
       <OrderDetailContent id={String(id ?? '')} placed={isPlaced} />
+      {from === 'tests' && (
+        <Button label="Back to Your tests" kind="quiet" onPress={() => router.dismissTo('/account-tests')} />
+      )}
     </Screen>
   );
 }

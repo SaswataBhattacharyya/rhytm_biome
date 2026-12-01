@@ -28,7 +28,7 @@ flowchart LR
 | ID / route | Primary content and CTA | API/data owner | Required edge states |
 |---|---|---|---|
 | S01 `/welcome` | Brand, benefits, Continue, sign in | app/config | offline limited, update required |
-| S02 `/auth` | phone/email, OTP, resend, terms | Supabase Auth | throttled, expired, invalid, existing account; no enumeration |
+| S02 `/auth` | Google, email/password, show/hide password, Forgot password and safe Back action | Supabase Auth | Invalid credentials, cancelled Google sign-in and provider unavailable. Recovery has an emailed code, resend cooldown and new password form. Use neutral wording that protects account existence. |
 | S03 `/onboarding` | essential profile, goals optional, consent, channel opt-in | me, consents, preferences | save-and-resume, decline optional, no health question required unless needed |
 | S04 `/(tabs)/home` | quick log, pending test actions, active order, progress, public banners | me/bootstrap, app/layouts/home | first visit, cached, stale, no booking, partial failure |
 | S05 `/(tabs)/explore` | Tests / Products / Packages; search, filters, paginated cards | catalog | no match, sold out, offline browse |

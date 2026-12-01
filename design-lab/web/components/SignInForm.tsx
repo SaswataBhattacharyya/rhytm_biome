@@ -16,6 +16,7 @@
  * hidden in the connected pilot until Codex enables the provider
  * capability. Email/password always works.
  */
+import { MicrobeLoading } from './MicrobeLoading';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -30,7 +31,7 @@ import { BackendBadge, useDailySession } from './DailySession';
 type Problem = { kind: 'invalid' | 'offline' | 'unavailable'; text: string } | null;
 type View = 'signin' | RecoveryView;
 
-const FALLBACK = '/account/progress';
+const FALLBACK = '/account';
 
 function query(name: string): string | null {
   if (typeof window === 'undefined') return null;
@@ -76,7 +77,7 @@ export function SignInForm() {
   if (!ctx || ctx.state.status === 'restoring') {
     return (
       <>
-        <p className="daily-muted" role="status">Checking your session…</p>
+        <MicrobeLoading>Checking your session…</MicrobeLoading>
         <Link href={returnTo || '/'} className="btn btn-secondary">Cancel sign-in</Link>
       </>
     );
@@ -114,7 +115,7 @@ export function SignInForm() {
         </p>
         <div className="daily-actions">
           <Link href={next} className="btn btn-primary">
-            {next === FALLBACK ? 'Your progress' : 'Continue'}
+            {next === FALLBACK ? 'Your dashboard' : 'Continue'}
           </Link>
           <button type="button" className="btn btn-secondary" onClick={() => manager.signOut()}>
             Sign out
@@ -202,7 +203,7 @@ export function SignInForm() {
           </button>
         ) : null}
         <button type="submit" className="btn btn-primary" disabled={busy || !email || !password}>
-          {busy ? 'Signing in…' : 'Sign in'}
+          {busy ? <MicrobeLoading announce={false}>Signing in…</MicrobeLoading> : 'Sign in'}
         </button>
         <Link href={returnTo || '/'} replace className="btn btn-secondary" onNavigate={() => {
           if (intent?.returnTo === returnTo) intents.clear();

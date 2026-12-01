@@ -11,13 +11,14 @@ import { createHttpBackend } from './http';
 export interface BackendEnv {
   apiBase?: string;
   authBase?: string;
+  authPublishableKey?: string;
   /** Force the fixture adapter (e.g. ?backend=fixture in review). */
   forceFixture?: boolean;
 }
 
 export function selectBackend(env: BackendEnv): DailyBackend {
   if (!env.forceFixture && env.apiBase && env.authBase) {
-    return createHttpBackend({ apiBase: env.apiBase, authBase: env.authBase });
+    return createHttpBackend({ apiBase: env.apiBase, authBase: env.authBase, authPublishableKey: env.authPublishableKey });
   }
   return createFixtureBackend();
 }

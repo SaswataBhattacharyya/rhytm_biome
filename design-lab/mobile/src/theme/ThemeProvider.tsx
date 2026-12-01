@@ -51,18 +51,22 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let alive = true;
-    Promise.all([AsyncStorage.getItem(PREF_KEYS.theme), AsyncStorage.getItem(PREF_KEYS.motion), AsyncStorage.getItem(REVIEWER_KEY)])
-      .then(([t, m, r]) => {
+    Promise.all([
+      AsyncStorage.getItem(PREF_KEYS.theme).catch(() => null),
+      AsyncStorage.getItem(PREF_KEYS.motion).catch(() => null),
+      AsyncStorage.getItem(REVIEWER_KEY).catch(() => null),
+      AccessibilityInfo.isReduceMotionEnabled().catch(() => true),
+    ]).then(([t, m, r, reduced]) => {
         if (!alive) return;
         if (t === 'light' || t === 'dark' || t === 'system') setPrefState(t);
         setPausedState(m === 'paused');
         setReviewerState(r === 'on');
+        setReducedMotion(reduced);
       })
       .catch(() => {
         /* storage unavailable: defaults for this session */
       })
       .finally(() => alive && setReady(true));
-    AccessibilityInfo.isReduceMotionEnabled().then((v) => alive && setReducedMotion(v));
     const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReducedMotion);
     return () => {
       alive = false;

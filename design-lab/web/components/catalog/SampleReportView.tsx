@@ -8,7 +8,8 @@
  */
 import Link from 'next/link';
 import { useEffect } from 'react';
-import { SAMPLE_PDF_PATH, findStorefrontTest, isPreviewTestId, syntheticSample } from '@rb-lab/shared';
+import { SAMPLE_PDF_PATH, findStorefrontTest, includesTestIntro, isPreviewTestId, syntheticSample } from '@rb-lab/shared';
+import { TestMotion } from '../TestMotion';
 import { BackLink } from '../BackLink';
 import { ListSkeleton, NotFound, ReadError } from './CatalogBits';
 import { useCatalog, useCatalogRead } from './CatalogContext';
@@ -16,7 +17,7 @@ import { useCatalog, useCatalogRead } from './CatalogContext';
 export function SampleReportView({ id }: { id: string }) {
   const { source, withReview, previewTests } = useCatalog();
   const previewRoute = isPreviewTestId(id);
-  const [state, retry] = useCatalogRead(previewRoute ? null : (s) => s.getTest(id), [id]);
+  const [state, retry] = useCatalogRead(previewRoute ? null : (s) => s.getTest(id), `sample:${id}`);
   const entry = previewRoute
     ? findStorefrontTest(null, id, { preview: previewTests })
     : state.s === 'ok'
@@ -34,7 +35,7 @@ export function SampleReportView({ id }: { id: string }) {
   if (previewRoute ? !!source && !entry : state.s === 'ok' && !entry) {
     return <NotFound what="test" href={withReview('/tests')} back="See all tests" />;
   }
-  if (loading) return <ListSkeleton rows={3} />;
+  if (loading) return <ListSkeleton rows={3} label="Loading sample report…" />;
   if (!previewRoute && state.s === 'error') {
     return (
       <>
@@ -67,6 +68,7 @@ export function SampleReportView({ id }: { id: string }) {
     <article className="catalog-detail sample-report">
       <BackLink href={testHref}>{`Back to ${entry.title}`}</BackLink>
       <p className="eyebrow">Sample report</p>
+      {includesTestIntro('report') && <TestMotion family={entry.family} entry="report" />}
       <h1>{sample.title}</h1>
       <p className="sample-notice" role="note">
         <strong>Synthetic sample.</strong> {sample.notice}

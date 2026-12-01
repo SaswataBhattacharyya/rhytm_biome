@@ -28,6 +28,7 @@ export interface VisibilityCache {
 
 export interface RefreshState {
   current: PublishedVisibility | null;
+  catalogueRevision: number | null;
   /** Where `current` came from. */
   origin: 'none' | 'cache' | 'network';
   checking: boolean;
@@ -56,6 +57,7 @@ type Listener = (s: RefreshState) => void;
 export class VisibilityRefresher {
   private st: RefreshState = {
     current: null,
+    catalogueRevision: null,
     origin: 'none',
     checking: false,
     stale: false,
@@ -134,20 +136,22 @@ export class VisibilityRefresher {
     this.set({ checking: true, lastCheckAt: this.now(), reads: this.st.reads + 1 });
     const run = (async () => {
       try {
-        const v = await this.port.read(this.ctrl?.signal);
+        const { catalogueRevision, ...v } = await this.port.read(this.ctrl?.signal);
         if (this.disposed) return this.st;
         const cur = this.st.current;
+        const nextCatalogue = Math.max(catalogueRevision ?? 0, this.st.catalogueRevision ?? 0) || null;
         if (!cur || v.revision > cur.revision) {
           const at = this.now();
           const pub = Date.parse(v.publishedAt);
           const applied = [...this.st.applied, { revision: v.revision, reason, at, propagationMs: Number.isNaN(pub) ? null : Math.max(0, at - pub) }].slice(-20);
-          this.set({ current: v, origin: 'network', stale: false, lastError: null, lastOkAt: at, applied });
+          this.set({ current: v, catalogueRevision: nextCatalogue, origin: 'network', stale: false, lastError: null, lastOkAt: at, applied });
           if (this.opts.cache) {
             const body = JSON.stringify({ data: { revision: v.revision, published_at: v.publishedAt, hidden: v.hidden } });
             this.opts.cache.setItem(this.cacheKey, body).catch(() => undefined);
           }
         } else {
           this.set({
+            catalogueRevision: nextCatalogue,
             stale: false,
             lastError: null,
             lastOkAt: this.now(),

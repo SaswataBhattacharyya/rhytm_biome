@@ -61,10 +61,10 @@ function seedOrders(): Order[] {
     const items: OrderLine[] =
       i % 3 === 0
         ? [
-            { line_id: newLineId(), title: 'Gut microbiome kit', quantity: 1, final_paise: 249900 },
-            { line_id: newLineId(), title: 'Sample storage pouch', option_label: 'Small', quantity: 2, final_paise: 39800 },
+            { line_id: newLineId(), kind: 'test', title: 'Gut microbiome kit', quantity: 1, final_paise: 249900 },
+            { line_id: newLineId(), kind: 'sku', title: 'Sample storage pouch', option_label: 'Small', quantity: 2, final_paise: 39800 },
           ]
-        : [{ line_id: newLineId(), title: 'Gut microbiome kit', quantity: 1 + (i % 2), final_paise: 249900 * (1 + (i % 2)) }];
+        : [{ line_id: newLineId(), kind: 'test', title: 'Gut microbiome kit', quantity: 1 + (i % 2), final_paise: 249900 * (1 + (i % 2)) }];
     const total = items.reduce((n, l) => n + l.final_paise, 0) + 9900;
     out.push({
       id,
@@ -158,10 +158,10 @@ export function createFixtureOrders(opts: { cart: CartFixture; checkout: Checkou
       }
 
       const id = newLineId();
-      const items: OrderLine[] = cart.items.map(({ line_id, title, option_label, quantity }) => {
+      const items: OrderLine[] = cart.items.map(({ line_id, kind, title, option_label, quantity }) => {
         const a = quote.allocations.find((x) => x.line_id === line_id);
         if (!a) throw new DailyError('unavailable', 'Request temporarily unavailable.', 500, 'UNAVAILABLE');
-        return { line_id, title, ...(option_label ? { option_label } : {}), quantity, final_paise: a.final_paise };
+        return { line_id, kind, title, ...(option_label ? { option_label } : {}), quantity, final_paise: a.final_paise };
       });
       const order: Order = {
         id,

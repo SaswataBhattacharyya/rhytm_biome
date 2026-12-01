@@ -10,6 +10,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Pressable, TextInput, View } from 'react-native';
 import {
+  ADDRESS_FIELDS,
   SAMPLE_DELIVERY_ADDRESS,
   cartCount,
   formatINR,
@@ -22,8 +23,9 @@ import {
 import { useCart } from '../data/CartProvider';
 import { useDaily } from '../data/DailyProvider';
 import { F, useAppTheme } from '../theme/ThemeProvider';
+import { MicrobeLoading } from './MicrobeLoading';
 import { OrderRecovery } from './orders';
-import { Banner, Button, Card, Skeleton, Txt } from './ui';
+import { Banner, Button, Card, Txt } from './ui';
 
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
 
@@ -39,6 +41,10 @@ function Step({ n, title, right, children }: { n: number; title: string; right?:
       {children}
     </Card>
   );
+}
+
+function returnToCart() {
+  router.dismissTo('/cart');
 }
 
 export function CheckoutContent() {
@@ -89,9 +95,7 @@ export function CheckoutContent() {
         <Button label="Try again" kind="secondary" onPress={() => void ctrl?.open()} style={{ marginTop: 6 }} />
       </Banner>
     ) : (
-      <View accessibilityLabel="Loading your cart" accessibilityState={{ busy: true }}>
-        <Skeleton height={96} />
-      </View>
+      <MicrobeLoading size="large">Loading your cart…</MicrobeLoading>
     );
   }
   if (!cart.items.length) {
@@ -102,7 +106,7 @@ export function CheckoutContent() {
         <Card>
           <Txt>Your cart is empty. Add a kit or product before checking out.</Txt>
           <Button label="Browse tests" onPress={() => router.push({ pathname: '/explore', params: { section: 'tests' } })} />
-          <Button label="Go to cart" kind="secondary" onPress={() => router.replace('/cart')} />
+          <Button label="Go to cart" kind="secondary" onPress={returnToCart} />
         </Card>
       </View>
     );
@@ -117,13 +121,13 @@ export function CheckoutContent() {
       <OrderRecovery />
       {unsettled ? (
         <Banner tone="warning" title="Cart change not confirmed" body="Finish it in the cart before checking out.">
-          <Button label="Go to cart" kind="secondary" onPress={() => router.back()} style={{ marginTop: 6 }} />
+          <Button label="Go to cart" kind="secondary" onPress={returnToCart} style={{ marginTop: 6 }} />
         </Banner>
       ) : null}
       <Step n={1} title="Delivery">
         <DeliveryStep st={checkoutState} />
       </Step>
-      <Step n={2} title="Your items" right={<Button label="Edit cart" kind="quiet" onPress={() => (router.canGoBack() ? router.back() : router.replace('/cart'))} />}>
+      <Step n={2} title="Your items" right={<Button label="Edit cart" kind="quiet" onPress={returnToCart} />}>
         {cart.items.map((l) => (
           <View key={l.line_id} style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 }}>
             <Txt variant="bodyStrong" style={{ flexShrink: 1 }}>
@@ -150,14 +154,15 @@ function DeliveryStep({ st }: { st: CheckoutState }) {
   const { colors } = useAppTheme();
   const { checkout } = useCart();
   const d = st.delivery;
+  const sampleSelected = st.addressId === SAMPLE_DELIVERY_ADDRESS.id;
   const pinRef = useRef<TextInput>(null);
   return (
     <View style={{ gap: 12 }}>
       <Pressable
         accessibilityRole="radio"
-        accessibilityState={{ checked: st.addressSelected }}
+        accessibilityState={{ checked: sampleSelected }}
         accessibilityLabel={`${SAMPLE_DELIVERY_ADDRESS.label}, fictional preview address, PIN ${SAMPLE_DELIVERY_ADDRESS.postal_code}`}
-        accessibilityHint={st.addressSelected ? undefined : 'Selects this address and checks delivery'}
+        accessibilityHint={sampleSelected ? undefined : 'Selects this address and checks delivery'}
         onPress={() => void checkout?.selectSampleAddress()}
         style={({ pressed }) => ({
           flexDirection: 'row',
@@ -166,14 +171,14 @@ function DeliveryStep({ st }: { st: CheckoutState }) {
           minHeight: 64,
           padding: 12,
           borderRadius: 14,
-          borderWidth: st.addressSelected ? 2.5 : 1.5,
-          borderColor: st.addressSelected ? colors.text : colors.border,
+          borderWidth: sampleSelected ? 2.5 : 1.5,
+          borderColor: sampleSelected ? colors.text : colors.border,
           backgroundColor: colors.canvas,
           opacity: pressed ? 0.85 : 1,
         })}
       >
         <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.text, alignItems: 'center', justifyContent: 'center' }}>
-          {st.addressSelected ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: colors.text }} /> : null}
+          {sampleSelected ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: colors.text }} /> : null}
         </View>
         <View style={{ flex: 1, gap: 2 }}>
           <Txt variant="bodyStrong">{SAMPLE_DELIVERY_ADDRESS.label}</Txt>
@@ -182,6 +187,7 @@ function DeliveryStep({ st }: { st: CheckoutState }) {
           </Txt>
         </View>
       </Pressable>
+      {checkout?.backend.addresses ? <SavedAddresses st={st} /> : null}
       <View style={{ gap: 6 }}>
         <Txt variant="label" nativeID="pin-label">
           Delivery PIN code
@@ -217,17 +223,17 @@ function DeliveryStep({ st }: { st: CheckoutState }) {
           <Button label={d.status === 'checking' ? 'Checking…' : 'Check'} kind="secondary" loading={d.status === 'checking'} disabled={!st.pin} onPress={() => void checkout?.checkDelivery()} />
         </View>
         <Txt variant="caption" tone="muted">
-          Only the sample address can be selected in this preview. Other PINs show whether they’d be served.
+          Use the PIN check to preview delivery before choosing an address.
         </Txt>
       </View>
       <View accessibilityLiveRegion="polite">
-        {d.status === 'checking' ? <Txt tone="secondary">Checking delivery to {st.pin}…</Txt> : null}
+        {d.status === 'checking' ? <MicrobeLoading>Checking delivery to {st.pin}…</MicrobeLoading> : null}
         {d.status === 'serviceable' ? (
           <Txt variant="bodyStrong">
             ✓ Delivers to {st.pin} in about {d.service?.eta_days} days (sandbox estimate).
           </Txt>
         ) : null}
-        {d.status === 'unsupported' ? <Banner tone="warning" title="Not delivered to this PIN" body={`${d.message} Choose the sample delivery address to continue.`} /> : null}
+        {d.status === 'unsupported' ? <Banner tone="warning" title="Not delivered to this PIN" body={`${d.message} Choose an address with the sample PIN to continue.`} /> : null}
         {d.status === 'invalid' ? (
           <Txt variant="caption" tone="danger">
             {d.message}
@@ -243,14 +249,84 @@ function DeliveryStep({ st }: { st: CheckoutState }) {
   );
 }
 
+function SavedAddresses({ st }: { st: CheckoutState }) {
+  const { checkout } = useCart();
+  const { colors } = useAppTheme();
+  useFocusEffect(useCallback(() => { void checkout?.loadAddresses(); }, [checkout]));
+  const editor = st.addressEditor;
+  const sending = st.addressSave === 'sending';
+  const locked = sending || st.addressSave === 'unknown' || st.addressSave === 'stale';
+
+  return (
+    <View style={{ gap: 8 }}>
+      <Txt variant="bodyStrong" accessibilityRole="header">Saved addresses</Txt>
+      {st.addressList === 'loading' ? <MicrobeLoading>Loading saved addresses…</MicrobeLoading> : null}
+      {st.addressList === 'error' ? (
+        <Banner tone="danger" title="Couldn’t load saved addresses">
+          <Button label="Retry" kind="secondary" onPress={() => void checkout?.loadAddresses()} />
+        </Banner>
+      ) : null}
+      {!editor && st.addressList === 'ready' ? (
+        <>
+          {st.addresses.map(address => (
+            <View key={address.id} style={{ gap: 4 }}>
+              <Pressable
+                accessibilityRole="radio"
+                accessibilityState={{ checked: st.addressId === address.id }}
+                onPress={() => void checkout?.selectAddress(address)}
+                style={{ minHeight: 48, padding: 12, borderWidth: 1, borderColor: st.addressId === address.id ? colors.text : colors.border, borderRadius: 12 }}
+              >
+                <Txt variant="bodyStrong">{address.label}</Txt>
+                <Txt variant="caption" tone="muted">{address.line1} · {address.city} · {address.postal_code}</Txt>
+              </Pressable>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                <Button label="Edit" accessibilityLabel={`Edit ${address.label}`} kind="quiet" onPress={() => checkout?.openAddressEditor(address)} />
+                <Button label="Remove" accessibilityLabel={`Remove ${address.label}`} kind="quiet" onPress={() => checkout?.openAddressEditor(address, true)} />
+              </View>
+            </View>
+          ))}
+          <Button label="Add a fictional address" kind="secondary" onPress={() => checkout?.openAddressEditor()} />
+        </>
+      ) : null}
+      {editor ? (
+        <View style={{ gap: 8 }}>
+          <Txt variant="bodyStrong" accessibilityRole="header">
+            {editor.remove ? 'Remove saved address?' : editor.original ? 'Edit address' : 'Add a fictional address'}
+          </Txt>
+          {editor.remove ? <Txt>{editor.original?.label} will be removed from your saved addresses.</Txt> : ADDRESS_FIELDS.map(field => (
+            <View key={field.name} style={{ gap: 4 }}>
+              <Txt variant="label">{field.label}</Txt>
+              <TextInput
+                accessibilityLabel={field.label}
+                autoComplete="off"
+                keyboardType={field.name === 'postal_code' ? 'number-pad' : field.name === 'phone' ? 'phone-pad' : 'default'}
+                maxLength={field.max}
+                editable={!locked}
+                value={editor.draft[field.name] ?? ''}
+                onChangeText={value => checkout?.changeAddressField(field.name, value)}
+                style={{ minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: colors.border,
+                  backgroundColor: colors.surface, color: colors.text, padding: 12, fontSize: 16 }}
+              />
+            </View>
+          ))}
+          {st.addressMessage ? <Txt tone="danger" accessibilityLiveRegion="polite">{st.addressMessage}</Txt> : null}
+          <Button label={st.addressSave === 'unknown' ? 'Retry' : editor.remove ? 'Remove address' : 'Save address'}
+            loading={sending} disabled={st.addressSave === 'stale' || st.addressList === 'loading'} onPress={() => void checkout?.saveAddress()} />
+          <Button label={st.addressSave === 'unknown' || st.addressSave === 'stale' ? 'Close' : 'Cancel'}
+            kind="secondary" disabled={sending} onPress={() => checkout?.closeAddressEditor()} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 function PriceStep({ st, now }: { st: CheckoutState; now: number }) {
   const { checkout, placementState } = useCart();
   const q = st.quote;
   // After a rejected order, say plainly that no order was created.
   const review = placementState?.status === 'review' ? placementState.message : null;
   const blocker = checkout?.quoteBlocker() ?? null;
-  const toCart = () => (router.canGoBack() ? router.back() : router.replace('/cart'));
-  if (q.status === 'requesting') return <Txt tone="secondary">Getting your price…</Txt>;
+  if (q.status === 'requesting') return <MicrobeLoading>Getting your price…</MicrobeLoading>;
   if (q.status === 'unknown') {
     return (
       <Banner tone="warning" title="Price not received" body={q.message ?? undefined}>
@@ -261,7 +337,7 @@ function PriceStep({ st, now }: { st: CheckoutState; now: number }) {
   if (q.status === 'unavailable' || q.status === 'empty') {
     return (
       <Banner tone="danger" title="Your cart needs a change" body={q.message ?? undefined}>
-        <Button label="Edit cart" kind="secondary" onPress={toCart} style={{ marginTop: 6 }} />
+        <Button label="Edit cart" kind="secondary" onPress={returnToCart} style={{ marginTop: 6 }} />
       </Banner>
     );
   }

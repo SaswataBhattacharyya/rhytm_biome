@@ -5,7 +5,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, type ReactNode, type Ref } from 'react';
 import {
-  ActivityIndicator,
   Image,
   KeyboardAvoidingView,
   Pressable,
@@ -22,6 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { radii } from '@rb-lab/shared';
 import { F, useAppTheme } from '../theme/ThemeProvider';
 import { HeaderAccountButton } from './HeaderAccount';
+import { MicrobeIcon } from './MicrobeLoading';
 import { HeaderCartButton } from './HeaderCart';
 
 // ------------------------------------------------------------------ text
@@ -73,6 +73,7 @@ export function Button({
   disabled,
   loading,
   accessibilityHint,
+  accessibilityLabel,
   style,
 }: {
   label: string;
@@ -81,6 +82,7 @@ export function Button({
   disabled?: boolean;
   loading?: boolean;
   accessibilityHint?: string;
+  accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
 }) {
   const { colors } = useAppTheme();
@@ -88,7 +90,7 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: !!inactive, busy: !!loading }}
       disabled={inactive}
@@ -103,7 +105,10 @@ export function Button({
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={kind === 'primary' ? colors.onAction : colors.text} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <MicrobeIcon rimColor={kind === 'primary' ? colors.onAction : colors.text} />
+          <Txt variant="bodyStrong" tone={kind === 'primary' ? 'onAction' : 'text'} style={{ flexShrink: 1 }}>{label}</Txt>
+        </View>
       ) : (
         <Txt variant="bodyStrong" tone={kind === 'primary' ? 'onAction' : 'text'}>
           {label}

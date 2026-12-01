@@ -1,22 +1,14 @@
 'use client';
 
-/**
- * Test detail (Relay 07 → 09 → 12). The purchase page for one test, in the
- * order plan 35 takes from the reference kit page: kit image, summary,
- * features, kit choice (or a single kit summary) with the price and Add kit
- * to cart; then what's in the kit, How this test works, specimen and
- * eligibility, and the sample report slot. Preview-only tests show the same
- * page with "not on sale yet" in place of the purchase action and never reach
- * a cart. Every state links back to All tests.
- */
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import type { TestType } from '@rb-lab/shared';
 import {
   FAMILY_ACCENT,
-  FAMILY_LABEL,
   SAMPLE_PDF_PATH,
   findStorefrontTest,
   formatINR,
+  includesTestIntro,
   isPreviewTestId,
   isPurchasable,
   isSectionVisible,
@@ -26,16 +18,18 @@ import {
   type StorefrontTest,
 } from '@rb-lab/shared';
 import { AddToCart, usePageIntent } from '../cart/AddToCart';
+import { TestMotion } from '../TestMotion';
 import { BackLink } from '../BackLink';
-import { ListSkeleton, NotFound, PreviewLabel, PurchaseNote, ReadError } from './CatalogBits';
+import { ListSkeleton, NotFound, ReadError } from './CatalogBits';
 import { KitImage } from './KitMedia';
 import { useCatalog, useCatalogRead } from './CatalogContext';
 import { TestFeatures } from './TestFeatures';
 
-export function TestDetail({ id }: { id: string }) {
+/** `initial`: the published record the server already read for this route (Relay 15); `null` = not found. */
+export function TestDetail({ id, initial }: { id: string; initial?: TestType | null }) {
   const { source, hidden, withReview, previewTests } = useCatalog();
   const previewRoute = isPreviewTestId(id);
-  const [state, retry] = useCatalogRead(previewRoute ? null : (s) => s.getTest(id), [id]);
+  const [state, retry] = useCatalogRead(previewRoute ? null : (s) => s.getTest(id), `test:${id}`, previewRoute ? undefined : initial);
   const entry: StorefrontTest | null = previewRoute
     ? findStorefrontTest(null, id, { preview: previewTests })
     : state.s === 'ok'
@@ -53,7 +47,8 @@ export function TestDetail({ id }: { id: string }) {
   if (missing) return <NotFound what="test" href={withReview('/tests')} back="See all tests" />;
 
   const p = entry?.presentation ?? null;
-  const kits = p?.kits ?? [];
+  const features = p?.features ?? (entry ? [{ kind: 'specimen' as const, label: entry.specimen }] : []);
+  const kits = entry?.test?.kit_available === false ? [] : p?.kits ?? [];
   const kit = kits.find((k) => k.id === kitId) ?? kits[0] ?? null;
   const buy = entry ? isPurchasable(entry) : false;
   const samplePdf = entry?.family ? SAMPLE_PDF_PATH[entry.family] : undefined;
@@ -66,25 +61,16 @@ export function TestDetail({ id }: { id: string }) {
       style={entry?.family ? { ['--test-accent' as string]: FAMILY_ACCENT[entry.family] } : undefined}
     >
       <BackLink href={withReview('/tests')}>All tests</BackLink>
-      {loading ? <ListSkeleton rows={3} /> : null}
+      {loading ? <ListSkeleton rows={3} label="Loading test…" /> : null}
       {!previewRoute && state.s === 'error' ? <ReadError message={state.message} onRetry={retry} what="this test" /> : null}
       {entry ? (
         <>
           <div className="product-layout">
             <KitImage media={entry.media} title={entry.title} />
             <header className="detail-head">
-              <p className="eyebrow">{entry.family ? `${FAMILY_LABEL[entry.family]} test` : 'Test'}</p>
+              {includesTestIntro('catalogue') && <TestMotion family={entry.family} entry="catalogue" />}
               <h1>{entry.title}</h1>
-              <PreviewLabel source={source} />
-              {entry.previewOnly ? (
-                <p className="test-preview-note" role="note">
-                  <strong>Synthetic preview · not on sale yet.</strong> This page uses working labels pending owner review.
-                </p>
-              ) : p ? (
-                <p className="detail-fine">Working labels · test details pending review.</p>
-              ) : null}
-              <p className="detail-summary">{entry.summary}</p>
-              {p ? <TestFeatures features={p.features} /> : null}
+              <TestFeatures features={features} />
 
               {kits.length > 1 ? (
                 <fieldset className="kit-choice">
@@ -99,10 +85,6 @@ export function TestDetail({ id }: { id: string }) {
                     </label>
                   ))}
                 </fieldset>
-              ) : kit ? (
-                <p className="kit-single">
-                  <span className="ks-label">{kit.label}</span> · {kit.summary}
-                </p>
               ) : null}
 
               <div className="price-row">
@@ -120,16 +102,9 @@ export function TestDetail({ id }: { id: string }) {
                     />
                   </>
                 ) : (
-                  <p className="kit-unavailable" role="note">
-                    <strong>Not on sale yet.</strong> No kit can be ordered for this test in the preview.{' '}
-                    <Link href={withReview('/tests')}>See all tests</Link>
-                  </p>
+                  <p className="kit-unavailable">{entry.previewOnly ? 'Not on sale yet' : 'Kit unavailable'}</p>
                 )}
               </div>
-              <p className="detail-fact">
-                <span>Specimen</span> {entry.specimen}
-              </p>
-              {buy ? <PurchaseNote /> : null}
             </header>
           </div>
 
@@ -155,7 +130,7 @@ export function TestDetail({ id }: { id: string }) {
                     </span>
                     <span className="hs-text">
                       <span className="hs-title">{s.title}</span>
-                      <span className="hs-body">{s.body}</span>
+                      {(buy || i > 0) && <span className="hs-body">{s.body}</span>}
                     </span>
                   </li>
                 ))}
@@ -166,18 +141,9 @@ export function TestDetail({ id }: { id: string }) {
           {entry.test
             ? visibleSections(testDetailSections(entry.test), hidden).map((sec) => (
                 <section key={sec.id} className="detail-section" aria-labelledby={`sec-${sec.id}`} data-section={sec.key ?? sec.id}>
-                  <h2 id={`sec-${sec.id}`}>{sec.title}</h2>
+                  <h2 id={`sec-${sec.id}`}>{sec.id === 'specimen' ? 'Eligibility' : sec.title}</h2>
                   {sec.body ? <p>{sec.body}</p> : null}
-                  {sec.facts ? (
-                    <dl className="detail-facts">
-                      {sec.facts.map((f) => (
-                        <div key={f.label}>
-                          <dt>{f.label}</dt>
-                          <dd>{f.value}</dd>
-                        </div>
-                      ))}
-                    </dl>
-                  ) : null}
+                  {sec.id === 'specimen' ? <p>{entry.test?.eligibility_summary}</p> : null}
                 </section>
               ))
             : null}
@@ -203,7 +169,7 @@ export function TestDetail({ id }: { id: string }) {
               <h2 id="sec-sample">Sample report</h2>
               {p.sample.kind === 'synthetic' ? (
                 <>
-                  <p>See how a report is laid out. This sample is synthetic and contains no real results.</p>
+                  <p>Illustrative report with sample results.</p>
                   <div className="cart-actions">
                     <Link href={withReview(`/tests/${encodeURIComponent(entry.id)}/sample`)} className="btn btn-secondary">
                       View sample report
@@ -216,15 +182,13 @@ export function TestDetail({ id }: { id: string }) {
                   </div>
                 </>
               ) : (
-                <p className="sample-unavailable">
-                  <strong>Sample report (PDF) not available yet.</strong> An approved sample will be added here before launch.
-                </p>
+                <p>Sample report unavailable.</p>
               )}
             </section>
           ) : null}
 
           <p className="detail-exit">
-            <Link href={withReview('/tests')}>See all tests</Link>
+            <BackLink href={withReview('/tests')}>All tests</BackLink>
           </p>
         </>
       ) : null}

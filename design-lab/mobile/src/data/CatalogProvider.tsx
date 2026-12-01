@@ -23,7 +23,9 @@
  * description bodies wait for the first published answer (cache or network)
  * so a hidden one never flashes.
  */
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useIsFocused } from '@react-navigation/native';
+import { useCatalogueResource } from '@rb-lab/shared/src/catalog/useRead';
 import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
@@ -132,25 +134,12 @@ export function useCatalog(): CatalogCtx {
   return v;
 }
 
-export type ReadState<T> = { s: 'loading' } | { s: 'ok'; data: T } | { s: 'error'; message: string };
-
-/** Async catalogue read with retry; superseded responses are ignored. */
-export function useCatalogRead<T>(read: (src: CatalogSource) => Promise<T>, key: string): [ReadState<T>, () => void] {
-  const { source } = useCatalog();
-  const [state, setState] = useState<ReadState<T>>({ s: 'loading' });
-  const [attempt, setAttempt] = useState(0);
-  const readRef = useRef(read);
-  readRef.current = read;
-  useEffect(() => {
-    let active = true;
-    setState({ s: 'loading' });
-    readRef.current(source).then(
-      (data) => active && setState({ s: 'ok', data }),
-      (e: unknown) => active && setState({ s: 'error', message: e instanceof Error && e.message ? e.message : 'The catalogue is temporarily unavailable.' }),
-    );
-    return () => {
-      active = false;
-    };
-  }, [source, key, attempt]);
-  return [state, useCallback(() => setAttempt((n) => n + 1), [])];
+export function useCatalogRead<T>(read: (src: CatalogSource) => Promise<T>, key: string) {
+  const { source, published } = useCatalog();
+  const active = useIsFocused();
+  return useCatalogueResource({
+    source, key, read, active,
+    revision: published.catalogueRevision,
+    lastCheck: published.lastOkAt,
+  });
 }

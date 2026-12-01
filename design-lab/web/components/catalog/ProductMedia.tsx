@@ -136,7 +136,9 @@ export function CardMedia({ media, title }: { media: Media[]; title: string }) {
             aria-hidden={i === 0 ? undefined : true}
             width={m.width}
             height={m.height}
-            loading={i === 0 ? 'eager' : 'lazy'}
+            // Relay 15: list cards are server-rendered, so covers load on demand too
+            // (in-view covers still load at once; size is reserved by width/height).
+            loading="lazy"
             decoding="async"
             className="media-layer"
             data-on={i === idx || undefined}

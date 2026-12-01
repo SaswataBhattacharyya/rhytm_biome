@@ -4,12 +4,14 @@
  * test" and Android Back return to the matching test, also from a cold link
  * (this screen handles Back itself when there's no history).
  */
+import { MicrobeLoading } from '../../../src/components/MicrobeLoading';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
-import { BackHandler, Pressable, View } from 'react-native';
-import { findStorefrontTest, isPreviewTestId, syntheticSample } from '@rb-lab/shared';
+import { BackHandler, Platform, Pressable, View } from 'react-native';
+import { findStorefrontTest, includesTestIntro, isPreviewTestId, syntheticSample } from '@rb-lab/shared';
+import { TestMotion } from '../../../src/components/TestMotion';
 import { ReadError } from '../../../src/components/catalog';
-import { Banner, Button, Card, Screen, Skeleton, Txt } from '../../../src/components/ui';
+import { Banner, Button, Card, Screen, Txt } from '../../../src/components/ui';
 import { useCatalog, useCatalogRead } from '../../../src/data/CatalogProvider';
 
 export default function SampleReportScreen() {
@@ -26,6 +28,7 @@ export default function SampleReportScreen() {
 
   // Cold link: Android Back goes to the matching test (or the list if the test isn't available).
   useEffect(() => {
+    if (Platform.OS !== 'android') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (router.canGoBack()) return false;
       if (state.s === 'ok' && !entry) toTests();
@@ -49,10 +52,7 @@ export default function SampleReportScreen() {
         </Txt>
       </Pressable>
       {state.s === 'loading' ? (
-        <View accessibilityLabel="Loading" accessibilityState={{ busy: true }} style={{ gap: 10 }}>
-          <Skeleton height={34} width="70%" />
-          <Skeleton height={120} />
-        </View>
+        <MicrobeLoading size="large">Loading sample report…</MicrobeLoading>
       ) : null}
       {state.s === 'error' ? <ReadError message={state.message} onRetry={retry} what="this test" /> : null}
       {state.s === 'ok' && !entry ? (
@@ -70,6 +70,7 @@ export default function SampleReportScreen() {
           <Txt variant="label" tone="secondary">
             Sample report
           </Txt>
+          {includesTestIntro('report') && <TestMotion family={entry.family} entry="report" />}
           <Txt variant="display" accessibilityRole="header">
             {sample.title}
           </Txt>

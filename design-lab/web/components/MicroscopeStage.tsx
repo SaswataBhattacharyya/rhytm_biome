@@ -15,6 +15,17 @@
  *   ?cross=demo shorter quiet gaps between control crossings (review)
  *   ?crossSeed=7 seed for crossing decisions (reproducible sample)
  *   ?encounter=1 start the pair encounter as soon as a pair is visible (review)
+ *   ?escape=0   turn the Relay 17 mouse-cued escape off (A/B review)
+ *
+ * Relay 17: mouse movement (pointerType "mouse" only) is passed to the engine,
+ * which cues one directional escape when the pointer approaches a selectable
+ * organism. Touch, pen and keyboard are unaffected; Pause, an open card,
+ * reduced motion and the static poster have no live loop, so no escapes.
+ *
+ * Relay 19: escape cues use a 4–20 px band outside the visible body contour,
+ * and a mouse on the body contour catches the organism (held in place,
+ * wriggling) instead of the padded hit target latching it. Touch/pen keep the
+ * target latch; ?escape=0 restores the pre-Relay-17 mouse latch.
  */
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -36,6 +47,7 @@ interface ReviewParams {
   crossDemo: boolean;
   crossSeed: number;
   encounterSoon: boolean;
+  escape: boolean;
 }
 
 function readParams(): ReviewParams {
@@ -55,6 +67,7 @@ function readParams(): ReviewParams {
     crossDemo: q.get('cross') === 'demo',
     crossSeed: num('crossSeed') ?? 3,
     encounterSoon: q.get('encounter') === '1',
+    escape: q.get('escape') !== '0',
   };
 }
 
@@ -154,6 +167,7 @@ export function MicroscopeStage() {
           container: targetsEl,
           onHover: (i) => engine?.setHovered(i),
           onSelect: (kind: MicrobeKind, el) => openRef.current(KNOWLEDGE_KEY_BY_MORPHOLOGY[kind], el),
+          mouseLatch: !params.escape,
         });
         const onFrame = (info: FrameInfo) => {
           lastInfo = info;
@@ -186,6 +200,15 @@ export function MicroscopeStage() {
         crossings.resize();
         engineRef.current = engine;
         if (params.t !== null) engine.setTime(params.t);
+        // Relay 17: only organisms that are selectable right now can be cued.
+        engine.setEscapeFilter((i) => targets.has(i));
+        const onPointer = (e: PointerEvent) => {
+          if (!params.escape || e.pointerType !== 'mouse') engine.setPointer(null);
+          else engine.setPointer(e.clientX, e.clientY);
+        };
+        const onPointerGone = (e: Event) => {
+          if (e.type === 'blur' || (e as MouseEvent).relatedTarget === null) engine.setPointer(null);
+        };
 
         const zone = document.getElementById('scene-zone');
         let zoneVisible = true;
@@ -200,6 +223,7 @@ export function MicroscopeStage() {
             const active = zoneVisible && fade > 0.01 && document.visibilityState === 'visible';
             engine.setActive(active);
             targets.setEnabled(active && fade > 0.5);
+            engine.setInteractive(active && fade > 0.5);
             if (!active) {
               crossings?.release();
               crossings?.clear();
@@ -236,6 +260,10 @@ export function MicroscopeStage() {
         if (zone && io) io.observe(zone);
         window.addEventListener('scroll', onScroll, { passive: true });
         window.addEventListener('resize', onResize);
+        window.addEventListener('pointermove', onPointer, { passive: true });
+        window.addEventListener('pointerdown', onPointer, { passive: true });
+        document.addEventListener('mouseout', onPointerGone);
+        window.addEventListener('blur', onPointerGone);
         document.addEventListener('visibilitychange', onVis);
         update();
 
@@ -255,12 +283,22 @@ export function MicroscopeStage() {
           hover: (i: number | null) => engine.setHovered(i),
           resizeEvents: () => engine.resizeEvents(),
           organisms: () => (lastInfo ? lastInfo.organisms.map((o) => ({ ...o })) : []),
+          // Relay 17 review hooks
+          escapes: () => engine.escapes(),
+          bodyDistance: (i: number, x: number, y: number) => engine.bodyDistanceCss(i, x, y),
+          // Relay 19 review hooks
+          caught: () => engine.caughtIndex(),
+          catches: () => engine.catches(),
         };
 
         cleanup = () => {
           io?.disconnect();
           window.removeEventListener('scroll', onScroll);
           window.removeEventListener('resize', onResize);
+          window.removeEventListener('pointermove', onPointer);
+          window.removeEventListener('pointerdown', onPointer);
+          document.removeEventListener('mouseout', onPointerGone);
+          window.removeEventListener('blur', onPointerGone);
           document.removeEventListener('visibilitychange', onVis);
           delete document.documentElement.dataset.scene;
           targets.dispose();
@@ -286,7 +324,10 @@ export function MicroscopeStage() {
   useEffect(() => {
     const frozen = paramsRef.current?.t !== null && paramsRef.current?.t !== undefined;
     engineRef.current?.setPaused(paused || knowledge.isOpen || frozen);
-    if (knowledge.isOpen) engineRef.current?.setHovered(null);
+    if (knowledge.isOpen) {
+      engineRef.current?.setHovered(null);
+      engineRef.current?.releaseCatch('card open');
+    }
   }, [paused, knowledge.isOpen]);
 
   const showTargets = paramsRef.current?.showTargets ?? false;

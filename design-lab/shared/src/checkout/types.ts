@@ -6,11 +6,25 @@ export type Allocation = components['schemas']['Allocation'];
 export type Serviceability = components['schemas']['Serviceability'];
 export type QuoteInput = components['schemas']['QuoteInput'];
 
-/**
- * The one built-in fictional address the sandbox supports (apps/api README,
- * "Sandbox checkout review"). No address entry or storage in this slice; the
- * UI shows only this label and PIN and calls it fictional.
- */
+export type Address = components['schemas']['Address'];
+export type AddressInput = components['schemas']['AddressInput'];
+
+export const ADDRESS_FIELDS = [
+  { name: 'label', label: 'Address label', max: 40 },
+  { name: 'recipient_name', label: 'Recipient name', max: 100 },
+  { name: 'phone', label: 'Phone number', max: 24 },
+  { name: 'line1', label: 'Street address', max: 160 },
+  { name: 'line2', label: 'Address line 2 (optional)', max: 160 },
+  { name: 'city', label: 'City', max: 80 },
+  { name: 'state', label: 'State', max: 80 },
+  { name: 'postal_code', label: 'PIN code', max: 6 },
+] as const;
+
+export const EMPTY_ADDRESS: AddressInput = {
+  label: '', recipient_name: '', phone: '', line1: '', city: '', state: '', postal_code: '', country: 'IN',
+};
+
+/** Built-in fictional address for previews and existing sandbox users. */
 export const SAMPLE_DELIVERY_ADDRESS = {
   id: 'd0000000-0000-4000-8000-000000000001',
   label: 'Sample delivery address',

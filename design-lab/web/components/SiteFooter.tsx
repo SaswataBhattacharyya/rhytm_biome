@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { FOOTER_CONFIG, footerMap, visibleSocialLinks } from '@rb-lab/shared';
 import { Logo } from './Logo';
+import { FooterAccountLink } from './account/FooterAccountLink';
 
 /**
  * Site footer (Relay 12, plans 35/36). Rate us (`footer.rate_us`) sits with
@@ -31,7 +32,7 @@ export function SiteFooter() {
               <Link href="/#faq">Support and FAQ</Link>
             </li>
             <li>
-              <Link href="/sign-in">Sign in</Link>
+              <FooterAccountLink />
             </li>
             {cfg.rateUs.visible ? (
               <li>
@@ -58,7 +59,7 @@ export function SiteFooter() {
           </section>
         ) : null}
         <p className="specimen-note">
-          Design preview · synthetic content only · sandbox orders take no payment and ship nothing · no real health data.
+          Demo site · sample data and simulated orders.
         </p>
       </div>
     </footer>

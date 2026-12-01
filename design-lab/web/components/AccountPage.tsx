@@ -1,19 +1,20 @@
 import type { ReactNode } from 'react';
 import { AmbientAccents } from './AmbientAccents';
 import { BackLink } from './BackLink';
-import { AccountNav } from './orders/AccountNav';
 import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
 
-/** Shell for signed-in pages: same header, gutter accents and footer as the stubs, plus the account sections (Relay 11). */
+/** Shared shell for account and sign-in pages. */
 export function AccountPage({
-  eyebrow, title, lede, children, back = { href: '/account', label: 'Back to Dashboard' },
+  eyebrow, title, lede, children, headerArt,
+  back = { href: '/account', label: 'Back to Dashboard' },
 }: {
-  eyebrow: string;
+  eyebrow?: string;
   title: string;
-  lede: string;
+  lede?: string;
   back?: { href: string; label: string } | null;
-  children: ReactNode;
+  children?: ReactNode;
+  headerArt?: ReactNode;
 }) {
   return (
     <>
@@ -22,10 +23,12 @@ export function AccountPage({
         <AmbientAccents />
         <main id="main" tabIndex={-1} className="stub account-page">
           {back && <BackLink href={back.href}>{back.label}</BackLink>}
-          <AccountNav />
-          <p className="eyebrow">{eyebrow}</p>
-          <h1>{title}</h1>
-          <p className="lede">{lede}</p>
+          {eyebrow && <p className="eyebrow">{eyebrow}</p>}
+          <header>
+            {headerArt}
+            <h1>{title}</h1>
+          </header>
+          {lede && <p className="lede">{lede}</p>}
           {children}
         </main>
       </div>
