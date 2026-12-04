@@ -10,8 +10,8 @@
  *     → expiry (409 QUOTE_EXPIRED) → cart revision and non-empty (409
  *     REVISION_CONFLICT). It freezes the quote's line amounts and total,
  *     empties the cart and bumps its revision in the same step.
- *   - Every order is synthetic: payment_state `pending`, fulfillment_state
- *     `sandbox_only`. History is per account, newest first, cursor-paged.
+ *   - Orders created at checkout start with pending payment and sandbox-only
+ *     fulfillment. History is per account, newest first, cursor-paged.
  *
  * Reviewer faults (fixture only):
  *   lost-response    the next order commits, then its response is lost
@@ -26,6 +26,7 @@ import type { CartFixture } from '../cart/fixture';
 import { newLineId } from '../cart/backend';
 import type { CheckoutFixture } from '../checkout/fixture';
 import { DailyError } from '../daily/backend';
+import { SCALP_REVIEW_ACCOUNT, seedScalpReviewOrder } from './scalp-review';
 import type { OrdersBackend } from './backend';
 import type { Order, OrderInput, OrderLine, OrderPage } from './types';
 
@@ -81,7 +82,7 @@ function seedOrders(): Order[] {
   return out;
 }
 
-export function createFixtureOrders(opts: { cart: CartFixture; checkout: CheckoutFixture; userIdFor: (token: string) => string; fault?: OrderFault }): OrdersFixture {
+export function createFixtureOrders(opts: { cart: CartFixture; checkout: CheckoutFixture; userIdFor: (token: string) => string; fault?: OrderFault; scalpReview?: boolean }): OrdersFixture {
   const f = opts.fault ?? 'none';
   const controls: OrdersFixtureControls = {
     nextPlace: f === 'lost-response' || f === 'unavailable' || f === 'stale' || f === 'quote-expired' ? f : 'none',
@@ -91,6 +92,7 @@ export function createFixtureOrders(opts: { cart: CartFixture; checkout: Checkou
   };
   const stats = { ordersCreated: 0, replays: 0, reads: 0 };
   const orders = new Map<string, Order[]>();
+  if (opts.scalpReview) orders.set(SCALP_REVIEW_ACCOUNT, [seedScalpReviewOrder()]);
   const byQuote = new Map<string, Order>();
   const receipts = new Map<string, { hash: string; order: Order }>();
   const seeded = new Set<string>();

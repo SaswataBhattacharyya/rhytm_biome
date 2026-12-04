@@ -14,7 +14,7 @@ import { BackLink } from '../BackLink';
 import { ListSkeleton, NotFound, ReadError } from './CatalogBits';
 import { useCatalog, useCatalogRead } from './CatalogContext';
 
-export function SampleReportView({ id }: { id: string }) {
+export function SampleReportView({ id, detailHref }: { id: string; detailHref: string }) {
   const { source, withReview, previewTests } = useCatalog();
   const previewRoute = isPreviewTestId(id);
   const [state, retry] = useCatalogRead(previewRoute ? null : (s) => s.getTest(id), `sample:${id}`);
@@ -25,7 +25,7 @@ export function SampleReportView({ id }: { id: string }) {
       : null;
   const sample = entry?.family ? syntheticSample(entry.family) : null;
   const pdf = entry?.family ? SAMPLE_PDF_PATH[entry.family] : undefined;
-  const testHref = withReview(`/tests/${encodeURIComponent(id)}`);
+  const testHref = withReview(detailHref);
 
   useEffect(() => {
     if (entry) document.title = `Sample report · ${entry.title} — Rhythm Biome`;
@@ -35,11 +35,18 @@ export function SampleReportView({ id }: { id: string }) {
   if (previewRoute ? !!source && !entry : state.s === 'ok' && !entry) {
     return <NotFound what="test" href={withReview('/tests')} back="See all tests" />;
   }
-  if (loading) return <ListSkeleton rows={3} label="Loading sample report…" />;
+  if (loading || !source) {
+    return (
+      <>
+        <BackLink href={testHref}>Back to the test</BackLink>
+        <ListSkeleton rows={3} label="Loading sample report…" />
+      </>
+    );
+  }
   if (!previewRoute && state.s === 'error') {
     return (
       <>
-        <BackLink href={withReview('/tests')}>All tests</BackLink>
+        <BackLink href={testHref}>Back to the test</BackLink>
         <ReadError message={state.message} onRetry={retry} what="this test" />
       </>
     );

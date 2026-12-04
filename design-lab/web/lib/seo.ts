@@ -128,7 +128,7 @@ export function productMetadata(input: { slug: string; product: Product | null |
 export const PAGE_COPY = {
   home: {
     title: `${SITE_NAME} — microbiome tests and daily check-ins`,
-    description: 'Rhythm Biome kits and daily check-ins help you understand your microbiome over time. Book a kit, or see how testing works.',
+    description: 'Explore Rhythm Biome journeys, at-home microbiome kits and how testing works.',
     path: '/',
   },
   tests: {

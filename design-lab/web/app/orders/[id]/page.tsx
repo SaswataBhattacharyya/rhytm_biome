@@ -16,7 +16,7 @@ export default async function Page({ params, searchParams }: {
       lede={isPlaced ? 'Thanks — we recorded this test order. Keep the reference for your review notes.' : 'A sandbox test record from your account.'}
       back={from === 'tests' ? { href: '/account/tests', label: 'Back to Your tests' } : { href: '/orders', label: 'Back to Your orders' }}
     >
-      <OrderDetailView id={id} placed={isPlaced} />
+      <OrderDetailView id={id} placed={isPlaced} fromTests={from === 'tests'} />
     </AccountPage>
   );
 }

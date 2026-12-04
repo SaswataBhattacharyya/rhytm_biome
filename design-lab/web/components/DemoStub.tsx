@@ -36,7 +36,7 @@ export function DemoStub({
             <Link href="/" className="btn btn-primary">
               Back to the homepage
             </Link>
-            <Link href="/#how-it-works" className="btn btn-secondary">
+            <Link href="/how-it-works" className="btn btn-secondary">
               How it works
             </Link>
           </div>

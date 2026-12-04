@@ -10,6 +10,8 @@ import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { AccessibilityInfo, Pressable, View, findNodeHandle } from 'react-native';
 import {
   PAYMENT_STATE_LABEL,
+  SCALP_REVIEW_ORDER_ID,
+  SCALP_REVIEW_STEPS,
   formatINR,
   formatOrderDate,
   fulfillmentLabel,
@@ -18,6 +20,7 @@ import {
   spokenINR,
   type Order,
 } from '@rb-lab/shared';
+import { ScalpReviewPanel } from './ScalpReviewPanel';
 import { TestPaymentPanel } from './TestPaymentPanel';
 import { useCart } from '../data/CartProvider';
 import { useDaily } from '../data/DailyProvider';
@@ -84,17 +87,19 @@ function Chip({ label }: { label: string }) {
   );
 }
 
-function rowLabel(o: Order, summary: string) {
-  return `Order placed ${formatOrderDate(o.created_at)}. ${summary}. Total ${spokenINR(o.total_paise)}. ${PAYMENT_STATE_LABEL[o.payment_state]}, sandbox. Reference ending ${refTail(o.order_number)}.`;
+function rowLabel(o: Order, summary: string, status?: string) {
+  return `Order placed ${formatOrderDate(o.created_at)}. ${summary}. Total ${spokenINR(o.total_paise)}. ${status ?? PAYMENT_STATE_LABEL[o.payment_state]}, sandbox. Reference ending ${refTail(o.order_number)}.`;
 }
 
 const OrderRow = function OrderRow({ o, summary, kitsOnly, rowRef }: { o: Order; summary: string; kitsOnly: boolean; rowRef?: (v: View | null) => void }) {
   const { colors } = useAppTheme();
+  const { scalpReview } = useCart();
+  const status = scalpReview && o.id === SCALP_REVIEW_ORDER_ID ? SCALP_REVIEW_STEPS[scalpReview.step].title : undefined;
   return (
     <Pressable
       ref={rowRef}
       accessibilityRole="button"
-      accessibilityLabel={rowLabel(o, summary)}
+      accessibilityLabel={rowLabel(o, summary, status)}
       accessibilityHint="Opens the order"
       onPress={() => router.push({ pathname: '/orders/[id]', params: { id: o.id, ...(kitsOnly ? { from: 'tests' } : {}) } })}
       style={({ pressed }) => ({
@@ -120,7 +125,7 @@ const OrderRow = function OrderRow({ o, summary, kitsOnly, rowRef }: { o: Order;
       <Txt variant="caption" tone="muted" style={{ fontFamily: F.mono }}>
         {o.order_number}
       </Txt>
-      <Chip label={PAYMENT_STATE_LABEL[o.payment_state]} />
+      <Chip label={status ?? PAYMENT_STATE_LABEL[o.payment_state]} />
     </Pressable>
   );
 };
@@ -226,10 +231,10 @@ function Meta({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-export function OrderDetailContent({ id, placed }: { id: string; placed: boolean }) {
+export function OrderDetailContent({ id, placed, fromTests = false }: { id: string; placed: boolean; fromTests?: boolean }) {
   const { colors } = useAppTheme();
   const { session } = useDaily();
-  const { ordersBackend, history, historyState } = useCart();
+  const { ordersBackend, history, historyState, scalpReview } = useCart();
   const signedIn = session.status === 'signedIn';
   const d = historyState?.details[id];
   useEffect(() => {
@@ -247,7 +252,7 @@ export function OrderDetailContent({ id, placed }: { id: string; placed: boolean
     return (
       <Card>
         <Txt>{session.status === 'expired' ? 'Your session ended. Sign in again to see this order.' : 'Sign in to see this order.'}</Txt>
-        <Button label="Sign in" onPress={() => router.push({ pathname: '/sign-in', params: { next: `/orders/${id}` } })} />
+        <Button label="Sign in" onPress={() => router.push({ pathname: '/sign-in', params: { next: `/orders/${id}${fromTests ? '?from=tests' : ''}` } })} />
       </Card>
     );
   }
@@ -272,11 +277,13 @@ export function OrderDetailContent({ id, placed }: { id: string; placed: boolean
   }
   const o = d.order;
   const n = orderItemCount(o);
+  const review = o.id === SCALP_REVIEW_ORDER_ID ? scalpReview : null;
   return (
     <View style={{ gap: 12 }}>
       {placed ? (
         <Banner tone="success" title="Your sandbox order is recorded" body="This is a test order. No money will be charged and no kit will ship." />
       ) : null}
+      {review && <ScalpReviewPanel review={review} />}
       <Card>
         <Meta label="Order reference">
           <Txt variant="bodyStrong" style={{ fontFamily: F.mono }} accessibilityLabel={`Order reference ${o.order_number.split('').join(' ')}`}>
@@ -290,7 +297,7 @@ export function OrderDetailContent({ id, placed }: { id: string; placed: boolean
           <Meta label="Payment"><Chip label={PAYMENT_STATE_LABEL[o.payment_state]} /></Meta>
         )}
         <Meta label="Delivery">
-          <Txt variant="bodyStrong">{fulfillmentLabel(o.fulfillment_state)}</Txt>
+          <Txt variant="bodyStrong">{review ? (review.step === 0 ? 'On its way' : 'Delivered') : fulfillmentLabel(o.fulfillment_state)}</Txt>
         </Meta>
       </Card>
       <Card>

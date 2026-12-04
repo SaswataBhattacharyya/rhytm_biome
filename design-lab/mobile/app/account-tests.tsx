@@ -9,7 +9,7 @@ export default function AccountTestsScreen() {
   const { reviewer } = useAppTheme();
   const { publishedMode } = useCatalog();
   return (
-    <Screen header={false}>
+    <Screen header={false} nativeHeader contentStyle={{ paddingTop: 16 }}>
       <OrdersContent kitsOnly />
       {reviewer && publishedMode === 'fixture' && (
         <Card>

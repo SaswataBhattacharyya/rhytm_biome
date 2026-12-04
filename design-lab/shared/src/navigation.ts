@@ -1,7 +1,12 @@
+import { findJourney } from './storefront/journeys';
+
 export type ReturnPlatform = 'web' | 'native' | 'android';
 
 export const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const SLUG = '[a-z0-9](?:[a-z0-9-]{0,78}[a-z0-9])?';
+const ORDER_DETAIL = new RegExp(`^/orders/${UUID}$`);
+const TEST_DETAIL = new RegExp(`^/tests/${UUID}$`);
+const PRODUCT_DETAIL = new RegExp(`^/products/${SLUG}$`);
 
 type AdminCataloguePath =
   | `/admin/catalogue/${'tests' | 'kits' | 'products'}`
@@ -16,13 +21,14 @@ const ALLOW: Record<'web' | 'native', RegExp[]> = {
   web: [
     /^\/$/,
     /^\/tests$/,
-    new RegExp(`^/tests/${UUID}$`),
+    TEST_DETAIL,
     /^\/products$/,
-    new RegExp(`^/products/${SLUG}$`),
+    PRODUCT_DETAIL,
+    /^\/marketplace$/,
     /^\/cart$/,
     /^\/checkout$/,
     /^\/orders$/,
-    new RegExp(`^/orders/${UUID}$`),
+    ORDER_DETAIL,
     /^\/experts$/,
     /^\/account$/,
     /^\/account\/(progress|log|reports|tests)$/,
@@ -40,7 +46,7 @@ const ALLOW: Record<'web' | 'native', RegExp[]> = {
     /^\/cart$/,
     /^\/checkout$/,
     /^\/orders$/,
-    new RegExp(`^/orders/${UUID}$`),
+    ORDER_DETAIL,
     /^\/(log|progress|reports)$/,
     /^\/account$/,
     /^\/account-tests$/,
@@ -53,12 +59,29 @@ const SAFE_QUERY = new Set(['catalog', 'hide', 'backend', 'cartFault', 'authPrev
 /** Path part only, for matching an intent to its page. */
 export const returnPath = (url: string) => url.split('?', 1)[0];
 
+export function journeyOrigin(slug: unknown, option: unknown, from?: unknown) {
+  if (typeof slug !== 'string') return undefined;
+  const entry = findJourney(slug);
+  if (!entry) return undefined;
+  const choice = entry.journey.options.find(({ key }) => key === option);
+  const selected = choice && choice !== entry.journey.options[0] ? choice.key : undefined;
+  const params = new URLSearchParams();
+  if (selected) params.set('option', selected);
+  if (from === 'marketplace-combos') params.set('from', from);
+  const suffix = params.toString();
+  return {
+    href: `/journeys/${slug}${suffix ? `?${suffix}` : ''}`,
+    query: `?journey=${slug}${suffix ? `&${suffix}` : ''}`,
+  };
+}
+
 /** Restore a permitted in-app page. Authorization is checked by the destination. */
 export function safeReturnTo(raw: string | null | undefined, platform: ReturnPlatform, fallback: string): string {
   if (typeof raw !== 'string' || !raw || raw.length > 1500 || /[\\#\s]/.test(raw)) return fallback;
   const path = returnPath(raw);
   const routes = ALLOW[platform === 'android' ? 'native' : platform];
-  if (!routes.some(pattern => pattern.test(path))) return fallback;
+  const journey = platform === 'web' && path.startsWith('/journeys/') && findJourney(path.slice('/journeys/'.length));
+  if (!journey && !routes.some(pattern => pattern.test(path))) return fallback;
   const query = raw.slice(path.length + 1);
   if (!query) return path;
   if (query.includes('?') || /%(?![a-f\d]{2})/i.test(query)) return fallback;
@@ -67,7 +90,26 @@ export function safeReturnTo(raw: string | null | undefined, platform: ReturnPla
     if (raw.length > 300) return fallback;
     const valid = query.split('&').every(entry => {
       const [name, value, extra] = entry.split('=');
-      return extra === undefined && SAFE_QUERY.has(name) && /^[\w.,-]{1,120}$/.test(value ?? '');
+      if (extra !== undefined || !value || !/^[\w.,-]{1,120}$/.test(value)) return false;
+      if (SAFE_QUERY.has(name)) return true;
+      if (name === 'from' && ORDER_DETAIL.test(path)) return value === 'tests';
+      if (platform !== 'web') return false;
+      if (name === 'category' && path === '/marketplace') return value === 'kits' || value === 'products' || value === 'combos';
+      if (name === 'from' && value === 'marketplace-combos') {
+        return !!journey || ((TEST_DETAIL.test(path) || PRODUCT_DETAIL.test(path))
+          && !!findJourney(new URLSearchParams(query).get('journey') ?? ''));
+      }
+      if (name === 'option' && journey) return journey.journey.options.some(option => option.key === value);
+      if (TEST_DETAIL.test(path) || PRODUCT_DETAIL.test(path)) {
+        if (name === 'journey') return !!findJourney(value);
+        if (name === 'option') {
+          const origin = new URLSearchParams(query).get('journey');
+          return !!origin && !!findJourney(origin)?.journey.options.some(option => option.key === value);
+        }
+      }
+      if (name === 'from' && TEST_DETAIL.test(path)) return value === 'marketplace' || value === 'marketplace-kits';
+      if (name === 'from' && PRODUCT_DETAIL.test(path)) return value === 'marketplace' || value === 'marketplace-products';
+      return false;
     });
     return valid ? raw : fallback;
   }

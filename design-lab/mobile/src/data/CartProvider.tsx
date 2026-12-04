@@ -22,6 +22,9 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 import { AppState } from 'react-native';
 import {
   CartController,
+  SCALP_REVIEW_ACCOUNT,
+  advanceScalpReview,
+  type ScalpReview,
   CheckoutController,
   OrderHistory,
   OrderPlacement,
@@ -45,6 +48,9 @@ import {
 import { useDaily } from './DailyProvider';
 
 interface CartCtx {
+  scalpReview: ScalpReview | null;
+  scalpReviewAvailable: boolean;
+  setScalpReviewEnabled: (enabled: boolean) => void;
   backend: CartBackend | null;
   ctrl: CartController | null;
   state: CartViewState | null;
@@ -96,6 +102,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
     [daily.backend, backend, checkoutFault],
   );
   const [orderFault, setOrderFault] = useState<OrderFault>('none');
+  const [reviewStep, setReviewStep] = useState<number | null>(null);
+  const scalpReviewAvailable = (__DEV__ || process.env.EXPO_PUBLIC_RB_REVIEW_SCENARIOS === '1')
+    && process.env.EXPO_PUBLIC_RB_CATALOG_SOURCE !== 'api'
+    && daily.backend.mode === 'fixture';
+  const scalpReviewEnabled = scalpReviewAvailable && reviewStep !== null;
   const ordersBackend = useMemo(
     () =>
       selectOrdersBackend({
@@ -105,8 +116,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
         cartApiBase: process.env.EXPO_PUBLIC_RB_CART_API_BASE,
         apiBase: process.env.EXPO_PUBLIC_RB_API_BASE,
         fault: orderFault,
+        scalpReview: scalpReviewEnabled,
       }),
-    [daily.backend, backend, checkoutBackend, orderFault],
+    [daily.backend, backend, checkoutBackend, orderFault, scalpReviewEnabled],
   );
   const kv = daily.kv;
   const attempts = useMemo(() => (kv ? kvAttemptStore(kv) : null), [kv]);
@@ -182,8 +194,21 @@ export function CartProvider({ children }: { children: ReactNode }) {
     prev.current = status;
   }, [status, intents]);
 
+  const scalpReview = useMemo<ScalpReview | null>(() => {
+    if (!scalpReviewEnabled || status !== 'signedIn' || userId !== SCALP_REVIEW_ACCOUNT
+      || ordersBackend?.mode !== 'fixture' || reviewStep === null) return null;
+    return {
+      step: reviewStep,
+      advance: (expected) => setReviewStep((current) => advanceScalpReview(current, expected)),
+      reset: () => setReviewStep(0),
+    };
+  }, [scalpReviewEnabled, status, userId, ordersBackend, reviewStep]);
+
   const value = useMemo(
     () => ({
+      scalpReview,
+      scalpReviewAvailable,
+      setScalpReviewEnabled: (enabled: boolean) => setReviewStep(enabled ? 0 : null),
       backend,
       ctrl,
       state,
@@ -203,7 +228,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       orderFault,
       setOrderFault,
     }),
-    [backend, ctrl, state, intents, fault, checkoutBackend, checkout, checkoutState, checkoutFault, ordersBackend, placement, placementState, history, historyState, orderFault],
+    [scalpReview, scalpReviewAvailable, backend, ctrl, state, intents, fault, checkoutBackend, checkout, checkoutState, checkoutFault, ordersBackend, placement, placementState, history, historyState, orderFault],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

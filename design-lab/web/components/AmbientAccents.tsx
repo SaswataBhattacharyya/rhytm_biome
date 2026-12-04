@@ -7,7 +7,7 @@
  * and drift slowly through measured free space:
  *
  *  - ≥1240 px: four organisms in the page gutters, beside the reading column
- *    (columns are ≤860 px, so the gutters start 450 px from the centre);
+ *    when the reading area leaves room;
  *  - <1240 px (phones, tablets): one organism in the band beside the page's
  *    back link, between the header and the first content block. Pages whose
  *    first row is not a back link have no free band there, so none is shown.
@@ -45,8 +45,6 @@ const GUTTER: Record<GutterKey, Accent> = {
 };
 const GUTTER_KEYS = Object.keys(GUTTER) as GutterKey[];
 const LANE: Accent = { kind: 'shortRod', size: 21, color: '#C98B6B', seed: 47, speed: 11, path: [[0, 0.45], [1, 0.3], [0.08, 0.75], [0.92, 0.6]] };
-/** Below this width the gutters are too narrow; the back-link lane is used instead. */
-const GUTTER_MIN = 1240;
 /** Lane limits: shortest usable band, widest run. */
 const LANE_MIN_H = 40;
 const LANE_MIN_W = 96;
@@ -199,7 +197,7 @@ function plan(key: string, a: Accent, size: number, W: number, H: number): Place
 type Box = { left: number; top: number; width: number; height: number };
 
 /**
- * Lane beside the back link (<1240 px), in shell coordinates: from the header's
+ * Lane beside the back link, in shell coordinates: from the header's
  * bottom edge to just above the first content block, right of the link. Null
  * when the page does not start with a back link or the band is too small.
  */
@@ -215,7 +213,7 @@ function measureLane(shell: HTMLElement): Box | null {
   const sr = shell.getBoundingClientRect();
   const shellTop = sr.top + window.scrollY; // page y of the shell
   const top = Math.max(0, headerControlsBottom() + 8 - shellTop);
-  const bottom = (sib ? sib.getBoundingClientRect().top : br.bottom + 24) - sr.top - 10;
+  const bottom = (sib ? sib.getBoundingClientRect().top : br.bottom + 16) - sr.top - 10;
   const left = br.right - sr.left + 24;
   // Stay near the link on wide tablets: a short lane keeps the runs brief and the drift visible.
   const box = { left, top, width: Math.min(LANE_MAX_W, sr.width - 12 - left), height: bottom - top };
@@ -263,7 +261,7 @@ export function AmbientAccents() {
         const p = plan(key, GUTTER[key], GUTTER[key].size, z.clientWidth, z.clientHeight);
         if (p) out.push(p);
       }
-      const laneBox = window.innerWidth < GUTTER_MIN ? measureLane(shell) : null;
+      const laneBox = out.length ? null : measureLane(shell);
       if (laneBox) {
         const size = Math.max(12, Math.min(LANE.size, (laneBox.height / 2 - 2) / 1.28));
         const p = plan('lane', LANE, size, laneBox.width, laneBox.height);
@@ -282,6 +280,8 @@ export function AmbientAccents() {
     ro.observe(shell);
     const main = shell.querySelector('main');
     if (main) ro.observe(main);
+    const header = document.querySelector('.site-header');
+    if (header) ro.observe(header);
     schedule();
     return () => {
       ro.disconnect();

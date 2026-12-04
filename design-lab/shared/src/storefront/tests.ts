@@ -20,6 +20,7 @@
  * come from the approved report palette (assets/report-color-tokens.json,
  * `background` values) and are used sparingly.
  */
+import { COUPLES_KIT_ID, SCALP_KIT_ID } from '../catalog/journey-fixture';
 import type { Media, TestType } from '../catalog/types';
 
 export const REPORT_FAMILIES = ['gut', 'skin', 'vaginal', 'infant', 'pet', 'protein'] as const;
@@ -282,7 +283,10 @@ export function buildStorefrontTests(catalogue: readonly TestType[], opts: { pre
 
 /** Detail lookup: a catalogue test by id (with its family metadata), or a preview-only entry by preview id. */
 export function findStorefrontTest(catalogueTest: TestType | null, id: string, opts: { preview: boolean }): StorefrontTest | null {
-  if (catalogueTest) return fromTest(catalogueTest, isReportFamily(catalogueTest.domain) ? TEST_PRESENTATION[catalogueTest.domain] : null);
+  if (catalogueTest) {
+    const separateKit = catalogueTest.id === SCALP_KIT_ID || catalogueTest.id === COUPLES_KIT_ID;
+    return fromTest(catalogueTest, !separateKit && isReportFamily(catalogueTest.domain) ? TEST_PRESENTATION[catalogueTest.domain] : null);
+  }
   if (!opts.preview) return null;
   const family = REPORT_FAMILIES.find((f) => TEST_PRESENTATION[f].previewId === id);
   return family ? previewOnly(TEST_PRESENTATION[family]) : null;

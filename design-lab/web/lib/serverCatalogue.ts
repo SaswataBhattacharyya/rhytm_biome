@@ -29,7 +29,7 @@ export function serverCatalogSource(): CatalogSource {
     // The first HTML response must respect a newly hidden item as well.
     return createHttpCatalog({ apiBase, timeoutMs: 3000, fetch: (url, init) => fetch(url, { ...init, cache: 'no-store' }) });
   }
-  return selectCatalogSource({ source, apiBase, scenario: null });
+  return selectCatalogSource({ source, apiBase, defaultScenario: 'journeys' });
 }
 
 const settle = async <T,>(p: Promise<T>): Promise<T | undefined> => {

@@ -17,6 +17,7 @@
  * fixture preview in the UI.
  */
 import supplied from '../catalog-fixture.json';
+import { JOURNEY_FIXTURE_PRODUCTS, JOURNEY_FIXTURE_TESTS } from '../catalog/journey-fixture';
 import { GALLERY_PREVIEW_PRODUCTS, GALLERY_PREVIEW_TESTS } from '../catalog/fixture';
 import type { Product, TestType } from '../catalog/types';
 import { DailyError } from '../daily/backend';
@@ -68,8 +69,8 @@ export function createFixtureCart(opts: {
   const carts = new Map<string, Cart>();
   const receipts = new Map<string, { hash: string; cart: Cart }>();
 
-  const tests: TestType[] = [...(supplied as { tests: TestType[] }).tests, ...GALLERY_PREVIEW_TESTS];
-  const products: Product[] = [...(supplied as { products: Product[] }).products, ...GALLERY_PREVIEW_PRODUCTS];
+  const tests: TestType[] = [...(supplied as { tests: TestType[] }).tests, ...GALLERY_PREVIEW_TESTS, ...JOURNEY_FIXTURE_TESTS];
+  const products: Product[] = [...(supplied as { products: Product[] }).products, ...GALLERY_PREVIEW_PRODUCTS, ...JOURNEY_FIXTURE_PRODUCTS];
 
   const wait = () => new Promise((r) => setTimeout(r, controls.latency));
   async function net() {

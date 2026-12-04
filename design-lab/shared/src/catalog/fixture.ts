@@ -3,7 +3,8 @@
  * fixture (catalog-fixture.json: one test, one product with an available and
  * an unavailable size, no media) and offers explicit review scenarios:
  *
- *   sample   the supplied fixture as-is (default)
+ *   sample   the supplied fixture as-is (shared default)
+ *   journeys the Gut kit plus the new Journey kits and products (default web preview)
  *   gallery  sample + two ORIGINAL labelled synthetic products: a three-image
  *            gallery and a single image (media served from preview assets)
  *   empty    published lists are empty
@@ -20,10 +21,11 @@
  * Scenarios are selected by review controls only, never by ordinary navigation.
  */
 import supplied from '../catalog-fixture.json';
+import { JOURNEY_FIXTURE_PRODUCTS, JOURNEY_FIXTURE_TESTS } from './journey-fixture';
 import { CatalogError, type CatalogSource } from './source';
 import type { Media, Product, TestType } from './types';
 
-export const CATALOG_SCENARIOS = ['sample', 'gallery', 'empty', 'slow', 'error', 'flaky', 'brokenmedia'] as const;
+export const CATALOG_SCENARIOS = ['sample', 'journeys', 'gallery', 'empty', 'slow', 'error', 'flaky', 'brokenmedia'] as const;
 export type CatalogScenario = (typeof CATALOG_SCENARIOS)[number];
 export const isCatalogScenario = (v: unknown): v is CatalogScenario => typeof v === 'string' && (CATALOG_SCENARIOS as readonly string[]).includes(v);
 
@@ -111,13 +113,14 @@ export function withPreviewKitMedia(t: TestType): TestType {
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 export function createFixtureCatalog(scenario: CatalogScenario = 'sample'): CatalogSource {
+  const withJourneys = scenario === 'journeys';
   const withGallery = scenario === 'gallery' || scenario === 'brokenmedia';
-  const tests = [...(supplied as { tests: TestType[] }).tests, ...(withGallery ? GALLERY_PREVIEW_TESTS : [])].map((t) =>
+  const tests = [...(supplied as { tests: TestType[] }).tests, ...(withGallery ? GALLERY_PREVIEW_TESTS : []), ...(withJourneys ? JOURNEY_FIXTURE_TESTS : [])].map((t) =>
     scenario === 'brokenmedia' && t.id === SAMPLE_KIT_ID
       ? { ...t, media: [{ ...SAMPLE_KIT_PREVIEW_MEDIA, url: 'https://media.invalid/rb-preview/kit-missing.png' }] }
       : withPreviewKitMedia(t),
   );
-  const products = [...(supplied as { products: Product[] }).products, ...(withGallery ? GALLERY_PREVIEW_PRODUCTS : [])];
+  const products = [...(supplied as { products: Product[] }).products, ...(withGallery ? GALLERY_PREVIEW_PRODUCTS : []), ...(withJourneys ? JOURNEY_FIXTURE_PRODUCTS : [])];
   const failedOnce = new Set<string>();
   const delay = scenario === 'slow' ? 2500 : 120;
 
@@ -136,7 +139,7 @@ export function createFixtureCatalog(scenario: CatalogScenario = 'sample'): Cata
     label: scenario === 'sample' ? 'synthetic fixture' : `synthetic fixture · ${scenario}`,
     listTests: () => read('tests', () => (scenario === 'empty' ? [] : tests)),
     getTest: (id) => read(`test:${id}`, () => (scenario === 'empty' ? null : tests.find((t) => t.id === id) ?? null)),
-    listProducts: () => read('products', () => (scenario === 'empty' ? [] : products)),
+    listProducts: () => read('products', () => (scenario === 'empty' ? [] : withJourneys ? JOURNEY_FIXTURE_PRODUCTS : products)),
     getProduct: (slug) => read(`product:${slug}`, () => (scenario === 'empty' ? null : products.find((p) => p.slug === slug) ?? null)),
   };
 }

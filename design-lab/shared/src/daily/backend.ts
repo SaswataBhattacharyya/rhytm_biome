@@ -34,7 +34,7 @@ export class DailyError extends Error {
   readonly kind: DailyErrorKind;
   readonly status: number;
   readonly code: string;
-  constructor(kind: DailyErrorKind, message: string, status = 0, code = kind.toUpperCase()) {
+  constructor(kind: DailyErrorKind, message: string, status = 0, code = kind.toUpperCase(), readonly requestId?: string) {
     super(message);
     this.name = 'DailyError';
     this.kind = kind;

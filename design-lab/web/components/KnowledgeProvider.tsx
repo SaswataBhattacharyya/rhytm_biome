@@ -7,7 +7,7 @@
  *  - Named Close button, Escape (dialog `cancel`), and browser/Android back
  *    (one history entry is pushed while open) all close it.
  *  - Focus returns to the opener when it can take focus, otherwise to the
- *    "Meet the microbes" heading.
+ *    "Meet the microbes" heading or the landing page's main content.
  *  - While open, ambient motion pauses; closing restores the prior state
  *    (it never starts motion the user had paused).
  *  - Content comes from a replaceable transport (D0: placeholder fixtures).
@@ -61,7 +61,7 @@ export function KnowledgeProvider({ children, transport }: { children: ReactNode
       el.isConnected &&
       el.getAttribute('aria-hidden') !== 'true' &&
       (el.tabIndex >= 0 || el.matches('a[href], button, input, select, textarea, summary'));
-    const target = focusable ? (el as HTMLElement) : document.getElementById(MEET_HEADING_ID);
+    const target = focusable ? el : document.getElementById(MEET_HEADING_ID) ?? document.getElementById('main');
     target?.focus({ preventScroll: !focusable });
   }, []);
 

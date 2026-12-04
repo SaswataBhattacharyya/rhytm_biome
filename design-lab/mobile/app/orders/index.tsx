@@ -7,7 +7,7 @@ import { Screen } from '../../src/components/ui';
 
 export default function OrdersScreen() {
   return (
-    <Screen header={false} contentStyle={{ paddingTop: 16 }}>
+    <Screen header={false} nativeHeader contentStyle={{ paddingTop: 16 }}>
       <OrdersContent />
     </Screen>
   );

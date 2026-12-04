@@ -9,14 +9,15 @@
 import { MicrobeLoading } from '../MicrobeLoading';
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
-import { PAYMENT_STATE_LABEL, formatINR, formatOrderDate, fulfillmentLabel, orderItemCount, spokenINR } from '@rb-lab/shared';
+import { PAYMENT_STATE_LABEL, SCALP_REVIEW_ORDER_ID, formatINR, formatOrderDate, fulfillmentLabel, orderItemCount, spokenINR } from '@rb-lab/shared';
 import { useDailySession } from '../DailySession';
+import { ScalpReviewPanel } from './ScalpReviewPanel';
 import { TestPaymentPanel } from './TestPaymentPanel';
 import { useCart } from '../cart/CartProvider';
 
-export function OrderDetailView({ id, placed = false }: { id: string; placed?: boolean }) {
+export function OrderDetailView({ id, placed = false, fromTests = false }: { id: string; placed?: boolean; fromTests?: boolean }) {
   const daily = useDailySession();
-  const { ordersBackend, history, historyState } = useCart();
+  const { ordersBackend, history, historyState, scalpReview } = useCart();
   const confirmRef = useRef<HTMLDivElement>(null);
   const signedIn = daily?.state.status === 'signedIn';
   const d = historyState?.details[id];
@@ -43,7 +44,7 @@ export function OrderDetailView({ id, placed = false }: { id: string; placed?: b
     return (
       <div className="cart-empty">
         <p>{daily.state.status === 'expired' ? 'Your session ended. Sign in again to see this order.' : 'Sign in to see this order.'}</p>
-        <Link href={`/sign-in?next=${encodeURIComponent(`/orders/${id}`)}`} className="btn btn-primary">
+        <Link href={`/sign-in?next=${encodeURIComponent(`/orders/${id}${fromTests ? '?from=tests' : ''}`)}`} className="btn btn-primary">
           Sign in
         </Link>
       </div>
@@ -73,6 +74,7 @@ export function OrderDetailView({ id, placed = false }: { id: string; placed?: b
   }
   const o = d.order;
   const n = orderItemCount(o);
+  const review = o.id === SCALP_REVIEW_ORDER_ID ? scalpReview : null;
   return (
     <article className="order-detail">
       {placed ? (
@@ -83,6 +85,7 @@ export function OrderDetailView({ id, placed = false }: { id: string; placed?: b
           <p>This is a test order. No money will be charged and no kit will ship.</p>
         </div>
       ) : null}
+      {review && <ScalpReviewPanel review={review} />}
       <dl className="order-meta">
         <div>
           <dt>Order reference</dt>
@@ -100,7 +103,7 @@ export function OrderDetailView({ id, placed = false }: { id: string; placed?: b
         )}
         <div>
           <dt>Delivery</dt>
-          <dd>{fulfillmentLabel(o.fulfillment_state)}</dd>
+          <dd>{review ? (review.step === 0 ? 'On its way' : 'Delivered') : fulfillmentLabel(o.fulfillment_state)}</dd>
         </div>
       </dl>
       <h2 id="order-items-title" className="order-items-title">

@@ -8,14 +8,11 @@
  *  - direction must accumulate ~12px before switching (no flicker)
  *  - stays visible while focus is inside, a menu is open, or after anchor jumps
  *
- * Relay 12 (plan 35 "Public navbar"): the bar shows only the logo, Tests,
- * Products, Book a kit, Sign in (an Account avatar with initials once signed
- * in) and Menu. Below 640 px Tests · Products · Book a kit move to a compact
- * second row so the logo keeps its minimum size. Cart, Display settings and
- * the grouped destinations live in Menu; the Menu button carries the cart
- * count.
+ * Our Journeys and Marketplace share the narrow-screen second row.
+ * Account and Menu stay alongside the home-linked logo.
  */
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type FocusEvent } from 'react';
 import { MENU_GROUP_LABEL, accountInitials, cartCount, menuDestinations, type MenuGroup } from '@rb-lab/shared';
 import { useCart } from './cart/CartProvider';
@@ -27,15 +24,10 @@ import { useTrustVisibility } from './trust/useTrust';
 const TOP_ZONE = 24;
 const DIRECTION_THRESHOLD = 12;
 
-/** The two catalogue links kept in the bar at every width. */
-export const NAV_LINKS = [
-  { href: '/tests', label: 'Tests' },
-  { href: '/products', label: 'Products' },
-];
-
 type Mode = 'top' | 'hidden' | 'shown';
 
 export function SiteHeader() {
+  const pathname = usePathname();
   const daily = useDailySession();
   const signedIn = daily?.state.status === 'signedIn';
   const initials = accountInitials(daily?.state.email);
@@ -47,7 +39,8 @@ export function SiteHeader() {
   const menuGroups: MenuGroup[] = ['shop', 'learn', 'account'];
   const [mode, setMode] = useState<Mode>('top');
   const [instant, setInstant] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [menu, setMenu] = useState<'closed' | 'hover' | 'pinned'>('closed');
+  const menuOpen = menu !== 'closed';
   const [displayOpen, setDisplayOpen] = useState(false);
   const headerRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -120,8 +113,10 @@ export function SiteHeader() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       if (menuOpen) {
-        setMenuOpen(false);
-        menuButtonRef.current?.focus();
+        setMenu('closed');
+        if (document.getElementById('site-menu')?.contains(document.activeElement)) {
+          menuButtonRef.current?.focus();
+        }
       } else if (displayOpen) {
         setDisplayOpen(false);
         displayButtonRef.current?.focus();
@@ -129,7 +124,7 @@ export function SiteHeader() {
     };
     const onPointer = (e: PointerEvent) => {
       if (!headerRef.current?.contains(e.target as Node)) {
-        setMenuOpen(false);
+        setMenu('closed');
         setDisplayOpen(false);
       }
     };
@@ -141,8 +136,20 @@ export function SiteHeader() {
     };
   }, [menuOpen, displayOpen]);
 
+  const hoverTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(hoverTimer.current), []);
+
+  const leaveHover = () => {
+    clearTimeout(hoverTimer.current);
+    hoverTimer.current = setTimeout(() => {
+      if (document.getElementById('site-menu')?.contains(document.activeElement)) return;
+      setMenu((value) => value === 'hover' ? 'closed' : value);
+    }, 220);
+  };
+
   const closeAll = () => {
-    setMenuOpen(false);
+    clearTimeout(hoverTimer.current);
+    setMenu('closed');
     setDisplayOpen(false);
     lock.current.anchorUntil = performance.now() + 700;
   };
@@ -166,25 +173,17 @@ export function SiteHeader() {
           </Link>
           <nav aria-label="Main" className="header-nav">
             <ul>
-              {NAV_LINKS.map((l) => (
-                <li key={l.href}>
-                  <Link href={l.href} onClick={closeAll}>
-                    {l.label}
-                  </Link>
-                </li>
-              ))}
-              {/* Narrow widths only: Book a kit joins the compact second row. */}
-              <li className="nav-book">
-                <Link href="/tests" className="btn btn-primary btn-small" onClick={closeAll}>
-                  Book a kit
+              <li>
+                <Link href="/journeys" aria-current={pathname === '/journeys' ? 'page' : pathname.startsWith('/journeys/') ? 'location' : undefined} onClick={closeAll}>
+                  Our Journeys
                 </Link>
+              </li>
+              <li>
+                <Link href="/marketplace" aria-current={pathname === '/marketplace' ? 'page' : undefined} onClick={closeAll}>Marketplace</Link>
               </li>
             </ul>
           </nav>
           <div className="header-actions">
-            <Link href="/tests" className="btn btn-primary header-cta" onClick={closeAll}>
-              Book a kit
-            </Link>
             {signedIn ? (
               <Link href="/account" className="header-account" aria-label="Account" title="Account" onClick={closeAll}>
                 <span className="account-avatar" aria-hidden="true">
@@ -206,8 +205,16 @@ export function SiteHeader() {
               aria-expanded={menuOpen}
               aria-controls="site-menu"
               aria-label={count ? `Menu, ${cartLabel.toLowerCase()}` : undefined}
+              onPointerEnter={(event) => {
+                if (event.pointerType !== 'mouse' || !window.matchMedia('(any-hover: hover) and (any-pointer: fine)').matches) return;
+                clearTimeout(hoverTimer.current);
+                setMenu((value) => value === 'closed' ? 'hover' : value);
+                setDisplayOpen(false);
+              }}
+              onPointerLeave={leaveHover}
               onClick={() => {
-                setMenuOpen((v) => !v);
+                clearTimeout(hoverTimer.current);
+                setMenu((value) => value === 'pinned' ? 'closed' : 'pinned');
                 setDisplayOpen(false);
               }}
             >
@@ -225,7 +232,10 @@ export function SiteHeader() {
           </div>
         </div>
         {menuOpen ? (
-          <div id="site-menu" className="site-menu">
+          <div id="site-menu" className="site-menu" onPointerEnter={() => clearTimeout(hoverTimer.current)} onPointerLeave={leaveHover}
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null) && menu === 'hover' && !event.currentTarget.matches(':hover')) leaveHover();
+            }}>
             <nav aria-label="Menu" className="menu-groups">
               {menuGroups.map((g) => {
                 const items = menuDestinations(g, { signedIn, ordersAvailable: !!cart.ordersBackend });
@@ -238,28 +248,28 @@ export function SiteHeader() {
                       {items.map((d) => (
                         <li key={d.key} className={d.key === 'menu.book' ? 'menu-cta' : undefined}>
                           <Link href={d.href} onClick={closeAll}>
-                            {d.label}
+                            <span>{d.label}</span>
                           </Link>
                         </li>
                       ))}
                       {g === 'shop' && cart.backend ? (
                         <li>
                           <Link href="/cart" onClick={closeAll} aria-label={cartLabel}>
-                            Cart{count ? ` (${count})` : ''}
+                            <span>Cart{count ? ` (${count})` : ''}</span>
                           </Link>
                         </li>
                       ) : null}
                       {g === 'learn' && expertsOn ? (
                         <li>
                           <Link href={trust.withReview('/experts')} onClick={closeAll}>
-                            Experts
+                            <span>Experts</span>
                           </Link>
                         </li>
                       ) : null}
                       {g === 'account' && !signedIn ? (
                         <li>
                           <Link href="/sign-in" onClick={closeAll}>
-                            Sign in
+                            <span>Sign in</span>
                           </Link>
                         </li>
                       ) : null}

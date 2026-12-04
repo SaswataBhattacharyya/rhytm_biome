@@ -1,0 +1,49 @@
+import Link from 'next/link';
+import { PERSONAS, WELLNESS_PROGRAMMES } from '@rb-lab/shared';
+import { BackLink } from '../../components/BackLink';
+import { JourneyIcon, JourneyImage } from '../../components/catalog/JourneyImage';
+import { CatalogShell } from '../../components/catalog/CatalogShell';
+import { StorefrontReveal } from '../../components/StorefrontReveal';
+import { PRIVATE_METADATA } from '../../lib/seo';
+
+export const metadata = { ...PRIVATE_METADATA, title: 'Our Journeys' };
+
+const sections = [
+  { id: 'personas', title: 'Choose your persona', journeys: PERSONAS },
+  { id: 'wellness', title: 'Wellness programs', journeys: WELLNESS_PROGRAMMES },
+];
+
+export default function Page() {
+  return (
+    <CatalogShell>
+      <BackLink href="/">Back to home</BackLink>
+      <h1>Our Journeys</h1>
+      <nav aria-label="On this page" className="journey-actions">
+        {sections.map(({ id, title }) => <a key={id} href={`#${id}`} className="btn btn-secondary">{title}</a>)}
+      </nav>
+      {sections.map(({ id, title, journeys }) => (
+        <section key={id} className="journey-section" aria-labelledby={id}>
+          <h2 id={id}>{title}</h2>
+          <ul className="test-grid journey-grid">
+            {journeys.map((journey) => (
+              <li key={journey.slug} data-enter="">
+                <Link href={`/journeys/${journey.slug}`} className="test-card journey-card" data-journey={journey.slug}>
+                  <JourneyImage slug={journey.slug} />
+                  <span className="tc-body">
+                    <h3 className="tc-title">
+                      <JourneyIcon slug={journey.slug} />
+                      <span>{journey.title}</span>
+                    </h3>
+                    <span>{journey.description}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      <p><Link className="btn btn-secondary" href="/marketplace">Browse Marketplace</Link></p>
+      <StorefrontReveal />
+    </CatalogShell>
+  );
+}

@@ -11,8 +11,8 @@
  *   ?testPreview=six|off                               six-test storefront preview
  *
  * Relay 12: the six-test preview (Gut, Skin, Vaginal, Infant, Pet, Protein)
- * is on by default with the fixture catalogue and opt-in (`testPreview=six`)
- * with the connected one. Preview-only tests can never be added to a cart.
+ * is available through `testPreview=six`. Legacy fixture scenarios still
+ * show it by default. Preview-only tests can never be added to a cart.
  *
  * Relay 13: `hidden` = the PUBLISHED revision's hidden keys (shared
  * VisibilityProvider) plus, in fixture previews only, the `?hide=` review
@@ -51,16 +51,17 @@ const CatalogCtx = createContext<Ctx>({ source: null, hidden: [], previewTests: 
 const ENV_SOURCE = process.env.NEXT_PUBLIC_RB_CATALOG_SOURCE;
 const ENV_API = process.env.NEXT_PUBLIC_RB_API_BASE;
 /** The default source for this build (no review scenario). */
-const defaultSource = () => selectCatalogSource({ source: ENV_SOURCE, apiBase: ENV_API, scenario: null });
+const defaultSource = () => selectCatalogSource({ source: ENV_SOURCE, apiBase: ENV_API, defaultScenario: 'journeys' });
 
 export function CatalogProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<{ source: CatalogSource | null; hidden: CatalogSectionKey[]; previewTests: boolean; review: string }>(() => {
     const source = defaultSource();
-    return { source, hidden: [], previewTests: source.mode === 'fixture', review: '' };
+    return { source, hidden: [], previewTests: false, review: '' };
   });
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
-    const scenario = q.get('catalog');
+    const requested = q.get('catalog');
+    const scenario = requested === 'journeys' && ENV_SOURCE === 'api' ? null : requested;
     const review = new URLSearchParams();
     if (isCatalogScenario(scenario)) review.set('catalog', scenario);
     if (q.get('hide')) review.set('hide', q.get('hide')!);
@@ -76,7 +77,7 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
       source,
       // Review override: fixture previews only. Connected clients use the published values.
       hidden: source.mode === 'fixture' ? parseHiddenSections(q.get('hide')) : [],
-      previewTests: tp === 'six' || (tp !== 'off' && source.mode === 'fixture'),
+      previewTests: tp === 'six' || (tp !== 'off' && source.mode === 'fixture' && isCatalogScenario(scenario) && scenario !== 'journeys'),
       review: review.toString(),
       };
     });

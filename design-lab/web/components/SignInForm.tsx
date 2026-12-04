@@ -20,7 +20,7 @@ import { MicrobeLoading } from './MicrobeLoading';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { FIXTURE_ACCOUNTS, isDailyError, safeReturnTo, type CartIntent, type RecoveryLinkState } from '@rb-lab/shared';
+import { FIXTURE_ACCOUNTS, isDailyError, type CartIntent, type RecoveryLinkState } from '@rb-lab/shared';
 import { GoogleSignIn } from './auth/GoogleSignIn';
 import { PasswordField } from './auth/PasswordField';
 import { RecoveryFlow, type RecoveryView } from './auth/RecoveryFlow';
@@ -38,7 +38,7 @@ function query(name: string): string | null {
   return new URLSearchParams(window.location.search).get(name);
 }
 
-export function SignInForm() {
+export function SignInForm({ returnTo }: { returnTo: string }) {
   const ctx = useDailySession();
   const { intents } = useCart();
   const router = useRouter();
@@ -51,13 +51,11 @@ export function SignInForm() {
   const [view, setView] = useState<View>('signin');
   const [initialLink, setInitialLink] = useState<RecoveryLinkState | null>(null);
   const [intent, setIntent] = useState<CartIntent | null>(null);
-  const [returnTo, setReturnTo] = useState('');
   const next = returnTo || FALLBACK;
   const errorRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    setReturnTo(safeReturnTo(query('next'), 'web', ''));
     setIntent(intents.get());
   }, [intents]);
 

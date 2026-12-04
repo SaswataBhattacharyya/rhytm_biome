@@ -12,10 +12,11 @@
  */
 import { reviewsFor, summarize, type Review } from '../../lib/trust/fixtures';
 import { MicrobeSvg } from '../MicrobeSvg';
+import { StorefrontReveal } from '../StorefrontReveal';
 import { usePrefs } from '../PrefsProvider';
 import { ReadMoreDialog } from './ReadMoreDialog';
 import { ReviewCard, ReviewFull, Stars } from './TrustCards';
-import { useReadMore, useReveal, useTrustVisibility } from './useTrust';
+import { useReadMore, useTrustVisibility } from './useTrust';
 
 const PREVIEW_COUNT = 3;
 type Item = { kind: 'one'; review: Review } | { kind: 'all' };
@@ -27,14 +28,13 @@ export function ProductReviews({ slug }: { slug: string }) {
 }
 
 function ReviewsSection({ slug }: { slug: string }) {
-  const ref = useReveal<HTMLElement>();
   const reviews = reviewsFor(slug);
   const summary = summarize(reviews);
   const { item, open, close } = useReadMore<Item>();
   const label = summary ? `Sample rating ${summary.average.toFixed(1)} out of 5 from ${summary.count} sample reviews` : '';
 
   return (
-    <section ref={ref} className="reviews trust-section" data-section="product.ratings_reviews" aria-labelledby="reviews-title">
+    <section data-enter="" className="reviews trust-section" data-section="product.ratings_reviews" aria-labelledby="reviews-title">
       <div className="reviews-head">
         <h2 id="reviews-title">{summary ? 'Sample ratings and reviews' : 'Ratings and reviews'}</h2>
       </div>
@@ -53,8 +53,8 @@ function ReviewsSection({ slug }: { slug: string }) {
             </div>
           </div>
           <ul className="reviews-grid" aria-label="Review previews">
-            {reviews.slice(0, PREVIEW_COUNT).map((r, i) => (
-              <li key={r.id} className="trust-item" style={{ ['--i' as string]: i }}>
+            {reviews.slice(0, PREVIEW_COUNT).map((r) => (
+              <li key={r.id} className="trust-item">
                 <ReviewCard r={r} onOpen={(ev) => open({ kind: 'one', review: r }, ev.currentTarget)} />
               </li>
             ))}
@@ -86,6 +86,7 @@ function ReviewsSection({ slug }: { slug: string }) {
       ) : (
         <EmptyReviews />
       )}
+      <StorefrontReveal />
     </section>
   );
 }

@@ -57,20 +57,24 @@ export function createApiCaller(cfg: { apiBase: string; fetch?: typeof fetch; ti
   async function apiError(res: Response): Promise<DailyError> {
     let code = '';
     let message = 'Request temporarily unavailable.';
+    let requestId: string | undefined;
     try {
       const body = (await res.json()) as ApiErrorBody;
       code = body.error?.code ?? '';
+      const id = body.error?.request_id;
+      // The API uses Fastify-generated request IDs. Keep arbitrary values out of diagnostics.
+      if (typeof id === 'string' && /^req-[0-9a-z]{1,6}$/.test(id)) requestId = id;
       if (body.error?.message && res.status < 500) message = body.error.message;
     } catch {
       /* non-JSON body */
     }
     const s = res.status;
-    if (s === 401) return new DailyError('unauthorized', 'Sign in to continue.', s, code || 'UNAUTHORIZED');
-    if (s === 403) return new DailyError('consent_required', message, s, code || 'FORBIDDEN');
-    if (s === 404) return new DailyError('not_found', message, s, code || 'NOT_FOUND');
-    if (s === 409) return new DailyError('conflict', message, s, code || 'CONFLICT');
-    if (s === 400 || s === 422) return new DailyError('validation', message, s, code || 'VALIDATION_FAILED');
-    return new DailyError('unavailable', 'Request temporarily unavailable.', s, code || 'UNAVAILABLE');
+    if (s === 401) return new DailyError('unauthorized', 'Sign in to continue.', s, code || 'UNAUTHORIZED', requestId);
+    if (s === 403) return new DailyError('consent_required', message, s, code || 'FORBIDDEN', requestId);
+    if (s === 404) return new DailyError('not_found', message, s, code || 'NOT_FOUND', requestId);
+    if (s === 409) return new DailyError('conflict', message, s, code || 'CONFLICT', requestId);
+    if (s === 400 || s === 422) return new DailyError('validation', message, s, code || 'VALIDATION_FAILED', requestId);
+    return new DailyError('unavailable', 'Request temporarily unavailable.', s, code || 'UNAVAILABLE', requestId);
   }
 
   async function call<T>(token: string, method: string, path: string, opts: { body?: unknown; key?: string } = {}): Promise<T> {

@@ -1,7 +1,7 @@
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback } from 'react';
 import { Pressable, View } from 'react-native';
-import { PAYMENT_STATE_LABEL, accountNextAction, cartCount, formatINR, formatOrderDate, type NextActionKind } from '@rb-lab/shared';
+import { SCALP_REVIEW_ORDER_ID, SCALP_REVIEW_STEPS, accountNextAction, cartCount, type NextActionKind } from '@rb-lab/shared';
 import { useCart } from '../data/CartProvider';
 import { useDaily } from '../data/DailyProvider';
 import { Button, Card, Txt } from './ui';
@@ -13,28 +13,26 @@ const ACTION_ROUTE: Record<NextActionKind, (orderId?: string) => Href> = {
   book: () => ({ pathname: '/explore', params: { section: 'tests' } }),
 };
 
-function Row({ title, detail, onPress }: { title: string; detail?: string; onPress: () => void }) {
+function Row({ title, onPress }: { title: string; onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => ({
         justifyContent: 'center',
-        gap: 2,
         minHeight: 48,
         paddingVertical: 6,
         opacity: pressed ? 0.65 : 1,
       })}
     >
-      <Txt variant="bodyStrong" style={{ textDecorationLine: 'underline' }}>{title}</Txt>
-      {detail && <Txt variant="caption" tone="muted">{detail}</Txt>}
+      <Txt variant="bodyStrong">{title}</Txt>
     </Pressable>
   );
 }
 
 export function AccountContent() {
   const { session } = useDaily();
-  const { state: cart, placementState, history, historyState, ordersBackend } = useCart();
+  const { state: cart, placementState, history, historyState, scalpReview } = useCart();
   const signedIn = session.status === 'signedIn';
   useFocusEffect(
     useCallback(() => {
@@ -58,28 +56,21 @@ export function AccountContent() {
   const list = historyState?.list;
   const latest = list?.status === 'ready' ? (list.items[0] ?? null) : null;
   const next = accountNextAction({ attempt: placementState?.attempt ?? null, cartItems: cartCount(cart?.cart ?? null), latestOrder: latest });
-  const orders = !ordersBackend
-    ? 'Orders aren’t available in this build.'
-    : !list || list.status === 'idle' || list.status === 'loading'
-      ? 'Loading your orders…'
-      : list.status === 'error'
-        ? 'Couldn’t load your orders.'
-        : latest
-          ? `Latest: ${formatOrderDate(latest.created_at)} · ${formatINR(latest.total_paise)} · ${PAYMENT_STATE_LABEL[latest.payment_state]}`
-          : 'No orders yet.';
+  const scalp = scalpReview && !placementState?.attempt ? SCALP_REVIEW_STEPS[scalpReview.step] : null;
 
   return (
     <View style={{ gap: 12 }}>
       <Card>
-        <Txt variant="heading" accessibilityRole="header">{next.title}</Txt>
-        <Txt tone="muted">{next.body}</Txt>
-        <Button label={next.label} onPress={() => router.push(ACTION_ROUTE[next.kind](latest?.id))} />
+        <Txt variant="heading" accessibilityRole="header">{scalp?.title ?? next.title}</Txt>
+        <Txt tone="muted">{scalp?.body ?? next.body}</Txt>
+        <Button label={scalp ? 'View Scalp kit' : next.label}
+          onPress={() => router.push(scalp ? ACTION_ROUTE['view-order'](SCALP_REVIEW_ORDER_ID) : ACTION_ROUTE[next.kind](latest?.id))} />
       </Card>
       <Card style={{ gap: 4 }}>
         <Txt variant="heading" accessibilityRole="header">Orders and tests</Txt>
-        <Row title="Your orders" detail={orders} onPress={() => router.push('/orders')} />
-        <Row title="Your tests" detail="Kits you’ve ordered." onPress={() => router.push('/account-tests')} />
-        <Row title="Reports" detail="Personal reports are coming later."
+        <Row title="Your orders" onPress={() => router.push('/orders')} />
+        <Row title="Your tests" onPress={() => router.push('/account-tests')} />
+        <Row title="Reports"
           onPress={() => router.push({ pathname: '/reports', params: { from: 'account' } })} />
       </Card>
       <Card style={{ gap: 4 }}>

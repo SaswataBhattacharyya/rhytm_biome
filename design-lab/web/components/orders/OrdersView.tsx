@@ -8,20 +8,20 @@
 import { MicrobeLoading } from '../MicrobeLoading';
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
-import { PAYMENT_STATE_LABEL, formatINR, formatOrderDate, orderHistoryRows, spokenINR, type Order } from '@rb-lab/shared';
+import { PAYMENT_STATE_LABEL, SCALP_REVIEW_ORDER_ID, SCALP_REVIEW_STEPS, formatINR, formatOrderDate, orderHistoryRows, spokenINR, type Order } from '@rb-lab/shared';
 import { BackendBadge, useDailySession } from '../DailySession';
 import { useCart } from '../cart/CartProvider';
 import { OrderRecovery } from './OrderRecovery';
 
 const refTail = (ref: string) => ref.slice(-6);
 
-function rowLabel(o: Order, summary: string) {
-  return `Order placed ${formatOrderDate(o.created_at)}. ${summary}. Total ${spokenINR(o.total_paise)}. ${PAYMENT_STATE_LABEL[o.payment_state]}, sandbox. Reference ending ${refTail(o.order_number).split('').join(' ')}.`;
+function rowLabel(o: Order, summary: string, status?: string) {
+  return `Order placed ${formatOrderDate(o.created_at)}. ${summary}. Total ${spokenINR(o.total_paise)}. ${status ?? PAYMENT_STATE_LABEL[o.payment_state]}, sandbox. Reference ending ${refTail(o.order_number).split('').join(' ')}.`;
 }
 
 export function OrdersView({ kitsOnly = false }: { kitsOnly?: boolean }) {
   const daily = useDailySession();
-  const { ordersBackend, history, historyState } = useCart();
+  const { ordersBackend, history, historyState, scalpReview } = useCart();
   const listRef = useRef<HTMLOListElement>(null);
   const focusFrom = useRef<number | null>(null);
   const signedIn = daily?.state.status === 'signedIn';
@@ -89,21 +89,24 @@ export function OrdersView({ kitsOnly = false }: { kitsOnly?: boolean }) {
             {list.nextCursor || kitsOnly ? '' : ' · all orders'}
           </p>
           <ol ref={listRef} className="order-list" aria-label="Your sandbox orders">
-            {rows.map(({ order: o, summary }) => (
-              <li key={o.id}>
-                <Link href={`/orders/${o.id}${kitsOnly ? '?from=tests' : ''}`} className="order-row" aria-label={rowLabel(o, summary)}>
-                  <span className="orw-main">
-                    <span className="orw-summary">{summary}</span>
-                    <span className="orw-date">{formatOrderDate(o.created_at)}</span>
-                    <span className="orw-ref">{o.order_number}</span>
-                  </span>
-                  <span className="orw-side">
-                    <span className="orw-total">{formatINR(o.total_paise)}</span>
-                    <span className="order-chip">{PAYMENT_STATE_LABEL[o.payment_state]}</span>
-                  </span>
-                </Link>
-              </li>
-            ))}
+            {rows.map(({ order: o, summary }) => {
+              const status = scalpReview && o.id === SCALP_REVIEW_ORDER_ID ? SCALP_REVIEW_STEPS[scalpReview.step].title : undefined;
+              return (
+                <li key={o.id}>
+                  <Link href={`/orders/${o.id}${kitsOnly ? '?from=tests' : ''}`} className="order-row" aria-label={rowLabel(o, summary, status)}>
+                    <span className="orw-main">
+                      <span className="orw-summary">{summary}</span>
+                      <span className="orw-date">{formatOrderDate(o.created_at)}</span>
+                      <span className="orw-ref">{o.order_number}</span>
+                    </span>
+                    <span className="orw-side">
+                      <span className="orw-total">{formatINR(o.total_paise)}</span>
+                      <span className="order-chip">{status ?? PAYMENT_STATE_LABEL[o.payment_state]}</span>
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
           </ol>
           {list.more === 'error' ? (
             <div className="daily-banner" data-tone="danger" role="alert">

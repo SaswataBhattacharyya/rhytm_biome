@@ -11,12 +11,11 @@ export default function OrderScreen() {
   const { id, placed, from } = useLocalSearchParams<{ id: string; placed?: string; from?: string }>();
   const isPlaced = placed === '1';
   return (
-    <Screen header={false} contentStyle={{ paddingTop: 16 }}>
+    <Screen header={false} nativeHeader contentStyle={{ paddingTop: 16 }}>
       <Stack.Screen options={{ title: isPlaced ? 'Sandbox order placed' : 'Order details' }} />
-      <OrderDetailContent id={String(id ?? '')} placed={isPlaced} />
-      {from === 'tests' && (
-        <Button label="Back to Your tests" kind="quiet" onPress={() => router.dismissTo('/account-tests')} />
-      )}
+      <OrderDetailContent id={String(id ?? '')} placed={isPlaced} fromTests={from === 'tests'} />
+      <Button label={from === 'tests' ? 'Back to Your tests' : 'Back to Your orders'} kind="quiet"
+        onPress={() => router.dismissTo(from === 'tests' ? '/account-tests' : '/orders')} />
     </Screen>
   );
 }

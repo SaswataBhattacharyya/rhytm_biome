@@ -7,7 +7,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CART_FAULTS, CATALOG_SCENARIOS, CHECKOUT_FAULTS, ORDER_FAULTS, CATALOG_SECTIONS, type CatalogSectionKey, type ThemePreference } from '@rb-lab/shared';
+import { CART_FAULTS, CATALOG_SCENARIOS, CHECKOUT_FAULTS, ORDER_FAULTS, SCALP_REVIEW_NAME, CATALOG_SECTIONS, type CatalogSectionKey, type ThemePreference } from '@rb-lab/shared';
 import { useCart } from '../src/data/CartProvider';
 import { useCatalog } from '../src/data/CatalogProvider';
 import { useDaily } from '../src/data/DailyProvider';
@@ -22,6 +22,7 @@ const MODES: { id: ThemePreference; label: string }[] = [
 
 export default function Settings() {
   const { pref, setPref, paused, setPaused, reducedMotion, reviewer, setReviewer, colors } = useAppTheme();
+  const { scalpReviewAvailable, setScalpReviewEnabled } = useCart();
   const insets = useSafeAreaInsets();
   return (
     <ScrollView style={{ backgroundColor: colors.canvas }} contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: insets.bottom + 32 }}>
@@ -55,6 +56,15 @@ export default function Settings() {
           Reviewer tools
         </Txt>
         <Switch label="Reviewer mode" checked={reviewer} onToggle={() => setReviewer(!reviewer)} />
+        {reviewer && scalpReviewAvailable && (
+          <>
+            <Button kind="secondary" label={`Start sim2 · ${SCALP_REVIEW_NAME}`} onPress={() => {
+              setScalpReviewEnabled(true);
+              router.push('/account');
+            }} />
+            <Button kind="quiet" label="Exit simulation" onPress={() => setScalpReviewEnabled(false)} />
+          </>
+        )}
         {reviewer ? <CatalogReviewTools /> : null}
         {reviewer ? <CartReviewTools /> : null}
         {reviewer ? <CheckoutReviewTools /> : null}

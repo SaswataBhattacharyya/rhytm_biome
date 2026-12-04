@@ -23,14 +23,19 @@ export function SiteFooter() {
         <nav aria-label="Footer">
           <ul>
             <li>
-              <Link href="/tests">Tests</Link>
+              <Link href="/journeys">Our Journeys</Link>
             </li>
             <li>
-              <Link href="/products">Products</Link>
+              <Link href="/marketplace">Marketplace</Link>
             </li>
             <li>
-              <Link href="/#faq">Support and FAQ</Link>
+              <Link href="/help">FAQs &amp; Support</Link>
             </li>
+            <li>
+              <Link href="/how-it-works">How it works</Link>
+            </li>
+            <li><Link href="/science">Science</Link></li>
+            <li><Link href="/about">About us</Link></li>
             <li>
               <FooterAccountLink />
             </li>

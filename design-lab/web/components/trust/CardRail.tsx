@@ -21,6 +21,7 @@ interface RailState {
 
 export function CardRail({ label, noun, count, children }: { label: string; noun: string; count: number; children: ReactNode }) {
   const track = useRef<HTMLUListElement>(null);
+  const pageTarget = useRef<number | null>(null);
   const id = useId();
   const [st, setSt] = useState<RailState>({ overflow: false, first: 0, last: count - 1, atStart: true, atEnd: true });
 
@@ -28,10 +29,17 @@ export function CardRail({ label, noun, count, children }: { label: string; noun
     const el = track.current;
     if (!el) return;
     const box = el.getBoundingClientRect();
+    let closest = 0;
+    let closestDistance = Infinity;
     let first = -1;
     let last = -1;
     Array.from(el.children).forEach((c, i) => {
       const r = c.getBoundingClientRect();
+      const distance = Math.abs(r.left + r.width / 2 - (box.left + box.width / 2));
+      if (distance < closestDistance) {
+        closestDistance = distance;
+        closest = i;
+      }
       if (r.left >= box.left - 2 && r.right <= box.right + 2) {
         if (first < 0) first = i;
         last = i;
@@ -39,8 +47,8 @@ export function CardRail({ label, noun, count, children }: { label: string; noun
     });
     const next: RailState = {
       overflow: el.scrollWidth > el.clientWidth + 2,
-      first: Math.max(0, first),
-      last: Math.max(0, last),
+      first: first < 0 ? closest : first,
+      last: last < 0 ? closest : last,
       atStart: el.scrollLeft <= 2,
       atEnd: el.scrollLeft + el.clientWidth >= el.scrollWidth - 2,
     };
@@ -52,17 +60,32 @@ export function CardRail({ label, noun, count, children }: { label: string; noun
     if (!el) return;
     measure();
     let raf = 0;
-    const onScroll = () => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(measure);
+    let settleTimer = 0;
+    const settle = () => {
+      pageTarget.current = null;
+      measure();
     };
-    const ro = new ResizeObserver(onScroll);
+    const onResize = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        if (pageTarget.current === null) measure();
+      });
+    };
+    const onScroll = () => {
+      window.clearTimeout(settleTimer);
+      settleTimer = window.setTimeout(settle, 150);
+    };
+    const hasScrollEnd = Reflect.has(el, 'onscrollend');
+    const ro = new ResizeObserver(onResize);
     ro.observe(el);
     Array.from(el.children).forEach((c) => ro.observe(c));
-    el.addEventListener('scroll', onScroll, { passive: true });
+    if (hasScrollEnd) el.addEventListener('scrollend', settle);
+    else el.addEventListener('scroll', onScroll, { passive: true });
     return () => {
       cancelAnimationFrame(raf);
+      window.clearTimeout(settleTimer);
       ro.disconnect();
+      el.removeEventListener('scrollend', settle);
       el.removeEventListener('scroll', onScroll);
     };
   }, [measure, count]);
@@ -73,12 +96,19 @@ export function CardRail({ label, noun, count, children }: { label: string; noun
     if (!el || !card) return;
     const gap = parseFloat(getComputedStyle(el).columnGap) || 0;
     const perView = Math.max(1, st.last - st.first + 1);
-    el.scrollBy({ left: dir * perView * (card.offsetWidth + gap), behavior: motionAllowed() ? 'smooth' : 'auto' });
+    const start = pageTarget.current ?? el.scrollLeft;
+    const end = el.scrollWidth - el.clientWidth;
+    const left = Math.max(0, Math.min(end, start + dir * perView * (card.getBoundingClientRect().width + gap)));
+    if (Math.abs(el.scrollLeft - left) < 1 && pageTarget.current === null) return;
+    pageTarget.current = left;
+    el.scrollTo({ left, behavior: motionAllowed() ? 'smooth' : 'auto' });
   };
 
   return (
     <div className="trust-rail" data-overflow={st.overflow || undefined}>
-      <ul ref={track} id={id} className="trust-track" aria-label={label}>
+      <ul ref={track} id={id} className="trust-track" aria-label={label}
+        onPointerDown={() => { pageTarget.current = null; }}
+        onWheel={() => { pageTarget.current = null; }}>
         {children}
       </ul>
       {st.overflow ? (

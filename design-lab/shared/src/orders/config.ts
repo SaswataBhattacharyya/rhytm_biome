@@ -21,18 +21,20 @@ export function selectOrdersBackend(env: {
   cartApiBase?: string;
   apiBase?: string;
   fault?: OrderFault | null;
+  scalpReview?: boolean;
 }): OrdersBackend | null {
   if (!env.cart || !env.checkout) return null;
   if (env.cart.mode === 'connected') {
     const base = env.cartApiBase || env.apiBase;
     return base ? createHttpOrders({ apiBase: base }) : null;
   }
-  if (env.checkout.mode !== 'fixture') return null;
+  if (env.daily.mode !== 'fixture' || env.checkout.mode !== 'fixture') return null;
   const fx = env.daily as FixtureBackend;
   return createFixtureOrders({
     cart: env.cart as CartFixture,
     checkout: env.checkout as CheckoutFixture,
     userIdFor: (t) => fx.userIdFor(t),
     fault: env.fault ?? 'none',
+    scalpReview: env.scalpReview,
   });
 }

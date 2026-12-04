@@ -47,7 +47,7 @@ export function PosterField({ theme }: { theme: ThemeName }) {
 /**
  * Magnifier with all four morphologies in focus. Fills the .lens-anchor box.
  * Organisms are pointer-selectable (no wriggle); keyboard and screen-reader
- * users use the "Meet the microbes" list, so these stay aria-hidden.
+ * users use the "Meet the microbes" list on Science, so these stay aria-hidden.
  */
 export function LensPoster({ theme, onSelect }: { theme: ThemeName; onSelect?: (kind: MicrobeKind, el: Element) => void }) {
   const dark = theme === 'dark';

@@ -14,7 +14,7 @@ import { OwnerToolsLink } from './OwnerSettings';
 import { useVisibilityEditor } from './useVisibilityEditor';
 
 const LATER = [
-  { name: 'Catalogue variants and stock', note: 'Manage additional sizes and stock levels' },
+  { name: 'Variant setup and stock history', note: 'Create sizes and manage inventory lots' },
   { name: 'Orders and returns', note: 'Order queue, fulfilment and refunds' },
   { name: 'Lab and reports', note: 'Samples, report review and release' },
   { name: 'Site settings', note: 'Footer links, business location and other sections' },
@@ -41,7 +41,7 @@ export function AdminHub() {
                 <Link href={INVENTORY_COPY[k].path} className="am-link">
                   <span className="am-name">{INVENTORY_COPY[k].title}</span>
                   <span className="am-note">{INVENTORY_COPY[k].hub}</span>
-                  <span className="am-meta">{k === 'kits' ? 'Publication controls' : 'Copy and publication controls'}</span>
+                  <span className="am-meta">{k === 'tests' ? 'Copy and publication controls' : 'Publication and stock controls'}</span>
                 </Link>
               </li>
             ))}

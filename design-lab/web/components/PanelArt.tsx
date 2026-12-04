@@ -2,8 +2,11 @@
  * Original small outline illustrations for the homepage panels.
  * currentColor = line colour; --panel-accent = fill accent.
  * Relay 12 adds `products` (a lidded jar beside a small pouch).
+ * Relay 25 names the parts the homepage panels animate on hover/focus
+ * (persona dots, wellness sprout, the three product packages); the drawing
+ * is unchanged.
  */
-type ArtKind = 'kit' | 'reports' | 'log' | 'progress' | 'products';
+type ArtKind = 'kit' | 'reports' | 'log' | 'progress' | 'products' | 'persona' | 'wellness';
 
 export function PanelArt({ kind }: { kind: ArtKind }) {
   const common = {
@@ -20,6 +23,30 @@ export function PanelArt({ kind }: { kind: ArtKind }) {
     className: 'panel-art',
   };
   switch (kind) {
+    case 'persona':
+      return (
+        <svg {...common}>
+          <circle cx="23" cy="25" r="9" />
+          <path d="M7 56c0-12 6-20 16-20s16 8 16 20zM38 33h4c7 0 5-15 14-15M42 33h14M42 33c7 0 5 15 14 15" />
+          <g fill="var(--panel-accent)">
+            <circle className="pa-dot" cx="61" cy="18" r="5" />
+            <circle className="pa-dot" cx="61" cy="33" r="5" />
+            <circle className="pa-dot" cx="61" cy="48" r="5" />
+          </g>
+        </svg>
+      );
+    case 'wellness':
+      return (
+        <svg {...common}>
+          <path d="M8 57h56M14 46c12 0 12-9 24-9 10 0 15-5 15-16" />
+          <g fill="var(--panel-accent)">
+            <circle cx="14" cy="46" r="5" />
+            <circle cx="32" cy="38" r="5" />
+            <circle cx="49" cy="32" r="5" />
+            <path className="pa-sprout" d="M53 22c-8 1-12-4-13-10 7 0 12 4 13 10Zm0 0c1-9 6-13 13-13-1 7-5 13-13 13Z" />
+          </g>
+        </svg>
+      );
     case 'kit':
       return (
         <svg {...common}>
@@ -52,11 +79,18 @@ export function PanelArt({ kind }: { kind: ArtKind }) {
     case 'products':
       return (
         <svg {...common}>
-          <rect x="16" y="26" width="26" height="34" rx="6" />
-          <path d="M19 26 V20 H39 V26" />
-          <rect x="21" y="36" width="16" height="12" rx="2" fill="var(--panel-accent)" />
-          <path d="M46 34 Q46 30 50 30 H56 Q60 30 60 34 V58 Q60 60 58 60 H48 Q46 60 46 58 Z" />
-          <path d="M49 30 V26 Q53 23 57 26 V30" strokeWidth="1.4" />
+          <g className="pa-pack" data-pack="bag">
+            <path d="M44 27h21l-4 23h-4M45 32h19" />
+          </g>
+          <g className="pa-pack" data-pack="jar">
+            <rect x="8" y="25" width="29" height="32" rx="6" />
+            <path d="M13 25v-7h19v7" />
+            <rect x="14" y="33" width="17" height="11" rx="2" fill="var(--panel-accent)" />
+          </g>
+          <g className="pa-pack" data-pack="box">
+            <rect x="31" y="49" width="26" height="14" rx="4" fill="var(--surface)" />
+            <path d="M35 49v-4h18v4m-16 6h14" />
+          </g>
         </svg>
       );
     case 'progress':

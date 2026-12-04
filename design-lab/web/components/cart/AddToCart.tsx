@@ -14,7 +14,7 @@
 import { MicrobeLoading } from '../MicrobeLoading';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { createIntent, returnPath, type CartIntent, type CartItemRef } from '@rb-lab/shared';
 import { useDailySession } from '../DailySession';
 import { useCart } from './CartProvider';
@@ -61,6 +61,10 @@ export function AddToCart({
   const daily = useDailySession();
   const { backend, ctrl, state, intents } = useCart();
   const router = useRouter();
+  const id = useId();
+  const statusId = `${id}-status`;
+  const unavailableId = `${id}-unavailable`;
+  const confirmId = `${id}-confirm`;
   const statusRef = useRef<HTMLDivElement>(null);
   const [localError, setLocalError] = useState<string | null>(null);
 
@@ -100,8 +104,8 @@ export function AddToCart({
   // Returned from sign-in with a saved selection: confirm it once.
   if (intent && signedIn) {
     return (
-      <div className="cart-confirm" role="group" aria-labelledby="cart-confirm-title">
-        <p id="cart-confirm-title" className="cart-confirm-title">
+      <div className="cart-confirm" role="group" aria-labelledby={confirmId}>
+        <p id={confirmId} className="cart-confirm-title">
           Add <strong>{itemText(intent.item)}</strong> to your cart?
         </p>
         <p className="cart-confirm-sub">You chose this before signing in. Nothing has been added yet.</p>
@@ -134,19 +138,19 @@ export function AddToCart({
         className="btn btn-primary add-to-cart-btn"
         disabled={!item || !!op}
         aria-disabled={!item || undefined}
-        aria-describedby={!item ? 'add-unavailable' : 'add-status'}
+        aria-describedby={!item ? unavailableId : statusId}
         onClick={() => item && void add(item)}
       >
         {busy ? 'Adding…' : label}
       </button>
       {!item ? (
-        <p id="add-unavailable" className="cart-hint">
+        <p id={unavailableId} className="cart-hint">
           {unavailableReason ?? 'Unavailable'}
         </p>
       ) : !signedIn ? (
         <p className="cart-hint">You’ll sign in first, then confirm.</p>
       ) : null}
-      <div id="add-status" ref={statusRef} tabIndex={-1} className="add-status" aria-live="polite">
+      <div id={statusId} ref={statusRef} tabIndex={-1} className="add-status" aria-live="polite">
         {busy ? <MicrobeLoading announce={false}>Adding to your cart…</MicrobeLoading> : null}
         {pending?.status === 'unknown' ? (
           <div className="daily-banner" data-tone="warning" role="alert">

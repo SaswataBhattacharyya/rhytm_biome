@@ -246,15 +246,18 @@ export function Screen({
   children,
   footer,
   header = true,
+  nativeHeader = false,
   contentStyle,
 }: {
   children: ReactNode;
   footer?: ReactNode;
   header?: boolean;
+  nativeHeader?: boolean;
   contentStyle?: StyleProp<ViewStyle>;
 }) {
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
+  const topInset = nativeHeader ? 0 : insets.top;
   useReviewerDeepLink();
   // Edge-to-edge Android does not resize the window for the keyboard; pad instead
   // so the sticky footer action stays reachable above it (verify on device).
@@ -262,7 +265,7 @@ export function Screen({
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: colors.canvas }}>
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={[s.screen, { paddingTop: insets.top + 8, paddingBottom: 32 }, contentStyle]}
+        contentContainerStyle={[s.screen, { paddingTop: topInset + 8, paddingBottom: 32 }, contentStyle]}
         keyboardShouldPersistTaps="handled"
       >
         {header ? <AppHeader /> : null}
@@ -270,12 +273,12 @@ export function Screen({
       </ScrollView>
       {/* NATIVE-SHEET-01: edge-to-edge Android draws content under the status
           bar; an opaque scrim keeps scrolled text out from behind system icons. */}
-      <View
+      {topInset > 0 && <View
         pointerEvents="none"
         accessible={false}
         importantForAccessibility="no-hide-descendants"
-        style={{ position: 'absolute', left: 0, right: 0, top: 0, height: insets.top, backgroundColor: colors.canvas }}
-      />
+        style={{ position: 'absolute', left: 0, right: 0, top: 0, height: topInset, backgroundColor: colors.canvas }}
+      />}
       {footer ? (
         <View style={[s.footer, { backgroundColor: colors.canvas, borderTopColor: colors.border }]}>{footer}</View>
       ) : null}

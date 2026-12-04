@@ -15,16 +15,17 @@
  *                   keys, swipe; single image shows no controls.
  *  MediaFallback  — the brand lockup on a tinted panel when there is no media.
  */
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { PREVIEW_MEDIA_SCHEME, type Media } from '@rb-lab/shared';
 import { Logo } from '../Logo';
 
 const HOVER_INTENT_MS = 350;
 const STEP_MS = 1400;
 
-/** Preview scheme → bundled asset; http(s) passes through; anything else is ignored. */
+/** Resolve bundled catalogue assets and published HTTP(S) images. */
 export function mediaSrc(url: string): string | null {
   if (url.startsWith(PREVIEW_MEDIA_SCHEME)) return `/catalog-preview/${url.slice(PREVIEW_MEDIA_SCHEME.length)}.png`;
+  if (/^\/(?:kit|product)-gallery\/[a-z0-9-]+\.webp$/.test(url)) return url;
   if (/^https?:\/\//.test(url)) return url;
   return null;
 }
@@ -83,17 +84,21 @@ export function CardMedia({ media, title }: { media: Media[]; title: string }) {
     }, STEP_MS);
   }, [items.length, stop]);
 
-  const onEnter = (e: PointerEvent) => {
-    if (e.pointerType !== 'mouse' || items.length < 2) return;
-    setArmed(true);
-    if (intent.current) clearTimeout(intent.current);
-    intent.current = setTimeout(start, HOVER_INTENT_MS);
-  };
-
-  // Stop when offscreen, on tab/window blur, when motion is paused, and on unmount.
+  // Marketplace previews respond over the whole card, including its title and actions.
   useEffect(() => {
     if (items.length < 2) return;
     const el = ref.current;
+    const hoverTarget = el?.closest<HTMLElement>('.market-card') ?? el;
+    const onEnter = (e: globalThis.PointerEvent) => {
+      if (e.pointerType !== 'mouse' || !motionAllowed()) return;
+      if (intent.current) clearTimeout(intent.current);
+      intent.current = setTimeout(() => {
+        setArmed(true);
+        start();
+      }, HOVER_INTENT_MS);
+    };
+    hoverTarget?.addEventListener('pointerenter', onEnter);
+    hoverTarget?.addEventListener('pointerleave', stop);
     const io = typeof IntersectionObserver !== 'undefined' && el ? new IntersectionObserver(([en]) => !en.isIntersecting && stop()) : null;
     if (io && el) io.observe(el);
     const onVis = () => document.visibilityState !== 'visible' && stop();
@@ -108,6 +113,8 @@ export function CardMedia({ media, title }: { media: Media[]; title: string }) {
       if (r && (r.bottom < 0 || r.top > window.innerHeight)) stop();
     }
     return () => {
+      hoverTarget?.removeEventListener('pointerenter', onEnter);
+      hoverTarget?.removeEventListener('pointerleave', stop);
       io?.disconnect();
       mo.disconnect();
       document.removeEventListener('visibilitychange', onVis);
@@ -115,15 +122,13 @@ export function CardMedia({ media, title }: { media: Media[]; title: string }) {
       window.removeEventListener('scroll', onScrollCheck);
       stop();
     };
-  }, [items.length, stop]);
+  }, [items.length, start, stop]);
 
   if (!items.length) return <div className="card-media" ref={ref}><MediaFallback label={title} /></div>;
   return (
     <div
       className="card-media"
       ref={ref}
-      onPointerEnter={onEnter}
-      onPointerLeave={stop}
       data-running={running || undefined}
       data-index={idx}
     >

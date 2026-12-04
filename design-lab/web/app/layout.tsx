@@ -36,7 +36,7 @@ const plexMono = localFont({
 // private segments set noindex regardless.
 export const metadata: Metadata = {
   title: SITE_NAME,
-  description: 'Rhythm Biome kits and daily check-ins help you understand your microbiome over time.',
+  description: 'Get to know your microbiome and follow its rhythm over time.',
   robots: indexingAllowed() ? { index: true, follow: true } : NOINDEX,
 };
 

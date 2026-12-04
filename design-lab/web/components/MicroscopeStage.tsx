@@ -347,7 +347,7 @@ export function MicroscopeStage() {
           )
         : null}
       <p className="sr-only" aria-live="polite">
-        {mode === 'static' ? 'Showing a still microscope illustration. Use Meet the microbes to open cards.' : ''}
+        {mode === 'static' ? 'Showing a still microscope illustration. Microbe cards are available on the Science page.' : ''}
       </p>
     </>
   );

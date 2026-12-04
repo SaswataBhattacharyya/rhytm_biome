@@ -14,7 +14,7 @@ import { EXPERTS, TESTIMONIALS, type Expert, type Testimonial } from '../../lib/
 import { CardRail } from './CardRail';
 import { ReadMoreDialog } from './ReadMoreDialog';
 import { ExpertCard, ExpertFull, TestimonialCard, TestimonialFull } from './TrustCards';
-import { useReadMore, useReveal, useTrustVisibility } from './useTrust';
+import { useReadMore, useTrustVisibility } from './useTrust';
 
 export function HomeTrust() {
   const { visible, withReview } = useTrustVisibility();
@@ -27,10 +27,9 @@ export function HomeTrust() {
 }
 
 function ExpertsPreview({ directory, withReview }: { directory: boolean; withReview: (h: string) => string }) {
-  const ref = useReveal<HTMLElement>();
   const { item, open, close } = useReadMore<Expert>();
   return (
-    <section ref={ref} id="experts" className="lower-section trust-section" data-section="home.experts" aria-labelledby="experts-title">
+    <section data-enter="" id="experts" className="lower-section trust-section" data-section="home.experts" aria-labelledby="experts-title">
       <div className="trust-head">
         <div>
           <h2 id="experts-title">Experts behind the method</h2>
@@ -43,8 +42,8 @@ function ExpertsPreview({ directory, withReview }: { directory: boolean; withRev
         ) : null}
       </div>
       <CardRail label="Experts" noun="experts" count={EXPERTS.length}>
-        {EXPERTS.map((e, i) => (
-          <li key={e.slug} className="trust-item" style={{ ['--i' as string]: i }}>
+        {EXPERTS.map((e) => (
+          <li key={e.slug} className="trust-item">
             <ExpertCard expert={e} onOpen={(ev) => open(e, ev.currentTarget)} />
           </li>
         ))}
@@ -66,10 +65,9 @@ function ExpertsPreview({ directory, withReview }: { directory: boolean; withRev
 }
 
 function Testimonials() {
-  const ref = useReveal<HTMLElement>();
   const { item, open, close } = useReadMore<Testimonial>();
   return (
-    <section ref={ref} id="testimonials" className="lower-section trust-section" data-section="home.testimonials" aria-labelledby="testimonials-title">
+    <section data-enter="" id="testimonials" className="lower-section trust-section" data-section="home.testimonials" aria-labelledby="testimonials-title">
       <div className="trust-head">
         <div>
           <h2 id="testimonials-title">In customers’ words</h2>
@@ -77,8 +75,8 @@ function Testimonials() {
         </div>
       </div>
       <CardRail label="Customer quotes" noun="quotes" count={TESTIMONIALS.length}>
-        {TESTIMONIALS.map((t, i) => (
-          <li key={t.id} className="trust-item" style={{ ['--i' as string]: i }}>
+        {TESTIMONIALS.map((t) => (
+          <li key={t.id} className="trust-item">
             <TestimonialCard t={t} onOpen={(ev) => open(t, ev.currentTarget)} />
           </li>
         ))}

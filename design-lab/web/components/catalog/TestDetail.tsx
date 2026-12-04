@@ -9,6 +9,7 @@ import {
   findStorefrontTest,
   formatINR,
   includesTestIntro,
+  isReportFamily,
   isPreviewTestId,
   isPurchasable,
   isSectionVisible,
@@ -20,13 +21,15 @@ import {
 import { AddToCart, usePageIntent } from '../cart/AddToCart';
 import { TestMotion } from '../TestMotion';
 import { BackLink } from '../BackLink';
+import { kitGalleryMedia } from '../../lib/kitGalleryMedia';
 import { ListSkeleton, NotFound, ReadError } from './CatalogBits';
-import { KitImage } from './KitMedia';
+import { GALLERY_PREVIEW_MEDIA, itemSlides, MediaCarousel, useGalleryPreview } from './MediaCarousel';
 import { useCatalog, useCatalogRead } from './CatalogContext';
+import { COUPLES_KIT_ID, SCALP_KIT_ID } from '@rb-lab/shared/src/catalog/journey-fixture';
 import { TestFeatures } from './TestFeatures';
 
 /** `initial`: the published record the server already read for this route (Relay 15); `null` = not found. */
-export function TestDetail({ id, initial }: { id: string; initial?: TestType | null }) {
+export function TestDetail({ id, initial, origin, journeySlug, marketplaceSource }: { id: string; initial?: TestType | null; origin?: { href: string; query: string }; journeySlug?: string; marketplaceSource?: 'marketplace' | 'marketplace-kits' }) {
   const { source, hidden, withReview, previewTests } = useCatalog();
   const previewRoute = isPreviewTestId(id);
   const [state, retry] = useCatalogRead(previewRoute ? null : (s) => s.getTest(id), `test:${id}`, previewRoute ? undefined : initial);
@@ -37,6 +40,8 @@ export function TestDetail({ id, initial }: { id: string; initial?: TestType | n
       : null;
   const [intent, clearIntent] = usePageIntent((i) => i.item.kind === 'test' && i.item.subject_id === id);
   const [kitId, setKitId] = useState<string | null>(null);
+  const galleryPreview = useGalleryPreview();
+  const media = entry?.test ? kitGalleryMedia(entry.title, entry.media, journeySlug) : entry?.media ?? [];
 
   useEffect(() => {
     if (entry) document.title = `${entry.title} — Rhythm Biome`;
@@ -44,7 +49,10 @@ export function TestDetail({ id, initial }: { id: string; initial?: TestType | n
 
   const loading = !previewRoute && (state.s === 'loading' || !source);
   const missing = previewRoute ? !!source && !entry : state.s === 'ok' && !entry;
-  if (missing) return <NotFound what="test" href={withReview('/tests')} back="See all tests" />;
+  const backHref = withReview(origin?.href ?? (marketplaceSource ? (marketplaceSource === 'marketplace-kits' ? '/marketplace?category=kits' : '/marketplace') : '/tests'));
+  const backLabel = origin ? 'Back to journey' : marketplaceSource ? 'Back to Marketplace' : 'All tests';
+  const returnQuery = origin?.query ?? (marketplaceSource ? `?from=${marketplaceSource}` : '');
+  if (missing) return <NotFound what="test" href={backHref} back={backLabel} />;
 
   const p = entry?.presentation ?? null;
   const features = p?.features ?? (entry ? [{ kind: 'specimen' as const, label: entry.specimen }] : []);
@@ -53,20 +61,45 @@ export function TestDetail({ id, initial }: { id: string; initial?: TestType | n
   const buy = entry ? isPurchasable(entry) : false;
   const samplePdf = entry?.family ? SAMPLE_PDF_PATH[entry.family] : undefined;
   const showSample = !!p && isSectionVisible('test.sample_report', hidden);
+  // Relay 24: About this kit → What's inside → How to collect and return; empty sections are omitted.
+  const sections = entry?.test
+    ? visibleSections(testDetailSections(entry.test), hidden).filter((sec) => sec.id !== 'specimen' || entry.test?.eligibility_summary?.trim())
+    : [];
+  const about = sections.find((sec) => sec.id === 'about');
+  const couples = entry?.id === COUPLES_KIT_ID;
+  const scalp = entry?.id === SCALP_KIT_ID;
+  const domain = entry?.test?.domain;
+  const paletteFamily = entry?.family ?? (isReportFamily(domain) ? domain : null);
+  const scalpPalette = scalp || (domain === 'skin' && entry?.specimen.trim().toLowerCase() === 'scalp swab');
+  const packNote = couples
+    ? 'Two sample packs, one for each partner. Read the instructions for your assigned sample before collecting it.'
+    : scalp ? 'A home collection pack for a scalp swab. Check the kit guide before collecting your sample.' : null;
+  const collectSteps = p?.howItWorks.slice(1, 3) ?? (packNote ? [
+    { title: 'Collect at home', body: couples
+      ? 'Each partner follows the collection and labelling instructions for their own sample.'
+      : 'Use the swab and follow the collection and labelling instructions in the kit guide.' },
+    { title: 'Return your sample', body: 'Use the return instructions in the kit to send the sample for testing.' },
+  ] : []);
+  const instructionsInKit = !!kit?.contents.some((c) => /instructions/i.test(c));
 
   return (
     <article
       className="catalog-detail test-detail"
+      data-kit-palette={scalpPalette ? 'scalp' : undefined}
       aria-busy={loading}
-      style={entry?.family ? { ['--test-accent' as string]: FAMILY_ACCENT[entry.family] } : undefined}
+      style={paletteFamily ? { ['--test-accent' as string]: FAMILY_ACCENT[paletteFamily] } : undefined}
     >
-      <BackLink href={withReview('/tests')}>All tests</BackLink>
+      <BackLink href={backHref}>{backLabel}</BackLink>
       {loading ? <ListSkeleton rows={3} label="Loading test…" /> : null}
       {!previewRoute && state.s === 'error' ? <ReadError message={state.message} onRetry={retry} what="this test" /> : null}
       {entry ? (
         <>
           <div className="product-layout">
-            <KitImage media={entry.media} title={entry.title} />
+            <MediaCarousel
+              slides={itemSlides(galleryPreview ? [...media, ...GALLERY_PREVIEW_MEDIA] : media, entry.title)}
+              label={`${entry.title} images`}
+              itemCaption={false}
+            />
             <header className="detail-head">
               {includesTestIntro('catalogue') && <TestMotion family={entry.family} entry="catalogue" />}
               <h1>{entry.title}</h1>
@@ -96,7 +129,7 @@ export function TestDetail({ id, initial }: { id: string; initial?: TestType | n
                     <AddToCart
                       item={{ kind: 'test', subject_id: entry.test.id, title: entry.test.title }}
                       label="Add kit to cart"
-                      returnTo={withReview(`/tests/${entry.test.id}`)}
+                      returnTo={withReview(`/tests/${entry.test.id}${returnQuery}`)}
                       intent={intent}
                       clearIntent={clearIntent}
                     />
@@ -108,45 +141,51 @@ export function TestDetail({ id, initial }: { id: string; initial?: TestType | n
             </header>
           </div>
 
-          {kit ? (
-            <section className="detail-section" aria-labelledby="sec-kit">
-              <h2 id="sec-kit">What’s in the {kit.label.toLowerCase()}</h2>
-              <ul className="kit-contents">
-                {kit.contents.map((c) => (
-                  <li key={c}>{c}</li>
-                ))}
-              </ul>
+          {about?.body ? (
+            <section className="detail-section" aria-labelledby="sec-about" data-section={about.key ?? about.id}>
+              <h2 id="sec-about">About this kit</h2>
+              <p>{about.body}</p>
             </section>
           ) : null}
 
-          {p ? (
+          {kit?.contents.length || packNote ? (
+            <section className="detail-section detail-panel" aria-labelledby="sec-kit">
+              <h2 id="sec-kit">What’s inside{kits.length > 1 ? ` the ${kit.label.toLowerCase()}` : ''}</h2>
+              {kit?.contents.length ? <ul className="kit-contents">
+                {kit.contents.map((c) => (
+                  <li key={c}>{c}</li>
+                ))}
+              </ul> : <p>{packNote}</p>}
+            </section>
+          ) : null}
+
+          {collectSteps.length ? (
             <section className="detail-section" aria-labelledby="sec-how">
-              <h2 id="sec-how">How this test works</h2>
+              <h2 id="sec-how">How to collect and return your sample</h2>
               <ol className="how-steps">
-                {p.howItWorks.map((s, i) => (
+                {collectSteps.map((s, i) => (
                   <li key={s.title}>
                     <span className="hs-num" aria-hidden="true">
                       {i + 1}
                     </span>
                     <span className="hs-text">
                       <span className="hs-title">{s.title}</span>
-                      {(buy || i > 0) && <span className="hs-body">{s.body}</span>}
+                      <span className="hs-body">{s.body}</span>
                     </span>
                   </li>
                 ))}
               </ol>
+              {instructionsInKit ? <p className="detail-note">Your kit includes the full illustrated instructions.</p> : null}
             </section>
           ) : null}
 
-          {entry.test
-            ? visibleSections(testDetailSections(entry.test), hidden).map((sec) => (
-                <section key={sec.id} className="detail-section" aria-labelledby={`sec-${sec.id}`} data-section={sec.key ?? sec.id}>
-                  <h2 id={`sec-${sec.id}`}>{sec.id === 'specimen' ? 'Eligibility' : sec.title}</h2>
-                  {sec.body ? <p>{sec.body}</p> : null}
-                  {sec.id === 'specimen' ? <p>{entry.test?.eligibility_summary}</p> : null}
-                </section>
-              ))
-            : null}
+          {sections.filter((sec) => sec.id !== 'about').map((sec) => (
+            <section key={sec.id} className="detail-section" aria-labelledby={`sec-${sec.id}`} data-section={sec.key ?? sec.id}>
+              <h2 id={`sec-${sec.id}`}>{sec.id === 'specimen' ? 'Eligibility' : sec.title}</h2>
+              {sec.body ? <p>{sec.body}</p> : null}
+              {sec.id === 'specimen' ? <p>{entry.test?.eligibility_summary}</p> : null}
+            </section>
+          ))}
 
           {p ? (
             <section className="detail-section" aria-labelledby="sec-facts">
@@ -171,7 +210,7 @@ export function TestDetail({ id, initial }: { id: string; initial?: TestType | n
                 <>
                   <p>Illustrative report with sample results.</p>
                   <div className="cart-actions">
-                    <Link href={withReview(`/tests/${encodeURIComponent(entry.id)}/sample`)} className="btn btn-secondary">
+                    <Link href={withReview(`/tests/${encodeURIComponent(entry.id)}/sample${returnQuery}`)} className="btn btn-secondary">
                       View sample report
                     </Link>
                     {samplePdf ? (
@@ -186,10 +225,6 @@ export function TestDetail({ id, initial }: { id: string; initial?: TestType | n
               )}
             </section>
           ) : null}
-
-          <p className="detail-exit">
-            <BackLink href={withReview('/tests')}>All tests</BackLink>
-          </p>
         </>
       ) : null}
     </article>

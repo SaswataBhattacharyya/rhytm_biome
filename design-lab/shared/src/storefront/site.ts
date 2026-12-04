@@ -25,21 +25,20 @@ export interface MenuDestination {
 }
 
 /**
- * Menu registry. About us, Science, Blog and Help & FAQs are registered but
- * unpublished: no destination exists yet. Help shares the existing FAQ until
- * a Help page ships, so it isn't listed twice. Experts follows the
+ * Blog is registered for later rollout. Experts follows the
  * `experts.directory` capability and is added by the renderer when enabled.
  */
 export const MENU_DESTINATIONS: readonly MenuDestination[] = [
-  { key: 'menu.tests', label: 'Tests', href: '/tests', group: 'shop', published: true },
-  { key: 'menu.products', label: 'Products', href: '/products', group: 'shop', published: true },
-  { key: 'menu.book', label: 'Book a kit', href: '/tests', group: 'shop', published: true },
-  { key: 'menu.how', label: 'How it works', href: '/#how-it-works', group: 'learn', published: true },
-  { key: 'menu.science_faq', label: 'Science & FAQ', href: '/#faq', group: 'learn', published: true },
-  { key: 'menu.about', label: 'About us', href: '/about', group: 'learn', published: false },
-  { key: 'menu.science', label: 'Science', href: '/science', group: 'learn', published: false },
+  { key: 'menu.tests', label: 'Tests', href: '/tests', group: 'shop', published: false },
+  { key: 'menu.products', label: 'Products', href: '/products', group: 'shop', published: false },
+  { key: 'menu.journeys', label: 'Our Journeys', href: '/journeys', group: 'shop', published: true },
+  { key: 'menu.wellness', label: 'Wellness programs', href: '/journeys#wellness', group: 'shop', published: true },
+  { key: 'menu.marketplace', label: 'Marketplace', href: '/marketplace', group: 'shop', published: true },
+  { key: 'menu.how', label: 'How it works', href: '/how-it-works', group: 'learn', published: true },
+  { key: 'menu.about', label: 'About us', href: '/about', group: 'learn', published: true },
+  { key: 'menu.science', label: 'Science', href: '/science', group: 'learn', published: true },
   { key: 'menu.blog', label: 'Blog', href: '/blog', group: 'learn', published: false },
-  { key: 'menu.help', label: 'Help & FAQs', href: '/help', group: 'learn', published: false },
+  { key: 'menu.help', label: 'FAQs & Support', href: '/help', group: 'learn', published: true },
   { key: 'menu.dashboard', label: 'Dashboard', href: '/account', group: 'account', published: true, signedIn: true },
   { key: 'menu.orders', label: 'Your orders', href: '/orders', group: 'account', published: true, signedIn: true },
   { key: 'menu.progress', label: 'Progress', href: '/account/progress', group: 'account', published: true, signedIn: true },
