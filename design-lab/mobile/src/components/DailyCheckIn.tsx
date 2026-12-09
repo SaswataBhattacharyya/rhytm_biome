@@ -45,7 +45,7 @@ export function DailyCheckIn() {
   const { session } = daily;
   if (!daily.ready) {
     return (
-      <Screen>
+      <Screen menu cart={false}>
         <Txt variant="display" accessibilityRole="header">
           Today&apos;s check-in
         </Txt>
@@ -84,7 +84,7 @@ function SignedOutLog() {
   const { session, queue } = useDaily();
   const { reviewer } = useAppTheme();
   return (
-    <Screen>
+    <Screen menu cart={false}>
       <Txt variant="display" accessibilityRole="header">
         Today&apos;s check-in
       </Txt>
@@ -103,7 +103,7 @@ function SignedOutLog() {
       <Card>
         <Txt variant="heading">Sign in to check in</Txt>
         <Txt tone="muted">Your check-ins are saved to your synthetic pilot account and appear in Progress on the web.</Txt>
-        <Button label="Sign in" onPress={() => router.push('/sign-in')} />
+        <Button label="Sign in" onPress={() => router.push({ pathname: '/sign-in', params: { next: '/log' } })} />
       </Card>
       {reviewer ? (
         <ListRow title="Specimen Log states" detail="Reviewer mode · routine, symptoms and design states" onPress={() => router.push('/log-specimen')} />
@@ -206,7 +206,7 @@ function SignedInLog() {
     ) : undefined;
 
   return (
-    <Screen footer={footer}>
+    <Screen menu cart={false} footer={footer}>
       <View style={{ gap: 4 }}>
         <Txt variant="display" accessibilityRole="header">
           {date && todayDate && date !== todayDate ? 'Check-in' : 'Today’s check-in'}
@@ -381,7 +381,7 @@ function DayStatus({ date, item, view }: { date: string; item: QueuedCheckIn | n
           }
         >
           {(offline || retrying) && !expired ? <Button label="Retry now" kind="secondary" onPress={() => daily.retry()} style={{ marginTop: 8 }} /> : null}
-          {expired ? <Button label="Sign in again" kind="secondary" onPress={() => router.push('/sign-in')} style={{ marginTop: 8 }} /> : null}
+          {expired ? <Button label="Sign in again" kind="secondary" onPress={() => router.push({ pathname: '/sign-in', params: { next: '/log' } })} style={{ marginTop: 8 }} /> : null}
         </Banner>
       </View>
     );

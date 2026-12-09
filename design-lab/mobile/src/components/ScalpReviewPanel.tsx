@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { AccessibilityInfo, TextInput } from 'react-native';
 import { SCALP_REVIEW_CODE, SCALP_REVIEW_NAME, SCALP_REVIEW_STEPS, type ScalpReview } from '@rb-lab/shared';
 import { useAppTheme } from '../theme/ThemeProvider';
+import { GuideLink } from './guide';
 import { Button, Card, Txt } from './ui';
 
 export function ScalpReviewPanel({ review }: { review: ScalpReview }) {
@@ -44,6 +45,9 @@ export function ScalpReviewPanel({ review }: { review: ScalpReview }) {
           {invalid && <Txt tone="danger" accessibilityRole="alert" accessibilityLiveRegion="polite">That code doesn’t match this kit. Use the review code above.</Txt>}
         </>
       )}
+      {/* Relay 31: the matching video guide during registration and sample return. */}
+      {step === 1 ? <GuideLink anchor="register" /> : null}
+      {step === 2 ? <GuideLink anchor="return" /> : null}
       {current.action && <Button label={current.action} kind={current.reviewer ? 'secondary' : 'primary'} onPress={proceed} />}
       {step > 0 && <Button label="Restart simulation" kind="quiet" onPress={() => {
         setInvalid(false);

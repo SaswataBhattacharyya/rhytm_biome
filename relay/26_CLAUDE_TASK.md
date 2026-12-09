@@ -1,0 +1,29 @@
+# Relay 26 · Variant B · Caption and image in motion
+
+Implement Variant B of the [approved premium website plan](../Rhythm_Biome_Codex_Planning_Pack_v0.4/docs/implementation/PREMIUM_WEBSITE_VARIANTS.md). Read [CLAUDE.md](../CLAUDE.md) for workflow, then the plan’s shared changes, scene links, owner decisions, and routing table. The approved plan supersedes earlier magnifier and ambient-microbe requirements for these review branches.
+
+## Work order
+
+1. In the implementation checkout, record the starting Git commit. Keep the original website branch available. Use `design/premium-b-scroll` for B. Keep the shared changes in their own commit and report its hash. That commit is the starting point for C. If the session lacks Git tools or a valid checkout, keep shared edits and B-specific edits in distinct files where possible and report which changes belong in each commit so the owner or Codex can split them before branching.
+2. Build the shared Next.js website frontend changes first. Give all route canvases a restrained static light/dark gradient using the current theme and brand colours. Remove the magnifier, drifting Home art and decorative gutter microbes. Replace the web loader art with the official master Rhythm Biome logo turn from the approved launch design, using lightweight SVG/CSS during real waits. Follow the plan’s static fallback and keep status text, announcements, payment states and retry behaviour. Keep **Meet the microbes** and its static art and card interactions on Science. Rename the visible site navigation and listing to **Our Solutions**, retaining `/journeys` and its anchors. Add the Baby Health and Pet Health Coming soon pages with the planned exits. Keep Scalp’s Coming soon review label and current purchase flow, and preserve the eligible Couples combo link from Marketplace into Intimate Health. Preserve native and backend contracts and behaviour.
+3. Build the B-specific homepage. Keep the tagline as the live H1 and keep the existing Home routes and sections below the feature. Use the five approved WebP photos and links in plan order. On a wide screen, place caption text beside the image. Animate only a few decorative glyphs from the outgoing to the incoming caption, and make the image frame turn or shift into the next scene. Tie both to one reversible GSAP ScrollTrigger timeline. Keep page scrolling native and the pinned interval bounded. Keep a **Skip to ways to start** link and provide an in-flow view of all five feature links as specified in the plan. Phones, reduced motion, and Pause motion use the readable in-flow sequence. Keep all essential copy and navigation available before JS runs. Scope the GSAP dependency to the web homepage and flag any manifest or lockfile follow-up for Codex.
+
+## Owner-selected imagery for the Variant B revision
+
+Use these website assets from `design-lab/web/public/journeys/featured/`. This selection replaces the earlier photo and icon guidance for these four entries in Variant B.
+
+| Entry | Caption | WebP | Placement |
+| --- | --- | --- | --- |
+| Scalp Health | When the flakes keep coming back. | `scalp-collage.webp` | Coming soon card linked to the existing Scalp detail page |
+| Baby Health | Small beginnings. A growing microbiome. | `baby-report.webp` | Coming soon card and branded Baby placeholder page |
+| Pet Health | Curious about your pet’s microbiome? | `pets-report.webp` | Coming soon card and branded Pets placeholder page |
+| Acne-Prone Skin | Breakouts on your mind? (proposed) | `acne-collage.webp` | Active featured scene |
+
+Place the three Coming soon cards after the featured scenes and before “Find where to start.” Keep all four panels visible in each 3:2 collage on phones and desktop. Use the supplied scalp-only and skin-only close-ups. The Scalp collage focuses on near-bald and visibly thinning crowns with white or yellow scaling. The Acne collage shows small bumps, inflamed spots, dry flaking skin and lingering dark marks. Use alt text that describes visible features without attributing a diagnosis or cause. Baby and Pets use the existing report cover artwork, which is tall and narrow. Preserve its proportions and check the framing so the baby illustration and both pets remain visible.
+
+## Review before returning
+
+- Show the forward/backward transition at desktop width, the phone layout, the static or paused view, and the gradient in both themes. Check for readable line breaks, no scroll trap after the final scene, and no layout jump on resize or return from a detail page. Test keyboard focus and link activation through both the feature and its in-flow alternative.
+- Follow **Photo readiness** for the five supplied WebPs. If a required photo is missing and the supplied asset cannot be recovered, generate a matching still, optimize it as WebP and include it in the shared commit. Show desktop photo sharpness and the portrait crop, and check a missing-photo fallback. Show the master logo during an actual simulated wait, including a static state and a fast load that opens immediately.
+- Open the Couples scene, go to its kit or product, and verify the origin survives the return. Verify Vaginal Wellness stays separate, the eligible Couples combo opens its Intimate Health option and returns to Combos, and Scalp still reaches its current purchase flow. Open Baby Health, Pet Health, Science’s education anchor and an unknown journey from direct links. Check Marketplace, commerce and account routes for shared gradient and loader behaviour under available fixture conditions.
+- Save a source handoff as `relay/26_CLAUDE_RESULT.md`. Include the original and shared commit refs when available, files by shared/B scope, preview commands or URLs, screenshots or motion evidence, checks you actually ran, and any gaps or deviations. The owner handles pushes. Codex handles independent browser, clean-clone and fixture verification before C starts.

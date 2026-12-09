@@ -8,7 +8,7 @@
  *  - direction must accumulate ~12px before switching (no flicker)
  *  - stays visible while focus is inside, a menu is open, or after anchor jumps
  *
- * Our Journeys and Marketplace share the narrow-screen second row.
+ * Our Solutions and Marketplace share the narrow-screen second row.
  * Account and Menu stay alongside the home-linked logo.
  */
 import Link from 'next/link';
@@ -175,7 +175,7 @@ export function SiteHeader() {
             <ul>
               <li>
                 <Link href="/journeys" aria-current={pathname === '/journeys' ? 'page' : pathname.startsWith('/journeys/') ? 'location' : undefined} onClick={closeAll}>
-                  Our Journeys
+                  Our Solutions
                 </Link>
               </li>
               <li>

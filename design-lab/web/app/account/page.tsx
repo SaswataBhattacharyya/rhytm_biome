@@ -3,10 +3,10 @@ import { AccountDashboard } from '../../components/account/AccountDashboard';
 
 export const metadata = { title: 'Your account — Rhythm Biome' };
 
-/** Dashboard: the signed-in Account landing (Relay 12). */
+/** Account Overview (Relay 31): next verified action, other updates and the account menu. */
 export default function Page() {
   return (
-    <AccountPage title="Dashboard" back={{ href: '/', label: 'Back to home' }}>
+    <AccountPage title="Your account" back={{ href: '/', label: 'Back to home' }}>
       <AccountDashboard />
     </AccountPage>
   );

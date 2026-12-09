@@ -69,7 +69,7 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
   const [hidden, setHidden] = useState<CatalogSectionKey[]>([]);
   const [testPreview, setTestPreview] = useState<TestPreviewSetting>('auto');
   const source = useMemo(
-    () => selectCatalogSource({ source: process.env.EXPO_PUBLIC_RB_CATALOG_SOURCE, apiBase: process.env.EXPO_PUBLIC_RB_API_BASE, scenario }),
+    () => selectCatalogSource({ source: process.env.EXPO_PUBLIC_RB_CATALOG_SOURCE, apiBase: process.env.EXPO_PUBLIC_RB_API_BASE, scenario, defaultScenario: 'journeys' }),
     [scenario],
   );
   // One refresher per app lifecycle (not per catalogue scenario).

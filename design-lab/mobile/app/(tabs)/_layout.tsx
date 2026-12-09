@@ -3,7 +3,12 @@ import { StyleSheet, Text } from 'react-native';
 import { Icon } from '../../src/components/art';
 import { F, useAppTheme } from '../../src/theme/ThemeProvider';
 
-/** Canonical order (29, ADR-18): Home · Explore · Log · Reports · Progress. Visible labels. */
+/**
+ * Relay 31 (native plan): exactly four tabs — Our Solutions · Marketplace ·
+ * Log · Account. Our Solutions is the launch tab. Reports and Progress live
+ * inside Account; old Home/Explore/Reports/Progress links are routed to their
+ * specific destinations (app/explore.tsx, app/reports, app/progress).
+ */
 export default function TabsLayout() {
   const { colors } = useAppTheme();
   return (
@@ -11,40 +16,36 @@ export default function TabsLayout() {
       backBehavior="history"
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.textSecondary,
+        tabBarActiveTintColor: colors.text,
         tabBarInactiveTintColor: colors.textMuted,
-        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border, minHeight: 58 },
-        // The five fixed-width tabs need room for every label at large text sizes.
-        tabBarLabel: ({ color, children }) => (
-          <Text maxFontSizeMultiplier={1.25} style={[styles.tabLabel, { color }]}>{children}</Text>
+        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border, minHeight: 60 },
+        tabBarLabel: ({ color, children, focused }) => (
+          <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}
+            style={[styles.tabLabel, { color }, focused && { fontFamily: F.semibold }]}>{children}</Text>
         ),
-        tabBarItemStyle: { paddingTop: 2 },
+        tabBarItemStyle: { paddingTop: 3 },
       }}
     >
       <Tabs.Screen
         name="index"
-        options={{ title: 'Home', tabBarIcon: ({ color, focused }) => <Icon name="home" color={color} filled={focused} size={22} /> }}
+        options={{ title: 'Our Solutions', tabBarIcon: ({ color, focused }) => <Icon name="solutions" color={color} filled={focused} size={23} /> }}
       />
       <Tabs.Screen
-        name="explore"
-        options={{ title: 'Explore', tabBarIcon: ({ color, focused }) => <Icon name="explore" color={color} filled={focused} size={22} /> }}
+        name="marketplace"
+        options={{ title: 'Marketplace', tabBarIcon: ({ color, focused }) => <Icon name="bag" color={color} filled={focused} size={23} /> }}
       />
       <Tabs.Screen
         name="log"
-        options={{ title: 'Log', tabBarIcon: ({ color, focused }) => <Icon name="log" color={color} filled={focused} size={26} /> }}
+        options={{ title: 'Log', tabBarIcon: ({ color, focused }) => <Icon name="log" color={color} filled={focused} size={24} /> }}
       />
       <Tabs.Screen
-        name="reports"
-        options={{ title: 'Reports', tabBarIcon: ({ color, focused }) => <Icon name="reports" color={color} filled={focused} size={22} /> }}
-      />
-      <Tabs.Screen
-        name="progress"
-        options={{ title: 'Progress', tabBarIcon: ({ color, focused }) => <Icon name="progress" color={color} filled={focused} size={22} /> }}
+        name="account"
+        options={{ title: 'Account', tabBarIcon: ({ color, focused }) => <Icon name="account" color={color} filled={focused} size={23} /> }}
       />
     </Tabs>
   );
 }
 
 const styles = StyleSheet.create({
-  tabLabel: { fontFamily: F.medium, fontSize: 12, textAlign: 'center' },
+  tabLabel: { fontFamily: F.medium, fontSize: 12, lineHeight: 15, textAlign: 'center' },
 });

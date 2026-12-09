@@ -25,13 +25,15 @@ import {
   visibleSections,
 } from '@rb-lab/shared';
 import { AddToCart, useScreenIntent } from '../../../src/components/cart';
+import { GuideLink } from '../../../src/components/guide';
 import { BackRow, KitImage, PreviewLabel, PurchaseNote, ReadError, TestFeatures } from '../../../src/components/catalog';
 import { Banner, Button, Card, Screen, Txt } from '../../../src/components/ui';
 import { useCatalog, useCatalogRead } from '../../../src/data/CatalogProvider';
+import { kitGalleryMedia } from '../../../src/data/marketMedia';
 import { useAppTheme } from '../../../src/theme/ThemeProvider';
 
 export default function TestDetailScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, journey } = useLocalSearchParams<{ id: string; journey?: string }>();
   const testId = String(id ?? '');
   const { hidden, previewTests } = useCatalog();
   const { colors } = useAppTheme();
@@ -63,7 +65,8 @@ export default function TestDetailScreen() {
       ) : null}
       {entry ? (
         <>
-          <KitImage media={entry.media} title={entry.title} accent={accent} />
+          {/* Relay 30: the website's kit box mockup (journey cover when opened from a journey). */}
+          <KitImage media={entry.test ? kitGalleryMedia(entry.title, entry.media, journey) : entry.media} title={entry.title} accent={accent} />
           <View style={{ gap: 6 }}>
             <Txt variant="label" tone="secondary">
               {entry.family ? `${FAMILY_LABEL[entry.family]} test` : 'Test'}
@@ -81,6 +84,7 @@ export default function TestDetailScreen() {
               </Txt>
             ) : null}
             <Txt>{entry.summary}</Txt>
+            <GuideLink />
             {p ? <TestFeatures features={p.features} /> : null}
           </View>
 

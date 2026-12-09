@@ -1,9 +1,9 @@
 'use client';
 
 /**
- * "Meet the microbes" — the semantic, keyboard, screen-reader, reduced-motion
- * and non-WebGL equivalent of selecting microbes in the scene (34 LEARN-01/02).
- * A bounded list of unique cards, one tab stop each.
+ * "Meet the microbes" on Science (34 LEARN-01/02; kept by the premium website
+ * plan). Static educational illustrations, a bounded list of unique cards,
+ * one tab stop each.
  */
 import { MicrobeLoading } from './MicrobeLoading';
 import { useCallback, useEffect, useState } from 'react';
@@ -48,7 +48,7 @@ export function MeetMicrobes() {
         Meet the microbes
       </h2>
       <p className="fineprint meet-intro">
-        The drifting illustrations are stylised and do not identify species. Choose one to open its card.
+        These illustrations are stylised and do not identify species. Choose one to open its card.
       </p>
 
       {state.status === 'loading' ? (

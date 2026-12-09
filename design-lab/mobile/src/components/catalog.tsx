@@ -28,6 +28,7 @@ import {
   type TestFeature,
 } from '@rb-lab/shared';
 import { useCatalog, useCatalogRead } from '../data/CatalogProvider';
+import { BUNDLED_MEDIA, isLegacyFixtureBundle, kitGalleryMedia, productGalleryMedia } from '../data/marketMedia';
 import { useAppTheme } from '../theme/ThemeProvider';
 import { Banner, Button, Logo, Skeleton, Txt } from './ui';
 
@@ -42,14 +43,18 @@ const PREVIEW_ASSETS: Record<string, ImageSourcePropType> = {
   'kit-gut': require('../../assets/catalog-preview/kit-gut.png'),
 };
 
-/** Preview scheme → bundled original asset; http(s) passes through; else null (fallback). */
+/**
+ * Preview scheme → bundled original asset; the website's kit/product gallery
+ * paths → bundled copies (Relay 30); http(s) passes through; else null (fallback).
+ */
 export function mediaSource(url: string): ImageSourcePropType | null {
   if (url.startsWith(PREVIEW_MEDIA_SCHEME)) return PREVIEW_ASSETS[url.slice(PREVIEW_MEDIA_SCHEME.length)] ?? null;
+  if (BUNDLED_MEDIA[url]) return BUNDLED_MEDIA[url];
   if (/^https?:\/\//.test(url)) return { uri: url };
   return null;
 }
 
-export function MediaFallback({ label, compact, accent }: { label: string; compact?: boolean; accent?: string }) {
+export function MediaFallback({ label, compact, accent, size = 56 }: { label: string; compact?: boolean; accent?: string; size?: number }) {
   const { colors } = useAppTheme();
   return (
     <View
@@ -58,7 +63,7 @@ export function MediaFallback({ label, compact, accent }: { label: string; compa
       accessibilityLabel={`${label} — no image yet`}
       style={{
         aspectRatio: compact ? 1 : 4 / 3,
-        width: compact ? 56 : '100%',
+        width: compact ? size : '100%',
         borderRadius: compact ? 12 : 18,
         backgroundColor: accent ? `${accent}38` : colors.surface,
         borderWidth: 1,
@@ -73,15 +78,17 @@ export function MediaFallback({ label, compact, accent }: { label: string; compa
   );
 }
 
-function Thumb({ media, label, accent }: { media: Media[]; label: string; accent?: string }) {
+/** Square card image (Relay 30: 88 dp on Marketplace cards, as the website's media slot leads each card). */
+export function Thumb({ media, label, accent, size = 56 }: { media: Media[]; label: string; accent?: string; size?: number }) {
+  const { colors } = useAppTheme();
   const [failedUrl, setFailedUrl] = useState<string>();
   const first = media.map((m) => ({ m, src: mediaSource(m.url) })).find((x) => x.src);
-  if (!first || failedUrl === first.m.url) return <MediaFallback label={label} compact accent={accent} />;
+  if (!first || failedUrl === first.m.url) return <MediaFallback label={label} compact accent={accent} size={size} />;
   return (
     <Image
       source={first.src!}
       accessibilityIgnoresInvertColors
-      style={{ width: 56, height: 56, borderRadius: 12 }}
+      style={{ width: size, height: size, borderRadius: 14, backgroundColor: colors.surfaceRaised }}
       accessible={false}
       onError={() => setFailedUrl(first.m.url)}
     />
@@ -249,18 +256,19 @@ export function ReadError({ message, onRetry, what }: { message: string; onRetry
   );
 }
 
+/** Relay 31: details open from Marketplace (or a solution); a cold link falls back to that Marketplace filter. */
 export function BackRow({ label }: { label: 'Tests' | 'Products' }) {
-  const section = label === 'Tests' ? 'tests' : 'products';
+  const filter = label === 'Tests' ? 'kits' : 'products';
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Back to ${label}`}
-      onPress={() => (router.canGoBack() ? router.back() : router.replace({ pathname: '/explore', params: { section } }))}
+      accessibilityLabel="Back"
+      onPress={() => (router.canGoBack() ? router.back() : router.replace({ pathname: '/marketplace', params: { filter } }))}
       hitSlop={8}
       style={{ minHeight: 48, justifyContent: 'center', alignSelf: 'flex-start' }}
     >
       <Txt variant="bodyStrong" tone="secondary">
-        ‹ {label}
+        ‹ Back
       </Txt>
     </Pressable>
   );
@@ -414,7 +422,7 @@ function TestCard({ e }: { e: StorefrontTest }) {
         opacity: pressed ? 0.85 : 1,
       })}
     >
-      <Thumb media={e.media} label={e.title} accent={accent} />
+      <Thumb media={e.test ? kitGalleryMedia(e.title, e.media) : e.media} label={e.title} accent={accent} size={88} />
       <View style={{ flex: 1, gap: 4 }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
           <Txt variant="label" tone="secondary">
@@ -464,8 +472,16 @@ export function TestsSection() {
   );
 }
 
-export function ProductsSection() {
-  const [state, retry] = useCatalogRead((s) => s.listProducts(), 'products');
+/** Relay 29: the fixture `*-bundle` products (still offered on journey screens). */
+export const isCombo = (p: { slug: string }) => p.slug.endsWith('-bundle');
+
+/**
+ * Products (Relay 30): with `marketplace`, matches the website's Marketplace
+ * list — priced products only, without the fixture bundles that Combos replace.
+ */
+export function ProductsSection({ marketplace = false }: { marketplace?: boolean } = {}) {
+  const [all, retry] = useCatalogRead((s) => s.listProducts(), 'products');
+  const state = all.s === 'ok' && marketplace ? { ...all, data: all.data.filter((p) => fromPrice(p) !== null && !isLegacyFixtureBundle(p)) } : all;
   return (
     <View style={{ gap: 10 }}>
       <Txt tone="muted">Accessories and supplies, separate from tests.</Txt>
@@ -484,7 +500,7 @@ export function ProductsSection() {
                 detail={`${p.category ? `${FAMILY_LABEL[p.category]} · ` : ''}${p.skus.length} ${p.skus.length === 1 ? 'size' : 'sizes'}${some ? ' · some unavailable' : ''}`}
                 price={fp ? `${fp.several ? 'From ' : ''}${formatINR(fp.paise)}` : 'Unavailable'}
                 priceLabel={fp ? `${fp.several ? 'From ' : ''}${spokenINR(fp.paise)}` : 'Unavailable'}
-                leading={<Thumb media={p.media} label={p.title} />}
+                leading={<Thumb media={productGalleryMedia(p)} label={p.title} size={marketplace ? 72 : 56} />}
                 onPress={() => router.push({ pathname: '/catalog/product/[slug]', params: { slug: p.slug } })}
               />
             );
@@ -493,8 +509,6 @@ export function ProductsSection() {
     </View>
   );
 }
-
-// ------------------------------------------------------------------ variants
 
 export function SizePicker({ skus, value, onChange }: { skus: Sku[]; value: string | null; onChange: (id: string) => void }) {
   const { colors } = useAppTheme();

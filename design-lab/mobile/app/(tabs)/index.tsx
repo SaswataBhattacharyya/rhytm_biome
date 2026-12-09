@@ -1,10 +1,13 @@
 import { MicrobeLoading } from '../../src/components/MicrobeLoading';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { HOME_FIXTURES, HOME_STATES, type HomeState } from '@rb-lab/shared';
-import { Icon, KnowledgeArt, MicrobeCluster } from '../../src/components/art';
-import { Banner, Button, Card, ListRow, Screen, StateSwitcher, Txt } from '../../src/components/ui';
+import { Icon } from '../../src/components/art';
+import { ChatLauncher } from '../../src/components/AppChrome';
+import { ComingSoonGroup } from '../../src/components/journeys';
+import { JourneyRows, LogShortcut, SolutionIconRow, SolutionsCarousel, UpdateCards } from '../../src/components/solutions';
+import { Banner, Button, Card, Screen, StateSwitcher, Txt } from '../../src/components/ui';
 import { useDaily } from '../../src/data/DailyProvider';
 import { useAppTheme } from '../../src/theme/ThemeProvider';
 
@@ -12,51 +15,59 @@ const isHomeState = (v: unknown): v is HomeState => HOME_STATES.some((st) => st.
 
 export default function HomeScreen() {
   const { reviewer } = useAppTheme();
-  return reviewer ? <ReviewerHome /> : <CustomerHome />;
+  const params = useLocalSearchParams<{ state?: string }>();
+  // Reviewer fixture states stay reachable (Reviewer tools link or ?state=);
+  // ordinary Home is the customer Home for everyone else.
+  return reviewer && isHomeState(params.state) ? <ReviewerHome /> : <SolutionsHome />;
 }
 
-function CustomerHome() {
-  const { colors } = useAppTheme();
-  const { width, fontScale } = useWindowDimensions();
+/**
+ * Relay 31 · Our Solutions, the launch tab (native plan). Order:
+ * up to two verified updates and one check-in shortcut for an eligible
+ * signed-in customer → solution icons → the 3:2 featured carousel → Register
+ * a kit → Personas → Wellness programs → Coming soon. Guests start at the
+ * icons. `?tab=marketplace` (Relay 30 links) opens the Marketplace tab.
+ */
+function SolutionsHome() {
+  const { reviewer } = useAppTheme();
+  const params = useLocalSearchParams<{ tab?: string }>();
   const { ready, session } = useDaily();
   const signedIn = session.status === 'signedIn';
-  const stackShortcuts = width < 320 || fontScale > 1.25;
+  const scroll = useRef<ScrollView>(null);
+  const [y, setY] = useState(0);
+  const carouselVisible = y < 700;
+  if (params.tab === 'marketplace') return <Redirect href="/marketplace" />;
   return (
-    <Screen contentStyle={s.screen}>
-      <View style={s.greeting}>
-        <Txt variant="title" accessibilityRole="header" style={s.greetingTitle}>
-          {signedIn ? 'Home' : 'Get to know your microbiome'}
-        </Txt>
-        <View accessible={false} importantForAccessibility="no-hide-descendants">
-          <MicrobeCluster size={42} />
-        </View>
-      </View>
+    <Screen menu contentStyle={s.screen} scrollRef={scroll} onScroll={setY} overlay={<ChatLauncher />}>
       {signedIn ? (
-        <ListRow
-          title="Check in"
-          detail="Record your mood"
-          leading={<Icon name="log" color={colors.textSecondary} size={20} />}
-          onPress={() => router.push('/log')}
-        />
+        <View style={{ gap: 8 }}>
+          <UpdateCards />
+          <LogShortcut />
+        </View>
       ) : null}
-      <View style={[s.shortcuts, stackShortcuts && s.shortcutsStacked]}>
-        <HomeShortcut
-          stacked={stackShortcuts}
-          title="Explore tests"
-          detail="Find a test kit"
-          icon={<Icon name="lab" color={colors.textSecondary} size={20} />}
-          onPress={() => router.push({ pathname: '/explore', params: { section: 'tests' } })}
-        />
-        <HomeShortcut
-          stacked={stackShortcuts}
-          title="Shop products"
-          detail="Browse the shop"
-          icon={<Icon name="explore" color={colors.textSecondary} size={20} />}
-          onPress={() => router.push({ pathname: '/explore', params: { section: 'products' } })}
-        />
+      <SolutionIconRow />
+      <SolutionsCarousel visible={carouselVisible} />
+      <Pressable accessibilityRole="button" accessibilityLabel="Register a kit"
+        accessibilityHint={signedIn ? 'Opens your kits' : 'Sign in to register a kit'}
+        onPress={() => router.push(signedIn ? '/account-tests' : { pathname: '/sign-in', params: { next: '/account-tests' } })}
+        style={({ pressed }) => [s.textRow, pressed && s.pressed]} testID="register-kit">
+        <Txt variant="bodyStrong" style={{ fontSize: 15 }}>Register a kit</Txt>
+        <Chevron />
+      </Pressable>
+      <View style={s.section}>
+        <Txt variant="title" accessibilityRole="header" style={s.sectionTitle}>Personas</Txt>
+        <JourneyRows group="personas" />
       </View>
-      {ready && !signedIn ? <Button label="Sign in" kind="quiet" onPress={() => router.push('/sign-in')} /> : null}
-      <MicrobeLibraryShortcut />
+      <View style={s.section}>
+        <Txt variant="title" accessibilityRole="header" style={s.sectionTitle}>Wellness programs</Txt>
+        <JourneyRows group="wellness" />
+      </View>
+      <View style={s.section}><ComingSoonGroup /></View>
+      {ready && !signedIn ? <Button label="Sign in" kind="quiet" onPress={() => router.push({ pathname: '/sign-in', params: { next: '/account' } })} /> : null}
+      {reviewer ? (
+        <Button label="Reviewer · fixture Home states" kind="quiet"
+          onPress={() => router.setParams({ state: 'pendingAction' })} />
+      ) : null}
     </Screen>
   );
 }
@@ -97,6 +108,7 @@ function ReviewerHome() {
 
   return (
     <Screen contentStyle={s.screen}>
+      <Button label="Back to customer Home" kind="quiet" onPress={() => router.replace('/')} />
       <StateSwitcher states={HOME_STATES} value={state} onChange={setState} />
       {state === 'loading' ? (
         <LoadingHome />
@@ -134,10 +146,12 @@ function HomeBody({
   const fx = HOME_FIXTURES[state];
   const next = fx.nextAction;
   const mainIsCheckIn = next?.cta === 'Start check-in';
+  // Relay 30: the fixture's “Explore tests” shortcut opens the shared Marketplace.
+  const ctaLabel = next?.cta === 'Explore tests' ? 'Marketplace' : next?.cta;
   const onPrimary = () => {
     if (!next) return;
     if (mainIsCheckIn) router.push('/log');
-    else if (next.cta === 'Explore tests') router.push({ pathname: '/explore', params: { section: 'catalogue' } });
+    else if (next.cta === 'Explore tests') router.navigate({ pathname: '/marketplace', params: { filter: 'kits' } });
     else setNote(next.demoNote);
   };
   const activeTest = fx.activeTest === 'error' && recovered ? HOME_FIXTURES.pendingAction.activeTest : fx.activeTest;
@@ -149,9 +163,6 @@ function HomeBody({
         <Txt variant="title" accessibilityRole="header" style={s.greetingTitle}>
           Hello, {fx.greetingName}
         </Txt>
-        <View accessible={false} importantForAccessibility="no-hide-descendants">
-          <MicrobeCluster size={42} />
-        </View>
       </View>
 
       {next ? (
@@ -162,7 +173,7 @@ function HomeBody({
           </View>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={next.cta}
+            accessibilityLabel={ctaLabel}
             onPress={onPrimary}
             style={({ pressed }) => [
               s.primaryAction,
@@ -170,7 +181,7 @@ function HomeBody({
               pressed && s.pressed,
             ]}
           >
-            <Txt variant="bodyStrong" tone="onAction" style={s.shortcutTitle}>{next.cta}</Txt>
+            <Txt variant="bodyStrong" tone="onAction" style={s.shortcutTitle}>{ctaLabel}</Txt>
             <Chevron onAction />
           </Pressable>
           {note ? <Banner title="Preview only" body={note} /> : null}
@@ -222,27 +233,7 @@ function HomeBody({
         )}
       </View>
 
-      <MicrobeLibraryShortcut />
     </>
-  );
-}
-
-function MicrobeLibraryShortcut() {
-  const { colors } = useAppTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Meet the microbes"
-      onPress={() => router.push({ pathname: '/explore', params: { section: 'learn' } })}
-      style={({ pressed }) => [s.library, { borderColor: colors.border }, pressed && s.pressed]}
-    >
-      <KnowledgeArt refName="short_rod" size={34} />
-      <View style={s.libraryCopy}>
-        <Txt variant="bodyStrong" style={s.shortcutTitle}>Meet the microbes</Txt>
-        <Txt variant="caption" tone="muted">Illustrated cards and short notes</Txt>
-      </View>
-      <Chevron />
-    </Pressable>
   );
 }
 
@@ -279,9 +270,12 @@ function Chevron({ onAction = false }: { onAction?: boolean }) {
 }
 
 const s = StyleSheet.create({
-  screen: { gap: 12 },
+  screen: { gap: 14 },
+  textRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, paddingHorizontal: 2 },
+  sectionTitle: { fontSize: 20, lineHeight: 26 },
   greeting: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   greetingTitle: { flex: 1, includeFontPadding: false },
+  section: { marginTop: 8, gap: 10 },
   primaryCard: { padding: 14, gap: 8 },
   copy: { flexShrink: 1, gap: 2 },
   cardTitle: { includeFontPadding: false },
@@ -296,6 +290,4 @@ const s = StyleSheet.create({
   shortcutColumn: { flex: 1 },
   shortcutHeading: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   shortcutTitle: { flexShrink: 1, fontSize: 15, lineHeight: 20, includeFontPadding: false },
-  library: { borderTopWidth: StyleSheet.hairlineWidth, minHeight: 54, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  libraryCopy: { flex: 1, gap: 2 },
 });

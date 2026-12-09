@@ -9,6 +9,7 @@ export * from './auth';
 export * from './checkout';
 export * from './orders';
 export * from './storefront';
+export * from './care';
 export * from './publishing';
 export * from './admin-catalogue';
 export { adminSignInHref, journeyOrigin, returnPath, safeReturnTo, type AdminReturnPath, type ReturnPlatform } from './navigation';

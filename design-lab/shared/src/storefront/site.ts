@@ -31,7 +31,7 @@ export interface MenuDestination {
 export const MENU_DESTINATIONS: readonly MenuDestination[] = [
   { key: 'menu.tests', label: 'Tests', href: '/tests', group: 'shop', published: false },
   { key: 'menu.products', label: 'Products', href: '/products', group: 'shop', published: false },
-  { key: 'menu.journeys', label: 'Our Journeys', href: '/journeys', group: 'shop', published: true },
+  { key: 'menu.journeys', label: 'Our Solutions', href: '/journeys', group: 'shop', published: true },
   { key: 'menu.wellness', label: 'Wellness programs', href: '/journeys#wellness', group: 'shop', published: true },
   { key: 'menu.marketplace', label: 'Marketplace', href: '/marketplace', group: 'shop', published: true },
   { key: 'menu.how', label: 'How it works', href: '/how-it-works', group: 'learn', published: true },

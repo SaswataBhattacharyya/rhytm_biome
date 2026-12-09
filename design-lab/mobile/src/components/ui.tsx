@@ -18,9 +18,10 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { radii } from '@rb-lab/shared';
 import { F, useAppTheme } from '../theme/ThemeProvider';
-import { HeaderAccountButton } from './HeaderAccount';
+import { HeaderMenuButton } from './HeaderMenu';
 import { MicrobeIcon } from './MicrobeLoading';
 import { HeaderCartButton } from './HeaderCart';
 
@@ -221,13 +222,48 @@ export function Logo({ height = 32 }: { height?: number }) {
   return <Image source={src} accessibilityLabel="Rhythm Biome" style={{ height, width: Math.round((height * 2400) / 523) }} resizeMode="contain" />;
 }
 
-export function AppHeader() {
+/**
+ * Relay 31 compact header: Menu (root tabs), the wordmark, and Cart on
+ * storefront screens. Account is a bottom tab, so the header no longer
+ * carries an account avatar.
+ */
+export function AppHeader({ menu = false, cart = true }: { menu?: boolean; cart?: boolean }) {
   return (
     <View style={s.header}>
-      <Logo height={32} />
+      {menu ? <HeaderMenuButton /> : null}
+      <Logo height={26} />
       <View style={{ flex: 1 }} />
-      <HeaderCartButton />
-      <HeaderAccountButton />
+      {cart ? <HeaderCartButton /> : null}
+    </View>
+  );
+}
+
+/** Mix two #RRGGBB colours (share = weight of `a`). */
+export function mix(a: string, b: string, share: number) {
+  const p = (h: string, i: number) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16);
+  return `#${[0, 1, 2].map((i) => Math.round(p(a, i) * share + p(b, i) * (1 - share)).toString(16).padStart(2, '0')).join('')}`;
+}
+
+/**
+ * Relay 29: the website's static page gradient (globals.css `--page-gradient`:
+ * scene → 55 % mix → canvas at 72 %, 172°), painted once behind the scrolling
+ * content. Static, so reduced motion needs nothing extra. Forms, reports and
+ * cards keep their own opaque surfaces on top of it.
+ */
+export function Backdrop() {
+  const { colors } = useAppTheme();
+  return (
+    <View pointerEvents="none" accessible={false} importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
+      <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 100">
+        <Defs>
+          <LinearGradient id="rb-page" x1="0.45" y1="0" x2="0.55" y2="1">
+            <Stop offset="0" stopColor={colors.scene} />
+            <Stop offset="0.34" stopColor={mix(colors.scene, colors.canvas, 0.55)} />
+            <Stop offset="0.72" stopColor={colors.canvas} />
+          </LinearGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100" height="100" fill="url(#rb-page)" />
+      </Svg>
     </View>
   );
 }
@@ -247,13 +283,26 @@ export function Screen({
   footer,
   header = true,
   nativeHeader = false,
+  menu = false,
+  cart = true,
   contentStyle,
+  scrollRef,
+  onScroll,
+  overlay,
 }: {
   children: ReactNode;
   footer?: ReactNode;
   header?: boolean;
   nativeHeader?: boolean;
+  /** Root tabs show the top-left Menu. */
+  menu?: boolean;
+  /** Storefront screens show Cart. */
+  cart?: boolean;
   contentStyle?: StyleProp<ViewStyle>;
+  scrollRef?: Ref<ScrollView>;
+  onScroll?: (y: number) => void;
+  /** Floating content above the scroll view (e.g. Chat with us). */
+  overlay?: ReactNode;
 }) {
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
@@ -263,12 +312,16 @@ export function Screen({
   // so the sticky footer action stays reachable above it (verify on device).
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: colors.canvas }}>
+      <Backdrop />
       <ScrollView
+        ref={scrollRef}
         style={{ flex: 1 }}
-        contentContainerStyle={[s.screen, { paddingTop: topInset + 8, paddingBottom: 32 }, contentStyle]}
+        contentContainerStyle={[s.screen, { paddingTop: topInset + 4, paddingBottom: overlay ? 96 : 32 }, contentStyle]}
         keyboardShouldPersistTaps="handled"
+        onScroll={onScroll ? (e) => onScroll(e.nativeEvent.contentOffset.y) : undefined}
+        scrollEventThrottle={onScroll ? 64 : undefined}
       >
-        {header ? <AppHeader /> : null}
+        {header ? <AppHeader menu={menu} cart={cart} /> : null}
         {children}
       </ScrollView>
       {/* NATIVE-SHEET-01: edge-to-edge Android draws content under the status
@@ -277,8 +330,9 @@ export function Screen({
         pointerEvents="none"
         accessible={false}
         importantForAccessibility="no-hide-descendants"
-        style={{ position: 'absolute', left: 0, right: 0, top: 0, height: topInset, backgroundColor: colors.canvas }}
+        style={{ position: 'absolute', left: 0, right: 0, top: 0, height: topInset, backgroundColor: colors.scene }}
       />}
+      {overlay}
       {footer ? (
         <View style={[s.footer, { backgroundColor: colors.canvas, borderTopColor: colors.border }]}>{footer}</View>
       ) : null}
@@ -368,8 +422,8 @@ export const s = StyleSheet.create({
   button: { minHeight: 48, borderRadius: radii.control, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
   chip: { minHeight: 48, borderRadius: radii.pill, paddingHorizontal: 16, borderWidth: 1.5, flexDirection: 'row', alignItems: 'center', gap: 8 },
   chipDot: { width: 8, height: 8, borderRadius: 4 },
-  card: { borderRadius: 16, borderWidth: 1, padding: 16, gap: 10 },
-  banner: { flexDirection: 'row', gap: 12, borderRadius: 16, borderWidth: 1.5, padding: 16 },
+  card: { borderRadius: 20, borderWidth: 1, padding: 16, gap: 10 },
+  banner: { flexDirection: 'row', gap: 12, borderRadius: 18, borderWidth: 1.5, padding: 16 },
   bannerGlyph: { width: 28, height: 28, borderRadius: 14, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   sectionTitle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
   footer: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 16, borderTopWidth: 1 },

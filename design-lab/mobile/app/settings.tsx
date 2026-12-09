@@ -7,7 +7,8 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CART_FAULTS, CATALOG_SCENARIOS, CHECKOUT_FAULTS, ORDER_FAULTS, SCALP_REVIEW_NAME, CATALOG_SECTIONS, type CatalogSectionKey, type ThemePreference } from '@rb-lab/shared';
+import { CARE_SCENARIOS, CART_FAULTS, CATALOG_SCENARIOS, CHECKOUT_FAULTS, ORDER_FAULTS, SCALP_REVIEW_NAME, CATALOG_SECTIONS, type CatalogSectionKey, type ThemePreference } from '@rb-lab/shared';
+import { useCare } from '../src/data/CareProvider';
 import { useCart } from '../src/data/CartProvider';
 import { useCatalog } from '../src/data/CatalogProvider';
 import { useDaily } from '../src/data/DailyProvider';
@@ -23,6 +24,7 @@ const MODES: { id: ThemePreference; label: string }[] = [
 export default function Settings() {
   const { pref, setPref, paused, setPaused, reducedMotion, reviewer, setReviewer, colors } = useAppTheme();
   const { scalpReviewAvailable, setScalpReviewEnabled } = useCart();
+  const care = useCare();
   const insets = useSafeAreaInsets();
   return (
     <ScrollView style={{ backgroundColor: colors.canvas }} contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: insets.bottom + 32 }}>
@@ -60,9 +62,14 @@ export default function Settings() {
           <>
             <Button kind="secondary" label={`Start sim2 · ${SCALP_REVIEW_NAME}`} onPress={() => {
               setScalpReviewEnabled(true);
-              router.push('/account');
+              router.navigate('/account');
             }} />
-            <Button kind="quiet" label="Exit simulation" onPress={() => setScalpReviewEnabled(false)} />
+            {/* Relay 31: sim3 (a released report) and competing updates use the same update rules as connected data. */}
+            {CARE_SCENARIOS.map((sc) => (
+              <Button key={sc.id} kind={care.scenario === sc.id ? 'primary' : 'secondary'} label={`Start ${sc.label}`}
+                accessibilityHint={sc.detail} onPress={() => { care.setScenario(sc.id); router.navigate('/'); }} />
+            ))}
+            <Button kind="quiet" label="Exit simulation" onPress={() => { setScalpReviewEnabled(false); care.setScenario(null); }} />
           </>
         )}
         {reviewer ? <CatalogReviewTools /> : null}
@@ -173,7 +180,7 @@ function AccountCard() {
           <Txt tone="muted">
             {session.status === 'expired' ? `Session ended for ${session.email ?? 'your account'}.` : 'Not signed in.'}
           </Txt>
-          <Button label="Sign in" onPress={() => router.push('/sign-in')} />
+          <Button label="Sign in" onPress={() => router.push({ pathname: '/sign-in', params: { next: '/settings' } })} />
           {session.status === 'expired' ? (
             <Button label="Forget this account on this device" kind="quiet" onPress={confirmSignOut} loading={busy} />
           ) : null}

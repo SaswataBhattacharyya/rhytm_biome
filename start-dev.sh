@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ "${1:-}" == "--sim" && "${2:-}" == "sim2" && "$#" -eq 2 ]]; then
-  export NEXT_PUBLIC_RB_REVIEW_SCENARIO=sim2
+# Relay 31: sim3 (a released report) and competing (prioritised updates) join sim2.
+if [[ "${1:-}" == "--sim" && "${2:-}" =~ ^(sim2|sim3|competing)$ && "$#" -eq 2 ]]; then
+  export NEXT_PUBLIC_RB_REVIEW_SCENARIO="$2"
 elif [[ "$#" -ne 0 ]]; then
-  printf 'Usage: %s [--sim sim2]\n' "$0" >&2
+  printf 'Usage: %s [--sim sim2|sim3|competing]\n' "$0" >&2
   exit 2
 fi
 

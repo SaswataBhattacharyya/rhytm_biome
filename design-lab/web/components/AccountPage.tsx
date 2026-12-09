@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { AmbientAccents } from './AmbientAccents';
 import { BackLink } from './BackLink';
 import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
@@ -20,7 +19,6 @@ export function AccountPage({
     <>
       <SiteHeader />
       <div className="stub-shell">
-        <AmbientAccents />
         <main id="main" tabIndex={-1} className="stub account-page">
           {back && <BackLink href={back.href}>{back.label}</BackLink>}
           {eyebrow && <p className="eyebrow">{eyebrow}</p>}

@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+
 import { productGalleryMedia } from '../../lib/productGalleryMedia';
 import { useEffect, useState } from 'react';
 import { defaultSku, formatINR, productDetailSections, skuLabel, spokenINR, visibleSections, type Product } from '@rb-lab/shared';
@@ -67,6 +69,8 @@ export function ProductDetail({ slug, initial, origin, marketplaceSource }: { sl
           <div className="product-info">
             <header className="detail-head">
               <h1>{product.title}</h1>
+              {/* Relay 31: quiet guide link on every product. */}
+              <Link className="editorial-link" href="/how-it-works"><span>How it works</span></Link>
               <p className="detail-price" aria-live="polite" aria-label={sku?.available ? `Price ${spokenINR(sku.price_paise)} for ${skuLabel(sku)}` : 'Selected size unavailable'}>
                 {sku?.available ? formatINR(sku.price_paise) : 'Unavailable'}
               </p>

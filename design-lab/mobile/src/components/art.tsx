@@ -150,7 +150,7 @@ export function KnowledgeArt({ refName, label, size = 96 }: { refName: string; l
 
 // ------------------------------------------------------------------ icons
 
-type IconName = 'home' | 'explore' | 'log' | 'reports' | 'progress' | 'lab' | 'self' | 'method';
+type IconName = 'home' | 'explore' | 'log' | 'reports' | 'progress' | 'lab' | 'self' | 'method' | 'solutions' | 'bag' | 'account';
 
 export function Icon({ name, color, size = 26, filled }: { name: IconName; color: string; size?: number; filled?: boolean }) {
   const p = { stroke: color, strokeWidth: 1.8, fill: 'none', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
@@ -188,6 +188,27 @@ export function Icon({ name, color, size = 26, filled }: { name: IconName; color
           <Circle cx="11" cy="11" r="1.8" {...p} fill={filled ? color : 'none'} />
           <Circle cx="15" cy="13" r="1.8" {...p} strokeDasharray="1.2 1.4" />
           <Circle cx="19" cy="7" r="1.8" {...p} fill={filled ? color : 'none'} />
+        </>
+      ) : null}
+      {name === 'solutions' ? (
+        <>
+          {/* Relay 31: Our Solutions — four rounded cells, one filled when selected. */}
+          <Circle cx="7.5" cy="7.5" r="3.2" {...p} fill={filled ? color : 'none'} fillOpacity={filled ? 0.18 : 0} />
+          <Circle cx="16.5" cy="7.5" r="3.2" {...p} />
+          <Circle cx="7.5" cy="16.5" r="3.2" {...p} />
+          <Circle cx="16.5" cy="16.5" r="3.2" {...p} />
+        </>
+      ) : null}
+      {name === 'bag' ? (
+        <>
+          <Path d="M5 8.5 H19 L17.9 19.4 A1.2 1.2 0 0 1 16.7 20.5 H7.3 A1.2 1.2 0 0 1 6.1 19.4 Z" {...p} fill={filled ? color : 'none'} fillOpacity={filled ? 0.18 : 0} />
+          <Path d="M9 8.5 V7 A3 3 0 0 1 15 7 V8.5" {...p} />
+        </>
+      ) : null}
+      {name === 'account' ? (
+        <>
+          <Circle cx="12" cy="8.5" r="3.6" {...p} fill={filled ? color : 'none'} fillOpacity={filled ? 0.18 : 0} />
+          <Path d="M5 20 C5.8 15.8 8.6 14 12 14 C15.4 14 18.2 15.8 19 20" {...p} />
         </>
       ) : null}
       {name === 'lab' ? <Path d="M9.5 3.5 H14.5 M10.5 3.5 V9.5 L5.5 19 A1.2 1.2 0 0 0 6.6 20.5 H17.4 A1.2 1.2 0 0 0 18.5 19 L13.5 9.5 V3.5 M8 15 H16" {...p} /> : null}

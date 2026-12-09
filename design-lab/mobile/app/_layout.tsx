@@ -6,13 +6,16 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
 import { BackHandler, Platform, Pressable, StyleSheet, View, useColorScheme } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { MenuDrawer, SupportSheet } from '../src/components/AppChrome';
 import { LaunchSplash } from '../src/components/LaunchSplash';
 import { Txt } from '../src/components/ui';
 import { CartProvider } from '../src/data/CartProvider';
+import { CareProvider } from '../src/data/CareProvider';
 import { CatalogProvider } from '../src/data/CatalogProvider';
 import { DailyProvider } from '../src/data/DailyProvider';
 import { TestIntroProvider } from '../src/data/TestIntroProvider';
 import { coldBackDestinations } from '../src/navigation/back';
+import { ChromeProvider } from '../src/navigation/chrome';
 import { AppThemeProvider, F, useAppTheme } from '../src/theme/ThemeProvider';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -83,11 +86,45 @@ function Navigation() {
         }}
       >
         <Stack.Screen name="(tabs)" />
+        {/* Relay 31: old Explore links resolve to their destination; Reports and Progress open inside Account. */}
+        <Stack.Screen name="explore" options={{ headerShown: false, animation: 'none' }} />
+        <Stack.Screen name="help/[topic]" options={{ headerShown: false }} />
+        <Stack.Screen name="care/[id]" options={{ headerShown: false }} />
+        <Stack.Screen
+          name="profile"
+          options={{
+            headerShown: true,
+            title: 'Profile',
+            headerTitleStyle: { fontFamily: F.semibold },
+            headerStyle: { backgroundColor: colors.surface },
+            headerTintColor: colors.text,
+          }}
+        />
+        <Stack.Screen
+          name="reports/index"
+          options={{
+            headerShown: true,
+            title: 'Reports',
+            headerTitleStyle: { fontFamily: F.semibold },
+            headerStyle: { backgroundColor: colors.surface },
+            headerTintColor: colors.text,
+          }}
+        />
+        <Stack.Screen
+          name="progress"
+          options={{
+            headerShown: true,
+            title: 'Progress and retests',
+            headerTitleStyle: { fontFamily: F.semibold },
+            headerStyle: { backgroundColor: colors.surface },
+            headerTintColor: colors.text,
+          }}
+        />
         <Stack.Screen
           name="settings"
           options={{
             headerShown: true,
-            title: 'Profile and display',
+            title: 'Settings',
             headerTitleStyle: { fontFamily: F.semibold },
             headerStyle: { backgroundColor: colors.surface },
             headerTintColor: colors.text,
@@ -128,22 +165,15 @@ function Navigation() {
         {/* Relay 07 catalogue details; each Screen draws its own back row. */}
         <Stack.Screen name="catalog/test/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="catalog/product/[slug]" options={{ headerShown: false }} />
-        {/* Relay 12 Account (Dashboard) and its unconnected Your tests section. */}
-        <Stack.Screen
-          name="account"
-          options={{
-            headerShown: true,
-            title: 'Account',
-            headerTitleStyle: { fontFamily: F.semibold },
-            headerStyle: { backgroundColor: colors.surface },
-            headerTintColor: colors.text,
-          }}
-        />
+        <Stack.Screen name="journeys/[slug]" options={{ headerShown: false }} />
+        <Stack.Screen name="journeys/soon/[kind]" options={{ headerShown: false }} />
+        <Stack.Screen name="discover/[section]" options={{ headerShown: false }} />
+        {/* Account → Kits & samples (Relay 12 Your tests). */}
         <Stack.Screen
           name="account-tests"
           options={{
             headerShown: true,
-            title: 'Your tests',
+            title: 'Kits & samples',
             headerTitleStyle: { fontFamily: F.semibold },
             headerStyle: { backgroundColor: colors.surface },
             headerTintColor: colors.text,
@@ -156,7 +186,7 @@ function Navigation() {
           name="orders/index"
           options={{
             headerShown: true,
-            title: 'Your orders',
+            title: 'Orders & deliveries',
             headerTitleStyle: { fontFamily: F.semibold },
             headerStyle: { backgroundColor: colors.surface },
             headerTintColor: colors.text,
@@ -183,6 +213,8 @@ function Navigation() {
           }}
         />
       </Stack>
+      <MenuDrawer />
+      <SupportSheet />
         </View>}
         {opening && <LaunchSplash ready={done} still={motionOff} onFinish={finishOpening} />}
       </View>
@@ -197,7 +229,11 @@ export default function RootLayout() {
         <DailyProvider>
           <CatalogProvider>
             <CartProvider>
-              <TestIntroProvider><Navigation /></TestIntroProvider>
+              <CareProvider>
+                <ChromeProvider>
+                  <TestIntroProvider><Navigation /></TestIntroProvider>
+                </ChromeProvider>
+              </CareProvider>
             </CartProvider>
           </CatalogProvider>
         </DailyProvider>

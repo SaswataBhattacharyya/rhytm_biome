@@ -33,7 +33,7 @@ export default function Page() {
       </section>
       <WalkthroughVideos />
       <div className="journey-actions">
-        <Link className="btn btn-primary" href="/journeys">Our Journeys</Link>
+        <Link className="btn btn-primary" href="/journeys">Our Solutions</Link>
         <Link className="btn btn-secondary" href="/science">Science</Link>
       </div>
     </CatalogShell>

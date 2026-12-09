@@ -13,10 +13,13 @@ type Order = components['schemas']['Order'];
 type Quote = components['schemas']['Quote'];
 type Cart = components['schemas']['Cart'];
 
-function orderWithPayment(row: { document: Order; paid_at: Date | null }): Order {
-  const { document, paid_at } = row;
-  return paid_at ? { ...document, payment_state: 'paid', revision: document.revision + 1 } : document;
+function orderWithPayment(row: { document: Order; paid_at: Date | null; shipment_status?: string | null }): Order {
+  const { document, paid_at, shipment_status } = row;
+  // Relay 31: a dispatched or delivered shipment replaces the sandbox fulfilment placeholder.
+  const shipped = shipment_status ? { fulfillment_state: shipment_status } : {};
+  return paid_at ? { ...document, payment_state: 'paid', revision: document.revision + 1, ...shipped } : document;
 }
+const shipmentStatus = `(select status from rb_private.shipments where order_id = o.id order by direction limit 1) as shipment_status`;
 
 const uuid = z.uuid();
 const orderInput = z.object({
@@ -106,7 +109,7 @@ export class OrderController {
         if (!marker.rowCount) throw new UnprocessableEntityException('Invalid order history cursor.');
       }
       const { rows } = await client.query<{ id: string; document: Order; paid_at: Date | null }>(
-        `select o.id, o.document, p.paid_at from rb_private.sandbox_orders o
+        `select o.id, o.document, p.paid_at, ${shipmentStatus} from rb_private.sandbox_orders o
          left join rb_private.sandbox_payments p on p.order_id = o.id
          where o.user_id = $1 and ($2::uuid is null or (o.created_at, o.id) < (
            select created_at, id from rb_private.sandbox_orders where user_id = $1 and id = $2
@@ -125,7 +128,7 @@ export class OrderController {
     const orderId = validated(uuid, id);
     return this.store.forUser(user, async client => {
       const { rows: [order] } = await client.query<{ document: Order; paid_at: Date | null }>(
-        `select o.document, p.paid_at from rb_private.sandbox_orders o
+        `select o.document, p.paid_at, ${shipmentStatus} from rb_private.sandbox_orders o
          left join rb_private.sandbox_payments p on p.order_id = o.id
          where o.user_id = $1 and o.id = $2`, [user, orderId],
       );

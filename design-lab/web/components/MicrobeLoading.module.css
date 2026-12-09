@@ -5,78 +5,70 @@
   min-block-size: 32px;
 }
 
+/* Official logo colourways: Deep Bronze on light, Copper on dark. */
 .icon {
-  display: block;
+  position: relative;
+  display: inline-grid;
   flex: none;
-  --stroke: calc(var(--lap) / 4);
-  color: var(--rim-light);
-  --ink: var(--ink-light);
+  inline-size: var(--mark);
+  block-size: var(--mark);
+  color: #94592a;
+  animation: mark-in 160ms ease-out 120ms backwards;
+}
+.icon > svg {
+  grid-area: 1 / 1;
+  display: block;
+  overflow: visible;
 }
 
 :global(:root[data-theme='dark']) .icon {
-  color: var(--rim-dark);
-    --ink: var(--ink-dark);
+  color: #b87333;
 }
-
 @media (prefers-color-scheme: dark) {
   :global(:root:not([data-theme])) .icon {
-    color: var(--rim-dark);
-    --ink: var(--ink-dark);
+    color: #b87333;
   }
 }
 
-.large { display: flex; flex-direction: column; justify-content: center; min-block-size: 160px; text-align: center; }
-.interior circle { fill: var(--ink); }
-.nucleoid { stroke: var(--ink); opacity: .85; }
-
-.orbit {
-  transform-box: view-box;
-  transform-origin: 50px 50px;
-  animation: orbit var(--lap) linear var(--start) infinite paused;
+.large {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-block-size: 160px;
+  text-align: center;
 }
 
-.pulse {
-  animation: pulse var(--stroke) linear var(--start) infinite paused;
+.dots,
+.arcs {
+  transform-origin: 50% 50%;
+  animation: var(--rhythm) linear infinite paused;
 }
-
-.cilium {
-  animation: cilium var(--stroke) linear calc(var(--start) + var(--lag) * var(--stroke)) infinite paused;
-}
+.dots { animation-name: turn-cw; }
+.arcs { animation-name: turn-ccw; }
 
 @media (prefers-reduced-motion: no-preference) {
-  :global(:root:not([data-motion='paused'])) .icon[data-playing='true'] :is(.orbit, .pulse, .cilium) {
+  :global(:root:not([data-motion='paused'])) .icon[data-playing='true'] :is(.dots, .arcs) {
     animation-play-state: running;
   }
 }
 
-@keyframes cilium {
-  0% { transform: rotate(calc(var(--angle-scale) * 46deg)) scaleX(0.86); animation-timing-function: cubic-bezier(0.35, 0, 0.45, 1); }
-  20% { transform: rotate(calc(var(--angle-scale) * 10deg)) scaleX(0.58); animation-timing-function: cubic-bezier(0.3, 0, 0.5, 1); }
-  40% { transform: rotate(calc(var(--angle-scale) * -58deg)); animation-timing-function: cubic-bezier(0.55, 0, 0.35, 1); }
-  58% { transform: rotate(calc(var(--angle-scale) * 54deg)); animation-timing-function: cubic-bezier(0.3, 0, 0.6, 1); }
-  100% { transform: rotate(calc(var(--angle-scale) * 46deg)) scaleX(0.86); }
+/* Still mark with Pause or reduced motion: no fade, no turn. */
+:global(:root[data-motion='paused']) .icon {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .icon { animation: none; }
 }
 
-@keyframes pulse {
-  0% { transform: scale(1); animation-timing-function: ease-in-out; }
-  40% { transform: scale(0.95, 1.08); animation-timing-function: cubic-bezier(0.5, 0, 0.5, 1); }
-  58% { transform: scale(1.06, 0.92); animation-timing-function: ease-out; }
-  100% { transform: scale(1); }
+/* 900 ms turn (75 %) with the approved ease-in-out, then a 300 ms rest. */
+@keyframes turn-cw {
+  0% { transform: rotate(0deg); animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+  75%, 100% { transform: rotate(120deg); }
 }
-
-/* Four strokes: recover through 10% of each arc, surge to 62%, then coast. */
-@keyframes orbit {
-  0% { transform: rotate(0deg); animation-timing-function: cubic-bezier(.3, .5, .6, .9); }
-  10% { transform: rotate(9deg); animation-timing-function: cubic-bezier(.6, .05, .75, .6); }
-  14.5% { transform: rotate(55.8deg); animation-timing-function: cubic-bezier(.12, .6, .5, .85); }
-  25% { transform: rotate(90deg); animation-timing-function: cubic-bezier(.3, .5, .6, .9); }
-  35% { transform: rotate(99deg); animation-timing-function: cubic-bezier(.6, .05, .75, .6); }
-  39.5% { transform: rotate(145.8deg); animation-timing-function: cubic-bezier(.12, .6, .5, .85); }
-  50% { transform: rotate(180deg); animation-timing-function: cubic-bezier(.3, .5, .6, .9); }
-  60% { transform: rotate(189deg); animation-timing-function: cubic-bezier(.6, .05, .75, .6); }
-  64.5% { transform: rotate(235.8deg); animation-timing-function: cubic-bezier(.12, .6, .5, .85); }
-  75% { transform: rotate(270deg); animation-timing-function: cubic-bezier(.3, .5, .6, .9); }
-  85% { transform: rotate(279deg); animation-timing-function: cubic-bezier(.6, .05, .75, .6); }
-  89.5% { transform: rotate(325.8deg); animation-timing-function: cubic-bezier(.12, .6, .5, .85); }
-  100% { transform: rotate(360deg); }
+@keyframes turn-ccw {
+  0% { transform: rotate(0deg); animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+  75%, 100% { transform: rotate(-120deg); }
+}
+@keyframes mark-in {
+  from { opacity: 0; }
 }

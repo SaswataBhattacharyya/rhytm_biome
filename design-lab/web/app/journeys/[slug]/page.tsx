@@ -46,8 +46,11 @@ export default async function Page({ params, searchParams }: Props) {
   return (
     <CatalogShell>
       {fromMarketplace ? <BackLink href="/marketplace?category=combos">Back to Marketplace</BackLink> :
-      <BackLink href={kind === 'persona' ? '/journeys#personas' : '/journeys#wellness'}>{kind === 'persona' ? 'All journeys' : 'All wellness programs'}</BackLink>}
+      <BackLink href={kind === 'persona' ? '/journeys#personas' : '/journeys#wellness'}>{kind === 'persona' ? 'Our Solutions' : 'All wellness programs'}</BackLink>}
       <h1>{journey.title}</h1>
+      {slug === 'scalp-health' ? (
+        <p className="soon-note"><span className="soon-badge">Coming soon</span> Shown for review. The purchase options below still work.</p>
+      ) : null}
       <p className="lede">{journey.description}</p>
       {journey.options.length > 1 && (
         <nav aria-label="Testing options" className="journey-actions">

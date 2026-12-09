@@ -114,14 +114,14 @@ export function CardRail({ label, noun, count, children }: { label: string; noun
       {st.overflow ? (
         <div className="rail-controls">
           <button type="button" className="rail-btn" aria-controls={id} aria-label={`Previous ${noun}`} aria-disabled={st.atStart || undefined} onClick={() => !st.atStart && page(-1)}>
-            <span aria-hidden="true">←</span>
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true" focusable="false"><path d="M11 4.5 6.5 9l4.5 4.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </button>
           <p className="rail-pos" aria-live="polite">
             {st.first + 1}
             {st.last > st.first ? `–${st.last + 1}` : ''} of {count}
           </p>
           <button type="button" className="rail-btn" aria-controls={id} aria-label={`Next ${noun}`} aria-disabled={st.atEnd || undefined} onClick={() => !st.atEnd && page(1)}>
-            <span aria-hidden="true">→</span>
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true" focusable="false"><path d="M7 4.5 11.5 9 7 13.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </button>
         </div>
       ) : null}

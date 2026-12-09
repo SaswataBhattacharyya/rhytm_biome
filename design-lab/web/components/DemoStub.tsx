@@ -1,12 +1,10 @@
 import Link from 'next/link';
-import { AmbientAccents } from './AmbientAccents';
 import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
 
 /**
  * Destination page for specimen links. Explains the demo limitation honestly
- * and preserves navigation intent. No scene code (WEB-ISO); only the
- * lightweight gutter accents (AMBIENT-01).
+ * and preserves navigation intent. No scene code or decorative motion.
  */
 export function DemoStub({
   eyebrow,
@@ -24,7 +22,6 @@ export function DemoStub({
     <>
       <SiteHeader />
       <div className="stub-shell">
-        <AmbientAccents />
         <main id="main" tabIndex={-1} className="stub">
           <p className="eyebrow">{eyebrow}</p>
           <h1>{title}</h1>

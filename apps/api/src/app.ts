@@ -1,4 +1,5 @@
 import { DeliveryAddressController } from './delivery-addresses.js';
+import { CareController, CareOperationsController, ShipmentController, listBookings } from './care.js';
 import 'reflect-metadata';
 import {
   Body, Catch, Controller, Get, Headers, HttpException, Inject, Module, Param, Patch, Put,
@@ -104,9 +105,28 @@ class MeController {
     return this.run(user, client => this.store.updateProfile(client, user, input));
   }
 
+  /** Relay 31: active tests and orders feed the shared launch-update rules on web and Android. */
   @Get('bootstrap')
   bootstrap(@UserId() user: string) {
-    return this.run(user, client => this.store.bootstrap(client, user));
+    return this.run(user, async client => {
+      const base = await this.store.bootstrap(client, user);
+      const tests = await listBookings(client, user);
+      const { rows: orders } = await client.query(
+        `select o.document, p.paid_at, s.status as shipment_status from rb_private.sandbox_orders o
+         left join rb_private.sandbox_payments p on p.order_id = o.id
+         left join lateral (select status from rb_private.shipments where order_id = o.id order by direction limit 1) s on true
+         where o.user_id = $1 order by o.created_at desc limit 10`, [user],
+      );
+      return {
+        ...base,
+        active_tests: tests.filter(test => test.status !== 'report_ready' || !test.report?.viewed),
+        active_orders: orders.map(({ document, paid_at, shipment_status }) => ({
+          ...document,
+          payment_state: paid_at ? 'paid' : document.payment_state,
+          fulfillment_state: shipment_status ?? (paid_at ? 'preparing' : document.fulfillment_state),
+        })),
+      };
+    });
   }
 
   @Get('consents')
@@ -149,7 +169,7 @@ class MeController {
 
 export async function createApp(pool: Pool, verify: ReturnType<typeof sessionVerifier>, webOrigin?: string) {
   @Module({
-    controllers: [MeController, DeliveryAddressController, CatalogueController, CartController, OrderController, LayoutPublicationController, AdminCatalogueController, AdminCatalogueStockController, AdminCatalogueCoverController, SuperAdminController, SandboxPaymentController],
+    controllers: [MeController, CareController, ShipmentController, CareOperationsController, DeliveryAddressController, CatalogueController, CartController, OrderController, LayoutPublicationController, AdminCatalogueController, AdminCatalogueStockController, AdminCatalogueCoverController, SuperAdminController, SandboxPaymentController],
     providers: [
       { provide: CATALOGUE_POOL, useValue: pool },
       { provide: DailyStore, useValue: new DailyStore(pool) },

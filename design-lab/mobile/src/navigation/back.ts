@@ -1,23 +1,32 @@
 import { router, type Href } from 'expo-router';
 
+/**
+ * Where Android Back (and the header back control) go when a screen was opened
+ * by a direct link with no history. Relay 31: Account-owned screens return to
+ * the Account tab; storefront screens to Marketplace; everything else to Our
+ * Solutions.
+ */
 export const coldBackDestinations: Readonly<Partial<Record<string, Href>>> = {
-  '(tabs)/explore': '/',
+  '(tabs)/marketplace': '/',
   '(tabs)/log': '/',
-  '(tabs)/reports': '/',
-  '(tabs)/progress': '/',
-  settings: '/',
-  account: '/',
+  '(tabs)/account': '/',
+  settings: '/account',
+  profile: '/account',
   'account-tests': '/account',
   'account-test-preview': '/account-tests',
-  cart: { pathname: '/explore', params: { section: 'tests' } },
+  cart: '/marketplace',
   checkout: '/cart',
   'sign-in': '/',
   'log-specimen': '/log',
-  'catalog/test/[id]': { pathname: '/explore', params: { section: 'tests' } },
-  'catalog/product/[slug]': { pathname: '/explore', params: { section: 'products' } },
+  'catalog/test/[id]': { pathname: '/marketplace', params: { filter: 'kits' } },
+  'catalog/product/[slug]': { pathname: '/marketplace', params: { filter: 'products' } },
+  'reports/index': '/account',
   'reports/[id]': '/reports',
-  orders: '/settings',
-  'orders/index': '/settings',
+  progress: '/account',
+  'care/[id]': '/account',
+  'help/[topic]': '/',
+  orders: '/account',
+  'orders/index': '/account',
   'orders/[id]': '/orders',
   '+not-found': '/',
 };

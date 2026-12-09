@@ -1,0 +1,143 @@
+/* Floating support launcher (Relay 28 §4). */
+
+.root {
+  position: fixed;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  z-index: 25; /* under the header (30) and its menus */
+  display: grid;
+  justify-items: end;
+  gap: 0.75rem;
+  pointer-events: none;
+}
+.root > * {
+  pointer-events: auto;
+}
+
+.launcher {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 56px;
+  block-size: 56px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: #94592a; /* Deep Bronze, the official light colourway */
+  cursor: pointer;
+  transition: border-color 180ms ease, transform 120ms ease;
+}
+.launcher:hover {
+  border-color: color-mix(in srgb, var(--text) 45%, transparent);
+}
+.launcher:active {
+  transform: scale(0.97);
+}
+.launcher:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+:global(:root[data-theme='dark']) .launcher {
+  color: #b87333; /* Copper on dark */
+}
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme])) .launcher {
+    color: #b87333;
+  }
+}
+
+.mark {
+  display: inline-grid;
+  inline-size: 30px;
+  block-size: 30px;
+}
+.mark > svg {
+  grid-area: 1 / 1;
+  display: block;
+  overflow: visible;
+}
+/* One turn on open, the same turn reversed on close; both layers repeat every
+   120°, so each ends on the still logo. */
+.dots,
+.arcs {
+  transform-origin: 50% 50%;
+  transition: transform 900ms cubic-bezier(0.45, 0, 0.25, 1);
+}
+.root[data-open] .dots {
+  transform: rotate(120deg);
+}
+.root[data-open] .arcs {
+  transform: rotate(-120deg);
+}
+:global(:root[data-motion='paused']) :is(.dots, .arcs) {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dots,
+  .arcs {
+    transition: none;
+  }
+}
+
+.panel {
+  inline-size: min(20rem, calc(100vw - 2rem));
+  padding: 1.125rem 1.125rem 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 24px 8px 24px 24px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--text);
+}
+.panel:focus {
+  outline: none;
+}
+.panel:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.title {
+  font-size: 1.125rem;
+  font-weight: 650;
+}
+.close {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  margin: -0.5rem -0.5rem -0.5rem 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.close:hover {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+.close:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 1px;
+}
+.text {
+  margin: 0.5rem 0 1rem;
+  color: var(--text-secondary);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+.cta {
+  inline-size: 100%;
+}
+
+@media print {
+  .root {
+    display: none;
+  }
+}

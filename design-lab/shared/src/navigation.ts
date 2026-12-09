@@ -31,7 +31,7 @@ const ALLOW: Record<'web' | 'native', RegExp[]> = {
     ORDER_DETAIL,
     /^\/experts$/,
     /^\/account$/,
-    /^\/account\/(progress|log|reports|tests)$/,
+    /^\/account\/(progress|log|reports|tests|profile|settings|addresses|privacy|help)$/,
     // Relay 13: staff Admin Hub. Returning here grants nothing: access is
     // decided by the protected GET on arrival.
     /^\/admin$/,
@@ -40,7 +40,14 @@ const ALLOW: Record<'web' | 'native', RegExp[]> = {
     ADMIN_CATALOGUE,
   ],
   native: [
+    /^\/$/,
     /^\/explore$/,
+    // Relay 31 four-tab app and Account-owned screens.
+    /^\/marketplace$/,
+    /^\/profile$/,
+    /^\/settings$/,
+    new RegExp(`^/care/${UUID}$`),
+    new RegExp(`^/reports/${UUID}$`),
     new RegExp(`^/catalog/test/${UUID}$`),
     new RegExp(`^/catalog/product/${SLUG}$`),
     /^\/cart$/,
@@ -93,6 +100,8 @@ export function safeReturnTo(raw: string | null | undefined, platform: ReturnPla
       if (extra !== undefined || !value || !/^[\w.,-]{1,120}$/.test(value)) return false;
       if (SAFE_QUERY.has(name)) return true;
       if (name === 'from' && ORDER_DETAIL.test(path)) return value === 'tests';
+      // Relay 31: the app's Marketplace tab keeps its filter across sign-in.
+      if (name === 'filter' && path === '/marketplace' && platform !== 'web') return ['all', 'kits', 'products', 'combos'].includes(value);
       if (platform !== 'web') return false;
       if (name === 'category' && path === '/marketplace') return value === 'kits' || value === 'products' || value === 'combos';
       if (name === 'from' && value === 'marketplace-combos') {

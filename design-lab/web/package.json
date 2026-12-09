@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@rb-lab/shared": "0.0.0",
+    "gsap": "3.13.0",
     "next": "15.5.x",
     "react": "19.1.0",
     "react-dom": "19.1.0"

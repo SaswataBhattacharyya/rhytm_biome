@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { FOOTER_CONFIG, footerMap, visibleSocialLinks } from '@rb-lab/shared';
 import { Logo } from './Logo';
 import { FooterAccountLink } from './account/FooterAccountLink';
+import { SupportLauncher } from './SupportLauncher';
 
 /**
  * Site footer (Relay 12, plans 35/36). Rate us (`footer.rate_us`) sits with
@@ -17,13 +18,14 @@ export function SiteFooter() {
   const social = visibleSocialLinks(cfg);
   const map = footerMap(cfg);
   return (
+    <>
     <footer className="site-footer">
       <div className="footer-inner">
         <Logo height={31} />
         <nav aria-label="Footer">
           <ul>
             <li>
-              <Link href="/journeys">Our Journeys</Link>
+              <Link href="/journeys">Our Solutions</Link>
             </li>
             <li>
               <Link href="/marketplace">Marketplace</Link>
@@ -68,5 +70,7 @@ export function SiteFooter() {
         </p>
       </div>
     </footer>
+    <SupportLauncher />
+    </>
   );
 }

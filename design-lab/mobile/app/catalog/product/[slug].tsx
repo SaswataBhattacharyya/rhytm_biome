@@ -10,7 +10,9 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { FAMILY_LABEL, defaultSku, formatINR, productDetailSections, skuLabel, spokenINR, visibleSections } from '@rb-lab/shared';
 import { AddToCart, useScreenIntent } from '../../../src/components/cart';
+import { GuideLink } from '../../../src/components/guide';
 import { BackRow, PreviewLabel, ProductGallery, PurchaseNote, ReadError, SizePicker, useSelectedSku } from '../../../src/components/catalog';
+import { productGalleryMedia } from '../../../src/data/marketMedia';
 import { Banner, Card, Screen, Txt } from '../../../src/components/ui';
 import { useCatalog, useCatalogRead } from '../../../src/data/CatalogProvider';
 
@@ -38,7 +40,7 @@ export default function ProductDetailScreen() {
       {state.s === 'ok' && !product ? <Banner title="This product isn’t available" body="It may have been removed or isn’t published yet." /> : null}
       {product ? (
         <>
-          <ProductGallery media={product.media} title={product.title} />
+          <ProductGallery media={productGalleryMedia(product)} title={product.title} />
           <View style={{ gap: 6 }}>
             <Txt variant="label" tone="secondary">
               {product.category ? `${FAMILY_LABEL[product.category]} · Product` : 'Product'}
@@ -64,6 +66,7 @@ export default function ProductDetailScreen() {
             clearIntent={clearIntent}
           />
           <PurchaseNote />
+          <GuideLink />
           {visibleSections(productDetailSections(product), hidden).map((sec) => (
             <Card key={sec.id}>
               <Txt variant="heading" accessibilityRole="header">

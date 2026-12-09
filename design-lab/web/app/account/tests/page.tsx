@@ -1,14 +1,18 @@
 import Link from 'next/link';
 import { motionTest, motionTests } from '@rb-lab/shared';
 import { AccountPage } from '../../../components/AccountPage';
+import { AccountLayout } from '../../../components/account/AccountNav';
 import { OrdersView } from '../../../components/orders/OrdersView';
+import { CareTestList } from '../../../components/account/CareViews';
 
-export const metadata = { title: 'Your tests — Rhythm Biome' };
+export const metadata = { title: 'Kits & samples — Rhythm Biome' };
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ reviewer?: string }> }) {
   const reviewer = (await searchParams).reviewer === '1' && process.env.NEXT_PUBLIC_RB_CATALOG_SOURCE !== 'api';
   return (
-    <AccountPage title="Your tests" lede="Find the kits you’ve ordered and check their order status.">
+    <AccountPage title="Kits & samples" lede="Register a kit, follow your sample and find the kits you’ve ordered.">
+      <AccountLayout>
+      <CareTestList />
       <OrdersView kitsOnly />
       {reviewer && (
         <section className="dashboard-group account-status" aria-labelledby="test-previews">
@@ -28,6 +32,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ r
           </ul>
         </section>
       )}
+      </AccountLayout>
     </AccountPage>
   );
 }

@@ -104,6 +104,8 @@ export function TestDetail({ id, initial, origin, journeySlug, marketplaceSource
               {includesTestIntro('catalogue') && <TestMotion family={entry.family} entry="catalogue" />}
               <h1>{entry.title}</h1>
               <TestFeatures features={features} />
+              {/* Relay 31: quiet guide link on every kit (combos open their solution, which has one). */}
+              <Link className="editorial-link" href="/how-it-works"><span>How it works</span></Link>
 
               {kits.length > 1 ? (
                 <fieldset className="kit-choice">

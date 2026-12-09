@@ -463,76 +463,7 @@ main:focus {
   color: var(--text-muted);
 }
 
-/* ------------------------------------------------------------------ scene + hero */
-
-.scene-zone {
-  position: relative;
-}
-.scene-canvas {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 0;
-  display: block;
-  pointer-events: none;
-}
-.poster-field {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100svh;
-  z-index: 0;
-  pointer-events: none;
-}
-.scene-zone main {
-  position: relative;
-  z-index: 1;
-}
-
-/* Foreground crossing layer (CROSS-01): draws an organism only while it is
-   crossing a control; hidden otherwise; never takes input. */
-.skimmer-canvas {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 31;
-  pointer-events: none;
-}
-
-/* Only the small target discs take pointer input; the layer itself is transparent. */
-.microbe-targets {
-  position: fixed;
-  inset: 0;
-  z-index: 2;
-  pointer-events: none;
-  overflow: hidden;
-}
-.microbe-target {
-  position: absolute;
-  left: 0;
-  top: 0;
-  border-radius: 50%;
-  pointer-events: auto;
-  cursor: pointer;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-}
-.microbe-targets[data-show='true'] .microbe-target {
-  outline: 1.5px dashed var(--focus);
-}
-.poster-target {
-  cursor: pointer;
-}
-
-/* REVEAL-01 runway: zero unless the live scene is running. */
-.realm-runway {
-  height: 0;
-}
-:root[data-scene='live'] .realm-runway {
-  height: var(--realm-runway, 98vh);
-}
+/* ------------------------------------------------------------------ hero */
 
 .hero {
   overflow-x: clip;
@@ -548,18 +479,6 @@ main:focus {
 .hero-copy {
   position: relative;
   max-width: 600px;
-}
-.hero-copy::before {
-  /* Soft reading scrim so drifting detail never competes with text.
-     Relay 02: the previous -64px horizontal inset extended past the viewport
-     (host: scrollWidth 691 at 656). Kept inside the hero padding, and the hero
-     clips decorative overflow without creating a scroll container. */
-  content: '';
-  position: absolute;
-  inset: -40px -16px;
-  z-index: -1;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--scene) 78%, transparent), transparent);
-  pointer-events: none;
 }
 .eyebrow {
   margin: 0 0 12px;
@@ -584,17 +503,6 @@ main:focus {
   gap: 12px;
   margin-top: 32px;
 }
-.lens-anchor {
-  justify-self: center;
-  width: clamp(260px, 30vw, 460px);
-  aspect-ratio: 1;
-  position: relative;
-}
-.lens-poster {
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
 
 @media (max-width: 899px) {
   .hero {
@@ -602,9 +510,6 @@ main:focus {
     align-content: start;
     padding-top: 104px;
     gap: 28px;
-  }
-  .lens-anchor {
-    width: min(68vw, 300px);
   }
 }
 
@@ -742,59 +647,11 @@ main:focus {
 /* AMBIENT-LOWER-01: one organism per gap between lower sections. The lane
    is zero-height; its organism stays inside the 72px band above the next
    heading, so it never sits behind text, cards or FAQ controls. */
-.drift-lane {
-  position: relative;
-  height: 0;
-  container-type: inline-size;
-  pointer-events: none;
-}
+
 .lower > section,
 .lower > footer {
   position: relative;
   z-index: 1;
-}
-.drift {
-  position: absolute;
-  top: 14px;
-  left: 0;
-  width: 56px;
-  height: 44px;
-  opacity: calc(var(--drift-opacity) * var(--strength, 1));
-  animation: drift-across 110s linear infinite;
-  will-change: transform;
-}
-:root {
-  --drift-opacity: 0.34;
-}
-:root[data-theme='dark'] {
-  --drift-opacity: 0.42;
-}
-.drift-body {
-  display: block;
-  animation: drift-bob 9s ease-in-out infinite alternate;
-}
-.drift svg {
-  display: block;
-}
-@keyframes drift-across {
-  from {
-    transform: translate3d(-72px, 0, 0);
-  }
-  to {
-    transform: translate3d(calc(100cqw + 16px), 0, 0);
-  }
-}
-@keyframes drift-bob {
-  from {
-    transform: translate3d(0, -5px, 0) rotate(-7deg);
-  }
-  to {
-    transform: translate3d(0, 5px, 0) rotate(7deg);
-  }
-}
-:root[data-motion='paused'] .drift,
-:root[data-motion='paused'] .drift-body {
-  animation-play-state: paused;
 }
 .lower-section {
   max-width: 1200px;
@@ -1087,107 +944,15 @@ main:focus {
   }
 }
 
-/* ------------------------------------------------------------------ ambient accents (customer pages) */
-/* AMBIENT-02 (Relay 19): enlarged, in-focus organisms drift slowly through
-   measured free space. ≥1240px: four gutter zones beside the ≤860px column
-   (zones end 450px + 24px from the centre). <1240px: one lane beside the back
-   link, placed by AmbientAccents. Decorative, pointer-transparent, below the
-   content (z-index 0); Pause freezes, reduced motion shows the first pose. */
+/* ------------------------------------------------------------------ page shells */
 
 .stub-shell {
   position: relative;
   overflow-x: clip;
 }
-.ambient {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 0;
-}
-.ambient-zone,
-.ambient-lane {
-  position: absolute;
-  pointer-events: none;
-}
-.ambient-zone {
-  display: none;
-}
-.ambient-zone-l1,
-.ambient-zone-l2 {
-  left: max(16px, calc(50% - 700px));
-  right: calc(50% + 474px);
-}
-.ambient-zone-r1,
-.ambient-zone-r2 {
-  left: calc(50% + 474px);
-  right: max(16px, calc(50% - 700px));
-}
-.ambient-zone-l1 {
-  top: 150px;
-  height: min(360px, 44%);
-}
-.ambient-zone-r1 {
-  top: 180px;
-  height: min(380px, 44%);
-}
-.ambient-zone-l2 {
-  top: min(560px, 54%);
-  height: min(340px, 40%);
-}
-.ambient-zone-r2 {
-  top: min(620px, 56%);
-  height: min(300px, 38%);
-}
-@media (min-width: 1240px) {
-  .ambient-zone {
-    display: block;
-  }
-  .ambient-lane {
-    display: none;
-  }
-}
-.ambient-organism {
-  position: absolute;
-  top: 0;
-  left: 0;
-  display: block;
-  opacity: var(--ambient-opacity);
-  animation-timing-function: linear;
-  animation-iteration-count: infinite;
-  will-change: transform;
-}
-:root {
-  --ambient-opacity: 0.86;
-}
-:root[data-theme='dark'] {
-  --ambient-opacity: 0.92;
-}
-.ambient-bob {
-  display: block;
-  animation: ambient-bob 3.6s ease-in-out infinite alternate;
-}
-.ambient-bob-swim {
-  animation-duration: 1.7s;
-}
-.ambient-svg {
-  display: block;
-  overflow: visible;
-}
 .stub-shell .stub {
   position: relative;
   z-index: 1;
-}
-@keyframes ambient-bob {
-  from {
-    transform: translate3d(0, -1.5px, 0) rotate(-4deg);
-  }
-  to {
-    transform: translate3d(0, 1.5px, 0) rotate(4deg);
-  }
-}
-:root[data-motion='paused'] .ambient-organism,
-:root[data-motion='paused'] .ambient-bob {
-  animation-play-state: paused;
 }
 
 /* ------------------------------------------------------------------ stub pages */
@@ -1213,21 +978,10 @@ main:focus {
 /* ------------------------------------------------------------------ motion preferences */
 
 @media (prefers-reduced-motion: reduce) {
-  .panel-float,
-  .ambient-bob {
+  .panel-float {
     animation: none;
   }
-  /* The drift keyframes are set inline per organism, so override them here. */
-  .ambient-organism {
-    animation: none !important;
-  }
-  .drift,
-  .drift-body {
-    animation: none !important;
-  }
-  .drift {
-    transform: translate3d(calc(var(--rest, 0.5) * (100cqw - 56px)), 0, 0);
-  }
+
   *,
   *::before,
   *::after {
@@ -4864,9 +4618,6 @@ html:has(.trust-dialog[open]) {
 .hero .lede {
   max-width: 47ch;
 }
-.lens-anchor {
-  width: min(100%, clamp(260px, 29vw, 460px));
-}
 .services-head {
   padding: 0;
   border: 0;
@@ -4913,19 +4664,6 @@ html:has(.trust-dialog[open]) {
 .meet-item,
 .trust-card {
   border-radius: 0;
-}
-.ambient-zone-l1,
-.ambient-zone-l2 {
-  left: 8px;
-  right: calc(50% + min(50%, var(--page-max) / 2) - var(--page-gutter) + 8px);
-}
-.ambient-zone-r1,
-.ambient-zone-r2 {
-  left: calc(50% + min(50%, var(--page-max) / 2) - var(--page-gutter) + 8px);
-  right: 8px;
-}
-.ambient-lane {
-  display: block;
 }
 .journey-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -5001,13 +4739,14 @@ html:has(.trust-dialog[open]) {
   background: var(--surface);
 }
 .journey-image img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
-  object-position: 50% var(--journey-cover-position, 50%);
+  object-position: 50% 50%;
 }
 #wellness + .journey-grid .journey-image { aspect-ratio: 4 / 3; }
-[data-journey='gut-wellness'] { --journey-cover-position: 44%; }
-[data-journey='vaginal-wellness'] { --journey-cover-position: 25%; }
-[data-journey='skin-wellness'] { --journey-cover-position: 27%; }
 .journey-grid .tc-title {
   display: flex;
   align-items: center;
@@ -5199,9 +4938,6 @@ html:has(.trust-dialog[open]) {
     justify-content: center;
     margin-top: 1.25rem;
   }
-  .lens-anchor {
-    width: min(57vw, 280px);
-  }
   .journey-detail-head { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 559px) {
@@ -5368,7 +5104,7 @@ html:has(.trust-dialog[open]) {
   max-width: 46ch;
 }
 
-/* Our Journeys: one visual slot per card, equal heights. */
+/* Our Solutions: one visual slot per card, equal heights. */
 .journey-grid .journey-card {
   grid-template-rows: auto 1fr;
   height: 100%;
@@ -6148,7 +5884,6 @@ html:has(.trust-dialog[open]) {
   }
 }
 
-
 .journey-gallery-modes {
   margin: 0 0 0.75rem;
 }
@@ -6190,9 +5925,6 @@ html:has(.trust-dialog[open]) {
 }
 
 /* The supporting line follows the headline. */
-.scene-zone .hero-copy > .lede[data-enter] {
-  --enter-delay: 90ms;
-}
 
 :root[data-motion='paused'] [data-enter] {
   animation: none;
@@ -6257,4 +5989,312 @@ html:has(.trust-dialog[open]) {
     animation-timing-function: var(--enter-ease);
     animation-fill-mode: backwards;
   }
+}
+
+/* ------------------------------------------------------------------ Premium website: shared web shell
+ * Shared by variants B and C (PREMIUM_WEBSITE_VARIANTS.md, "Shared web
+ * changes"). One restrained, static gradient per theme from --scene into
+ * --canvas, painted once behind every route on a fixed layer so it never
+ * repaints or stretches with page length. Readable surfaces (forms, menus,
+ * reports, checkout, admin tables, cards) keep their own backgrounds. The
+ * first-paint theme boot sets data-theme, so the gradient is correct before
+ * hydration; without JS it follows the OS through the token fallback above. */
+:root {
+  --page-gradient: linear-gradient(
+    172deg,
+    var(--scene) 0%,
+    color-mix(in srgb, var(--scene) 55%, var(--canvas)) 34%,
+    var(--canvas) 72%
+  );
+}
+html {
+  background: var(--canvas);
+}
+body {
+  background: transparent;
+}
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--page-gradient);
+  pointer-events: none;
+}
+.lower,
+.admin-root {
+  background: transparent;
+}
+@media print {
+  html,
+  body {
+    background: #fff;
+  }
+  body::before {
+    display: none;
+  }
+}
+
+/* Shared hero without the magnifier: one reading column. */
+.hero {
+  grid-template-columns: minmax(0, 1fr);
+  min-height: auto;
+  padding-bottom: clamp(2rem, 5vh, 3.5rem);
+}
+.hero-copy {
+  max-width: 54rem;
+}
+.hero-copy > .lede[data-enter] {
+  --enter-delay: 90ms;
+}
+.services:focus {
+  outline: none;
+}
+
+/* Coming soon: quiet icon + text links, visually apart from active offers. */
+.coming-soon-title {
+  font-size: 1.125rem;
+  font-weight: 650;
+  color: var(--text-secondary);
+}
+.coming-soon-list {
+  list-style: none;
+  margin: 0.875rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+}
+.coming-soon-link {
+  --journey-icon-color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 48px;
+  padding: 0.375rem 1.125rem 0.375rem 0.75rem;
+  border: 1px dashed color-mix(in srgb, var(--text-secondary) 45%, var(--border));
+  border-radius: 999px;
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color 180ms ease, background-color 180ms ease;
+}
+.coming-soon-link:hover,
+.coming-soon-link:focus-visible {
+  border-style: solid;
+  border-color: var(--text-secondary);
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
+}
+.coming-soon-link .journey-icon,
+.soon-icon {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--text-secondary);
+}
+.home-coming-soon {
+  margin-top: clamp(2.5rem, 5vw, 3.5rem);
+}
+.soon-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  width: fit-content;
+  padding: 0.125rem 0.625rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--text-secondary) 35%, transparent);
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+.soon-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin: 0.75rem 0 0;
+  color: var(--text-muted);
+}
+.soon-page {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  padding-block: clamp(1.5rem, 5vw, 3rem) clamp(3rem, 10vw, 6rem);
+}
+.soon-page-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 50%;
+  border: 1px dashed color-mix(in srgb, var(--text-secondary) 45%, var(--border));
+  color: var(--text-secondary);
+}
+.soon-page-icon .soon-icon {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+.soon-page .lede {
+  margin: 0;
+}
+
+/* ------------------------------------------------------------------ Relay 28 (Variant B) */
+
+/* Brand promise, lower on the homepage and quieter than the opening. */
+.home-promise {
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: 0 var(--page-gutter) clamp(3rem, 8vw, 6rem);
+}
+.home-promise .hero-copy {
+  max-width: 46rem;
+  padding-top: clamp(2rem, 5vw, 3rem);
+  border-top: 1px solid var(--border);
+}
+.home-promise h2 {
+  font-size: clamp(1.75rem, 2.8vw, 2.5rem);
+  font-weight: 650;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.home-promise .lede {
+  font-size: clamp(1.0625rem, 1.3vw, 1.1875rem);
+}
+.home-promise .hero-actions {
+  margin-top: 1.5rem;
+}
+
+/* Branded Coming soon pages (Baby Health, Pet Health). */
+.soon-page-art {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(2rem, 5vw, 4rem);
+}
+.soon-page-copy {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+}
+.soon-page-copy h1 {
+  font-size: clamp(2.5rem, 5vw, 4rem);
+  line-height: 1.04;
+  letter-spacing: -0.03em;
+}
+.soon-page-copy .btn {
+  margin-top: 0.5rem;
+}
+.soon-page-figure {
+  margin: 0;
+  justify-self: center;
+  inline-size: min(100%, 26rem);
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-radius: 36px 12px 36px 12px;
+  background: color-mix(in srgb, var(--text-secondary) 12%, var(--surface));
+  box-shadow: var(--shadow);
+}
+.soon-page-figure img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* The report covers fade to white along their right edge; crop that edge off
+   so it never shows as a pale strip, especially in dark mode. */
+.soon-page-figure img {
+  transform: scale(1.12);
+  transform-origin: 0 35%;
+}
+@media (min-width: 900px) {
+  .soon-page-art {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    justify-items: stretch;
+  }
+  .soon-page-figure {
+    justify-self: end;
+  }
+}
+
+/* Relay 31 · Account dashboard sections. */
+.dashboard-row[aria-current='page'] {
+  font-weight: 650;
+  box-shadow: inset 3px 0 0 var(--text-secondary);
+}
+.account-sign-out {
+  justify-self: start;
+  margin-top: .25rem;
+}
+.account-section {
+  display: grid;
+  gap: .75rem;
+}
+.account-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: .375rem 1rem;
+  margin: 0;
+}
+.account-facts dt {
+  color: var(--text-secondary);
+}
+.account-facts dd {
+  margin: 0;
+}
+.account-list,
+.account-toggles {
+  display: grid;
+  gap: .625rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.account-update {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.account-update small {
+  color: var(--text-secondary);
+}
+.account-update-cta {
+  flex: none;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.dashboard-next[data-priority='report'] {
+  background: color-mix(in srgb, var(--accent-skin) 26%, var(--surface));
+}
+.dashboard-next[data-priority='action'] {
+  background: color-mix(in srgb, var(--accent-gut) 22%, var(--surface));
+}
+.walkthrough-anchor {
+  display: block;
+  position: relative;
+  top: -6rem;
+}
+.walkthrough-grid li:target {
+  outline: 2px solid var(--text-secondary);
+  outline-offset: 6px;
+  border-radius: 16px;
+}
+.care-list {
+  display: grid;
+  gap: .75rem;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  list-style: none;
+}
+.care-list li {
+  padding: 1rem 1.125rem;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+}
+.care-list li:target {
+  outline: 2px solid var(--text-secondary);
+  outline-offset: 3px;
 }

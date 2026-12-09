@@ -1,85 +1,100 @@
+/**
+ * Relay 31 · Account tab (native plan “Account”).
+ *
+ * Guests get a clear sign-in entry that returns here (or to the action that
+ * brought them). Signed in: every current update (the same `careUpdates`
+ * rules as Our Solutions, which shows the first two), then **Your care** —
+ * Orders & deliveries, Kits & samples (registration and sample tracking),
+ * Reports, Progress & retests — and **Your account** — Profile, Settings and
+ * Help & information. Profile and Settings are the same routes as the menu.
+ */
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback } from 'react';
-import { Pressable, View } from 'react-native';
-import { SCALP_REVIEW_ORDER_ID, SCALP_REVIEW_STEPS, accountNextAction, cartCount, type NextActionKind } from '@rb-lab/shared';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { cartCount } from '@rb-lab/shared';
+import { useCare } from '../data/CareProvider';
 import { useCart } from '../data/CartProvider';
 import { useDaily } from '../data/DailyProvider';
+import { useAppTheme } from '../theme/ThemeProvider';
+import { Chevron } from './FeaturedBanner';
+import { UpdateCard } from './solutions';
 import { Button, Card, Txt } from './ui';
 
-const ACTION_ROUTE: Record<NextActionKind, (orderId?: string) => Href> = {
-  'check-order': () => '/checkout',
-  checkout: () => '/cart',
-  'view-order': (id) => ({ pathname: '/orders/[id]', params: { id: id ?? '' } }),
-  book: () => ({ pathname: '/explore', params: { section: 'tests' } }),
-};
-
-function Row({ title, onPress }: { title: string; onPress: () => void }) {
+function Row({ title, detail, href, testID }: { title: string; detail?: string; href: Href; testID?: string }) {
+  const { colors } = useAppTheme();
   return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => ({
-        justifyContent: 'center',
-        minHeight: 48,
-        paddingVertical: 6,
-        opacity: pressed ? 0.65 : 1,
-      })}
-    >
-      <Txt variant="bodyStrong">{title}</Txt>
+    <Pressable accessibilityRole="button" accessibilityLabel={detail ? `${title}. ${detail}` : title}
+      onPress={() => router.push(href)} testID={testID}
+      style={({ pressed }) => [a.row, { backgroundColor: colors.surface, borderColor: colors.border }, pressed && { opacity: 0.8 }]}>
+      <View style={{ flex: 1, gap: 1 }}>
+        <Txt variant="bodyStrong" style={{ fontSize: 15, lineHeight: 20 }}>{title}</Txt>
+        {detail ? <Txt variant="caption" tone="muted" style={{ fontSize: 13, lineHeight: 18 }}>{detail}</Txt> : null}
+      </View>
+      <Chevron dir="right" color={colors.textSecondary} size={16} />
     </Pressable>
+  );
+}
+
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <View style={{ gap: 8 }}>
+      <Txt variant="heading" accessibilityRole="header" style={{ fontSize: 18, lineHeight: 23 }}>{title}</Txt>
+      {children}
+    </View>
   );
 }
 
 export function AccountContent() {
   const { session } = useDaily();
-  const { state: cart, placementState, history, historyState, scalpReview } = useCart();
+  const { updates, cached, snapshot, refresh } = useCare();
+  useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
+  const { state: cart } = useCart();
   const signedIn = session.status === 'signedIn';
-  useFocusEffect(
-    useCallback(() => {
-      if (history && signedIn) void history.loadFirst();
-    }, [history, signedIn]),
-  );
 
   if (!signedIn) {
     return (
-      <View style={{ gap: 12 }}>
+      <View style={{ gap: 14 }}>
         <Card>
-          <Txt>{session.status === 'expired' ? 'Your session ended. Sign in again to open your account.' : 'Sign in to see your orders, tests and check-ins.'}</Txt>
-          <Button label="Sign in" onPress={() => router.push({ pathname: '/sign-in', params: { next: '/account' } })} />
-          <Button label="Browse tests" kind="quiet" onPress={() => router.push({ pathname: '/explore', params: { section: 'tests' } })} />
+          <Txt variant="heading">{session.status === 'expired' ? 'Your session ended' : 'Sign in to your account'}</Txt>
+          <Txt tone="muted">{session.status === 'expired'
+            ? 'Sign in again to see your orders, kits, reports and check-ins.'
+            : 'See your orders and deliveries, register a kit, follow your sample and read reviewed reports.'}</Txt>
+          <Button label="Sign in" onPress={() => router.push({ pathname: '/sign-in', params: { next: '/account' } })}/>
         </Card>
-        <Button label="Profile and display" kind="quiet" onPress={() => router.push('/settings')} />
+        <Group title="Your account">
+          <Row title="Settings" detail="Theme and motion" href="/settings" />
+          <Row title="Help & information" detail="How it works, Science, FAQs & Support" href={{ pathname: '/help/[topic]', params: { topic: 'index' } }} />
+        </Group>
       </View>
     );
   }
 
-  const list = historyState?.list;
-  const latest = list?.status === 'ready' ? (list.items[0] ?? null) : null;
-  const next = accountNextAction({ attempt: placementState?.attempt ?? null, cartItems: cartCount(cart?.cart ?? null), latestOrder: latest });
-  const scalp = scalpReview && !placementState?.attempt ? SCALP_REVIEW_STEPS[scalpReview.step] : null;
-
+  const items = cartCount(cart?.cart ?? null);
+  const kitsDetail = snapshot?.tests.length ? `${snapshot.tests.length} active` : 'Register a kit and follow your sample';
   return (
-    <View style={{ gap: 12 }}>
-      <Card>
-        <Txt variant="heading" accessibilityRole="header">{scalp?.title ?? next.title}</Txt>
-        <Txt tone="muted">{scalp?.body ?? next.body}</Txt>
-        <Button label={scalp ? 'View Scalp kit' : next.label}
-          onPress={() => router.push(scalp ? ACTION_ROUTE['view-order'](SCALP_REVIEW_ORDER_ID) : ACTION_ROUTE[next.kind](latest?.id))} />
-      </Card>
-      <Card style={{ gap: 4 }}>
-        <Txt variant="heading" accessibilityRole="header">Orders and tests</Txt>
-        <Row title="Your orders" onPress={() => router.push('/orders')} />
-        <Row title="Your tests" onPress={() => router.push('/account-tests')} />
-        <Row title="Reports"
-          onPress={() => router.push({ pathname: '/reports', params: { from: 'account' } })} />
-      </Card>
-      <Card style={{ gap: 4 }}>
-        <Txt variant="heading" accessibilityRole="header">Check-ins</Txt>
-        <Row title="Daily log" onPress={() => router.push('/log')} />
-        <Row title="Progress" onPress={() => router.push({ pathname: '/progress', params: { from: 'account' } })} />
-      </Card>
-      <Txt variant="caption" tone="muted">Signed in as {session.email}</Txt>
-      <Button label="Profile and display" kind="quiet" onPress={() => router.push('/settings')} />
+    <View style={{ gap: 18 }}>
+      <Group title="Your updates">
+        {updates.length ? updates.map((x) => <UpdateCard key={x.id} update={x} />) : (
+          <Txt tone="muted">No updates right now. Orders, kits and reports will show here.</Txt>
+        )}
+        {cached ? <Txt variant="caption" tone="warning">Showing your last saved updates. Pull up again when you’re online.</Txt> : null}
+        {items ? <Row title="Finish your order" detail={`${items} ${items === 1 ? 'item' : 'items'} in your cart`} href="/cart" /> : null}
+      </Group>
+      <Group title="Your care">
+        <Row title="Orders & deliveries" detail="Order history and tracking" href="/orders" testID="account-orders" />
+        <Row title="Kits & samples" detail={kitsDetail} href="/account-tests" testID="account-kits" />
+        <Row title="Reports" detail="Reviewed reports, once released" href="/reports" testID="account-reports" />
+        <Row title="Progress & retests" detail="Your check-ins over time" href="/progress" testID="account-progress" />
+      </Group>
+      <Group title="Your account">
+        <Row title="Profile" detail={session.email ?? undefined} href="/profile" testID="account-profile" />
+        <Row title="Settings" detail="Theme and motion" href="/settings" testID="account-settings" />
+        <Row title="Help & information" detail="Chat with us, How it works, Science" href={{ pathname: '/help/[topic]', params: { topic: 'index' } }} testID="account-help" />
+      </Group>
     </View>
   );
 }
+
+const a = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1 },
+});

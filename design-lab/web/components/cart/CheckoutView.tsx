@@ -278,7 +278,8 @@ function DeliveryStep({ st }: { st: CheckoutState }) {
   );
 }
 
-function SavedAddresses({ st }: { st: CheckoutState }) {
+/** Relay 31: also used by Account → Saved addresses (same checkout address data). */
+export function SavedAddresses({ st }: { st: CheckoutState }) {
   const { checkout } = useCart();
   useEffect(() => { void checkout?.loadAddresses(); }, [checkout]);
   const editor = st.addressEditor;

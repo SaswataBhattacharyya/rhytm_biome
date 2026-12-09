@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { SCALP_REVIEW_CODE, SCALP_REVIEW_NAME, SCALP_REVIEW_STEPS, type ScalpReview } from '@rb-lab/shared';
+import { guideHref, SCALP_REVIEW_CODE, SCALP_REVIEW_NAME, SCALP_REVIEW_STEPS, type ScalpReview } from '@rb-lab/shared';
 
 export function ScalpReviewPanel({ review }: { review: ScalpReview }) {
   const { step, advance, reset } = review;
@@ -45,14 +45,18 @@ export function ScalpReviewPanel({ review }: { review: ScalpReview }) {
             aria-invalid={invalid || undefined} aria-describedby={invalid ? 'scalp-review-code-hint scalp-review-code-error' : 'scalp-review-code-hint'}
             onChange={(event) => { setCode(event.target.value); setInvalid(false); }} />
           <small id="scalp-review-code-hint">Review code {SCALP_REVIEW_CODE}</small>
+          <Link href={guideHref('register')}>Video guide: register your kit</Link>
           {invalid && <p id="scalp-review-code-error" role="alert">That code doesn’t match this kit. Use the review code above.</p>}
           <button className="btn btn-primary" type="submit">{current.action}</button>
         </form>
       ) : current.action ? (
+        <>
+        {step === 2 ? <Link href={guideHref('return')}>Video guide: send your sample back</Link> : null}
         <button className={`btn btn-${current.reviewer ? 'secondary' : 'primary'}`} type="button" onClick={() => {
           focusStatus.current = true;
           advance(step);
         }}>{current.action}</button>
+        </>
       ) : <Link className="btn btn-secondary" href="/help">FAQs &amp; Support</Link>}
       {step > 0 && <button className="btn btn-quiet" type="button" onClick={() => {
         focusStatus.current = true;

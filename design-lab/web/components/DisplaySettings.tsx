@@ -38,11 +38,13 @@ export function DisplaySettings() {
           <span className="toggle-track" aria-hidden="true">
             <span className="toggle-thumb" />
           </span>
-          Pause background motion
+          Pause motion
         </button>
-        {reducedMotion ? (
-          <p className="hint">Your device asks for reduced motion, so the background is a still illustration.</p>
-        ) : null}
+        <p className="hint">
+          {reducedMotion
+            ? 'Your device asks for reduced motion, so animations and loading marks stay still.'
+            : 'Stops page animations and transitions. Loading marks stay still.'}
+        </p>
       </div>
     </div>
   );
