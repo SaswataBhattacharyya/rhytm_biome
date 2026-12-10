@@ -12,14 +12,15 @@
  * - `HelpRow`: Chat with us and FAQs (replaces the floating Chat button).
  */
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { MOODS, buildLogInput, localDateIn, moodOf, type PilotMood } from '@rb-lab/shared';
 import { describeError, useDaily } from '../data/DailyProvider';
 import { useChrome } from '../navigation/chrome';
 import { useAppTheme } from '../theme/ThemeProvider';
 import { Chevron } from './FeaturedBanner';
+import { Doodle } from './kitDoodles';
 import { Txt, mix } from './ui';
 
 // ------------------------------------------------------------------ mood
@@ -136,24 +137,110 @@ export function MoodRow() {
 // ------------------------------------------------------------------ kit finder entry
 
 export function KitFinderCard({ compact = false }: { compact?: boolean }) {
+  return compact ? <KitFinderBanner /> : <KitFinderJelly />;
+}
+
+function KitFinderBanner() {
   const { colors } = useAppTheme();
   return (
-    <Pressable accessibilityRole="button"
-      accessibilityLabel={compact ? 'Not sure where to start? Take the kit finder' : 'Not sure which kit you need? Find my kit'}
-      accessibilityHint="Opens a short questionnaire"
-      onPress={() => router.push('/kit-finder')}
-      style={({ pressed }) => [h.finder, { backgroundColor: colors.scene, borderColor: colors.border }, compact && h.finderCompact, pressed && h.pressed]}
-      testID={compact ? 'kit-finder-banner' : 'kit-finder-card'}>
+    <Pressable accessibilityRole="button" accessibilityLabel="Not sure where to start? Take the kit finder"
+      accessibilityHint="Opens a short questionnaire" onPress={() => router.push('/kit-finder')}
+      style={({ pressed }) => [h.finder, h.finderCompact, { backgroundColor: colors.scene, borderColor: colors.border }, pressed && h.pressed]}
+      testID="kit-finder-banner">
       <View style={{ flex: 1, gap: 2 }}>
-        <Txt variant="bodyStrong" style={h.title}>{compact ? 'Not sure where to start?' : 'Not sure which kit you need?'}</Txt>
-        <Txt variant="caption" tone="secondary" style={h.detail}>
-          {compact ? 'Take the kit finder' : 'Answer a few quick questions and we’ll suggest where to start.'}
-        </Txt>
+        <Txt variant="bodyStrong" style={h.title}>Not sure where to start?</Txt>
+        <Txt variant="caption" tone="secondary" style={h.detail}>Take the kit finder</Txt>
       </View>
       <View style={[h.finderBtn, { backgroundColor: colors.action }]}>
-        <Txt variant="label" tone="onAction" style={{ fontSize: 14 }}>{compact ? 'Start' : 'Find my kit'}</Txt>
+        <Txt variant="label" tone="onAction" style={{ fontSize: 14 }}>Start</Txt>
       </View>
     </Pressable>
+  );
+}
+
+/**
+ * Home "Not sure where to start?" card, as on the website: when it scrolls
+ * into view it falls, lands with a jelly squash and wobble, the doodle pops
+ * and the button wiggles; soft bubbles drift behind. Plays once; off when
+ * motion is paused or reduced.
+ */
+function KitFinderJelly() {
+  const { colors, motionOff } = useAppTheme();
+  const { height: screenH } = useWindowDimensions();
+  const ref = useRef<View>(null);
+  const [shown, setShown] = useState(motionOff);
+  const fall = useRef(new Animated.Value(motionOff ? 1 : 0)).current;
+  const jelly = useRef(new Animated.Value(1)).current;
+  const wiggle = useRef(new Animated.Value(0)).current;
+  const bubble = useRef(new Animated.Value(0)).current;
+
+  // Wait until the card is on screen (checked a few times a second until then).
+  useEffect(() => {
+    if (shown) return;
+    // Start checking once Home has finished laying out (photos load late and
+    // push the card down), and only count it after two visible checks in a row.
+    let hits = 0; let id: ReturnType<typeof setInterval> | undefined;
+    const start = setTimeout(() => {
+      id = setInterval(() => {
+        ref.current?.measureInWindow((_x, y, _w, hh) => {
+          hits = hh > 0 && y < screenH * 0.8 && y + hh > 0 ? hits + 1 : 0;
+          if (hits >= 2) setShown(true);
+        });
+      }, 150);
+    }, 1800);
+    return () => { clearTimeout(start); if (id) clearInterval(id); };
+  }, [shown, screenH]);
+
+  useEffect(() => {
+    if (!shown || motionOff) return;
+    Animated.sequence([
+      Animated.timing(fall, { toValue: 1, duration: 380, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+      Animated.timing(jelly, { toValue: 0, duration: 70, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+      Animated.spring(jelly, { toValue: 1, friction: 3, tension: 120, useNativeDriver: true }),
+      Animated.timing(wiggle, { toValue: 1, duration: 600, easing: Easing.linear, useNativeDriver: true }),
+    ]).start();
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(bubble, { toValue: 1, duration: 4000, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+      Animated.timing(bubble, { toValue: 0, duration: 4000, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+    ]));
+    loop.start();
+    return () => loop.stop();
+  }, [shown, motionOff, fall, jelly, wiggle, bubble]);
+
+  // Landing squash (jelly 0) springs back through stretch to rest (jelly 1).
+  const scaleX = Animated.multiply(fall.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }),
+    jelly.interpolate({ inputRange: [0, 1, 2], outputRange: [1.12, 1, 0.88] }));
+  const scaleY = Animated.multiply(fall.interpolate({ inputRange: [0, 1], outputRange: [1.08, 1] }),
+    jelly.interpolate({ inputRange: [0, 1, 2], outputRange: [0.8, 1, 1.2] }));
+  const translateY = fall.interpolate({ inputRange: [0, 1], outputRange: [-160, 0] });
+  const opacity = fall.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 1, 1] });
+  const artScale = jelly.interpolate({ inputRange: [0, 1, 2], outputRange: [0.6, 1, 1.25] });
+  const btnScaleX = wiggle.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [1, 1.08, 0.95, 1.03, 1] });
+  const btnScaleY = wiggle.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [1, 0.92, 1.06, 0.98, 1] });
+  const drift = bubble.interpolate({ inputRange: [0, 1], outputRange: [0, -22] });
+
+  return (
+    <View ref={ref} collapsable={false}>
+      <Animated.View style={{ opacity: shown ? opacity : 0, transform: [{ translateY }, { scaleX }, { scaleY }] }}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Not sure where to start? Find my kit"
+          accessibilityHint="Opens a short questionnaire" onPress={() => router.push('/kit-finder')}
+          style={({ pressed }) => [h.jelly, { backgroundColor: colors.surface, borderColor: colors.border }, pressed && h.pressed]}
+          testID="kit-finder-card">
+          <Animated.View pointerEvents="none" style={[h.bubble, { width: 120, height: 120, right: -34, top: -56, backgroundColor: mix('#f6d98b', colors.surface, 0.35), transform: [{ translateX: drift }] }]} />
+          <Animated.View pointerEvents="none" style={[h.bubble, { width: 90, height: 90, left: -20, bottom: -40, backgroundColor: mix('#cfe8d3', colors.surface, 0.45), transform: [{ translateY: drift }] }]} />
+          <Animated.View style={{ transform: [{ scale: artScale }] }}>
+            <Doodle question={null} option={null} size={76} />
+          </Animated.View>
+          <View style={{ flex: 1, gap: 4 }}>
+            <Txt variant="bodyStrong" style={[h.title, { fontSize: 18 }]}>Not sure where to start?</Txt>
+            <Txt variant="caption" tone="secondary" style={h.detail}>Answer a few quick questions and we’ll suggest the right kit.</Txt>
+            <Animated.View style={[h.finderBtn, { backgroundColor: colors.action, alignSelf: 'flex-start', marginTop: 6, transform: [{ scaleX: btnScaleX }, { scaleY: btnScaleY }] }]}>
+              <Txt variant="label" tone="onAction" style={{ fontSize: 14 }}>Find my kit</Txt>
+            </Animated.View>
+          </View>
+        </Pressable>
+      </Animated.View>
+    </View>
   );
 }
 
@@ -235,6 +322,9 @@ export const h = StyleSheet.create({
   more: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 40, paddingHorizontal: 2 },
   finder: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 16, borderWidth: 1, paddingVertical: 14, paddingHorizontal: 14 },
   finderCompact: { paddingVertical: 10 },
+  jelly: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 24, borderWidth: 1.5, padding: 16, overflow: 'hidden',
+    shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
+  bubble: { position: 'absolute', borderRadius: 999 },
   finderBtn: { minHeight: 44, borderRadius: 10, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sectionTitle: { fontSize: 20, lineHeight: 26 },

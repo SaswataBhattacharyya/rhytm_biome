@@ -13,7 +13,7 @@
 import { usePreventRemove, useNavigation } from '@react-navigation/native';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, Image, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ImageSourcePropType } from 'react-native';
+import { Animated, BackHandler, Easing, Image, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ImageSourcePropType } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -22,6 +22,7 @@ import {
 } from '@rb-lab/shared';
 import { dlog } from '@rb-lab/shared/src/debug/logger';
 import { Chevron, journeyHref } from '../src/components/FeaturedBanner';
+import { Doodle } from '../src/components/kitDoodles';
 import { Banner, Button, Txt, mix } from '../src/components/ui';
 import { useCatalogRead } from '../src/data/CatalogProvider';
 import { COMING_SOON, JOURNEY_ART } from '../src/data/featured';
@@ -32,8 +33,14 @@ type Stage = { kind: 'intro' } | { kind: 'question'; index: number } | { kind: '
 
 export default function KitFinderScreen() {
   const { def } = useKitFinderDefinition();
-  const { colors } = useAppTheme();
+  const { colors, motionOff } = useAppTheme();
   const insets = useSafeAreaInsets();
+  const { width: screenW } = useWindowDimensions();
+  const [lastPick, setLastPick] = useState<{ q: string; o: string } | null>(null);
+  // Questions slide in: from the right going forward, from the left going back.
+  const slide = useRef(new Animated.Value(0)).current;
+  const order = (x: Stage) => (x.kind === 'intro' ? -1 : x.kind === 'question' ? x.index : x.kind === 'safety' ? 900 : 1000);
+  const prevStage = useRef<Stage>({ kind: 'intro' });
   const [answers, setAnswers] = useState<Record<string, string[]>>({});
   const [stage, setStage] = useState<Stage>({ kind: 'intro' });
   const scroll = useRef<ScrollView>(null);
@@ -41,7 +48,14 @@ export default function KitFinderScreen() {
   const questions = useMemo(() => visibleKitFinderQuestions(def, answers), [def, answers]);
   const result = useMemo(() => (stage.kind === 'safety' || stage.kind === 'result' ? scoreKitFinder(def, answers) : null), [def, answers, stage.kind]);
 
-  useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [stage]);
+  useEffect(() => {
+    scroll.current?.scrollTo({ y: 0, animated: false });
+    const dir = order(stage) >= order(prevStage.current) ? 1 : -1;
+    prevStage.current = stage;
+    if (motionOff) return;
+    slide.setValue(dir * screenW * 0.6);
+    Animated.spring(slide, { toValue: 0, friction: 9, tension: 70, useNativeDriver: true }).start();
+  }, [stage]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const close = useCallback(() => (router.canGoBack() ? router.back() : router.replace('/')), []);
 
@@ -105,8 +119,9 @@ export default function KitFinderScreen() {
     }
     const next = { ...answers, [question.id]: picked };
     setAnswers(next);
+    if (picked.includes(optionId)) setLastPick({ q: question.id, o: optionId });
     dlog.info('kit-finder', 'answered', { questionId: question.id, answerIds: picked });
-    if (question.type === 'single' && stage.kind === 'question') setTimeout(() => advance(stage.index, next), 160);
+    if (question.type === 'single' && stage.kind === 'question') setTimeout(() => advance(stage.index, next), motionOff ? 160 : 700);
   };
 
   const title = stage.kind === 'result' ? 'Your suggestion' : 'Kit finder';
@@ -148,9 +163,11 @@ export default function KitFinderScreen() {
         </View>
       ) : null}
       <ScrollView ref={scroll} contentContainerStyle={[st.body, { paddingBottom: 24 }]} keyboardShouldPersistTaps="handled">
+        <Animated.View style={{ gap: 14, opacity: slide.interpolate({ inputRange: [-screenW, 0, screenW], outputRange: [0, 1, 0] }), transform: [{ translateX: slide }] }}>
         {stage.kind === 'intro' ? <Intro title={def.intro.title} body={def.intro.body} note={def.intro.note} /> : null}
         {q && stage.kind === 'question' ? (
-          <QuestionView question={q} picked={answers[q.id] ?? []} step={step} onPick={(id) => choose(q, id)} />
+          <QuestionView question={q} picked={answers[q.id] ?? []} step={step} onPick={(id) => choose(q, id)}
+            doodleOption={lastPick?.q === q.id && (answers[q.id] ?? []).includes(lastPick.o) ? lastPick.o : (answers[q.id] ?? []).at(-1) ?? null} />
         ) : null}
         {stage.kind === 'safety' && def.safety ? (
           <View style={{ gap: 14 }}>
@@ -160,6 +177,7 @@ export default function KitFinderScreen() {
           </View>
         ) : null}
         {stage.kind === 'result' && result ? <ResultView result={result} onRetake={retake} /> : null}
+        </Animated.View>
       </ScrollView>
       {footer ? (
         <View style={[st.footer, { paddingBottom: insets.bottom + 12, backgroundColor: colors.canvas, borderTopColor: colors.border }]}>{footer}</View>
@@ -171,6 +189,7 @@ export default function KitFinderScreen() {
 function Intro({ title, body, note }: { title: string; body: string; note: string }) {
   return (
     <View style={{ gap: 12, paddingTop: 12 }}>
+      <View style={{ alignItems: 'center' }}><Doodle question={null} option={null} size={180} /></View>
       <Txt variant="display" accessibilityRole="header" style={{ fontSize: 28, lineHeight: 34 }}>{title}</Txt>
       <Txt tone="secondary" style={{ fontSize: 17, lineHeight: 25 }}>{body}</Txt>
       <Txt variant="caption" tone="muted">{note}</Txt>
@@ -178,12 +197,13 @@ function Intro({ title, body, note }: { title: string; body: string; note: strin
   );
 }
 
-function QuestionView({ question, picked, step, onPick }: {
-  question: KitFinderQuestion; picked: readonly string[]; step: number; onPick: (id: string) => void;
+function QuestionView({ question, picked, step, onPick, doodleOption }: {
+  question: KitFinderQuestion; picked: readonly string[]; step: number; onPick: (id: string) => void; doodleOption: string | null;
 }) {
   const { colors } = useAppTheme();
   return (
     <View style={{ gap: 10 }}>
+      <View style={{ alignItems: 'center', marginBottom: 2 }}><Doodle question={question.id} option={doodleOption} size={150} /></View>
       <Txt variant="caption" tone="muted">Question {step}</Txt>
       <Txt variant="title" accessibilityRole="header" style={{ fontSize: 22, lineHeight: 28 }}>{question.prompt}</Txt>
       {question.help ? <Txt tone="secondary">{question.help}</Txt> : null}
