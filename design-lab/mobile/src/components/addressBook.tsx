@@ -32,11 +32,11 @@ function PlaceIcon({ kind, color }: { kind: Kind; color: string }) {
   );
 }
 
-function Pill({ on, label, kind, onPress, disabled, plus }: { on: boolean; label: string; kind?: Kind; onPress: () => void; disabled?: boolean; plus?: boolean }) {
+function Pill({ on, label, kind, onPress, disabled, plus, grow }: { on: boolean; label: string; kind?: Kind; onPress: () => void; disabled?: boolean; plus?: boolean; grow?: boolean }) {
   const { colors } = useAppTheme();
   return (
     <Pressable accessibilityRole="radio" accessibilityState={{ checked: on, disabled }} accessibilityLabel={label} disabled={disabled} onPress={onPress}
-      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: plus ? 12 : 14,
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, flex: grow ? 1 : undefined, minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: plus ? 12 : 14,
         borderRadius: 22, borderWidth: 1.5, borderStyle: plus && !on ? 'dashed' : 'solid', borderColor: on ? colors.action : colors.border,
         backgroundColor: on ? colors.surfaceRaised : 'transparent', opacity: disabled ? 0.5 : pressed ? 0.85 : 1 })}>
       {kind ? <PlaceIcon kind={kind} color={colors.text} /> : null}
@@ -143,8 +143,8 @@ function AddressForm({ st }: { st: CheckoutState }) {
   return (
     <View style={{ gap: 12, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}>
       <Txt variant="title" accessibilityRole="header">{editor.original ? `Edit ${editor.original.label}` : 'New address'}</Txt>
-      <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {KINDS.map((k) => <Pill key={k} on={kind === k} label={k} kind={k} disabled={locked} onPress={() => set('label', k)} />)}
+      <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 6 }}>
+        {KINDS.map((k) => <Pill key={k} grow on={kind === k} label={k} kind={k} disabled={locked} onPress={() => set('label', k)} />)}
       </View>
       {kind === 'Other' ? <Field label="Name this address (optional)" value={d.label === 'Other' ? '' : d.label} onChange={(v) => set('label', v || 'Other')} maxLength={40} editable={!locked} placeholder="e.g. Parents’ home" /> : null}
       <Field label="Full name" value={d.recipient_name} onChange={(v) => set('recipient_name', v)} maxLength={100} editable={!locked} autoComplete="name" />

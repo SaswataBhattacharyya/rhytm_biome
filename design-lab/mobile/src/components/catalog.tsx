@@ -12,7 +12,6 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import {
   FAMILY_ACCENT,
   FAMILY_LABEL,
-  PILOT_PURCHASE_NOTE,
   PREVIEW_LABEL,
   PREVIEW_MEDIA_SCHEME,
   buildStorefrontTests,
@@ -244,8 +243,9 @@ export function PreviewLabel() {
   );
 }
 
+/** The pilot note was developer wording; checkout itself now says when it is in test mode. */
 export function PurchaseNote() {
-  return <Banner title="Sandbox cart only" body={PILOT_PURCHASE_NOTE} />;
+  return null;
 }
 
 export function ReadError({ message, onRetry, what }: { message: string; onRetry: () => void; what: string }) {

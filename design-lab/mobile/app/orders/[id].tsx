@@ -12,7 +12,7 @@ export default function OrderScreen() {
   const isPlaced = placed === '1';
   return (
     <Screen header={false} nativeHeader contentStyle={{ paddingTop: 16 }}>
-      <Stack.Screen options={{ title: isPlaced ? 'Sandbox order placed' : 'Order details' }} />
+      <Stack.Screen options={{ title: isPlaced ? 'Order placed' : 'Order details' }} />
       <OrderDetailContent id={String(id ?? '')} placed={isPlaced} fromTests={from === 'tests'} />
       <Button label={from === 'tests' ? 'Back to Your tests' : 'Back to Your orders'} kind="quiet"
         onPress={() => router.dismissTo(from === 'tests' ? '/account-tests' : '/orders')} />

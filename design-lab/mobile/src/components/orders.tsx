@@ -44,7 +44,7 @@ export function OrderRecovery({ showOrdersLink = true }: { showOrdersLink?: bool
   const visible = !!a && (p?.status === 'unknown' || (p?.status === 'sending' && !!p.message));
   const checking = p?.status === 'sending';
   useEffect(() => {
-    if (visible && p?.status === 'unknown' && p.message) AccessibilityInfo.announceForAccessibility(`Sandbox order not confirmed. ${p.message}`);
+    if (visible && p?.status === 'unknown' && p.message) AccessibilityInfo.announceForAccessibility(`We couldn’t confirm your order. ${p.message}`);
   }, [visible, p?.status, p?.message]);
   useEffect(() => {
     if (p?.outcome === 'no-order' && p.message) AccessibilityInfo.announceForAccessibility(`No order was created. ${p.message}`);
@@ -60,7 +60,7 @@ export function OrderRecovery({ showOrdersLink = true }: { showOrdersLink?: bool
   }
   if (!visible || !a) return null;
   return (
-    <Banner tone="warning" title="Sandbox order not confirmed" body={p?.message ?? undefined}>
+    <Banner tone="warning" title="We couldn’t confirm your order" body={p?.message ?? undefined}>
       <Txt variant="caption" tone="muted" accessibilityLabel={`${a.summary}, ${spokenINR(a.totalPaise)}, started ${timeOf(a.createdAt)}`}>
         {a.summary} · {formatINR(a.totalPaise)} · started {timeOf(a.createdAt)}
       </Txt>
@@ -88,7 +88,7 @@ function Chip({ label }: { label: string }) {
 }
 
 function rowLabel(o: Order, summary: string, status?: string) {
-  return `Order placed ${formatOrderDate(o.created_at)}. ${summary}. Total ${spokenINR(o.total_paise)}. ${status ?? PAYMENT_STATE_LABEL[o.payment_state]}, sandbox. Reference ending ${refTail(o.order_number)}.`;
+  return `Order placed ${formatOrderDate(o.created_at)}. ${summary}. Total ${spokenINR(o.total_paise)}. ${status ?? PAYMENT_STATE_LABEL[o.payment_state]}. Reference ending ${refTail(o.order_number)}.`;
 }
 
 const OrderRow = function OrderRow({ o, summary, kitsOnly, rowRef }: { o: Order; summary: string; kitsOnly: boolean; rowRef?: (v: View | null) => void }) {
@@ -131,7 +131,7 @@ const OrderRow = function OrderRow({ o, summary, kitsOnly, rowRef }: { o: Order;
 };
 
 const SandboxNote = () => (
-  <Banner tone="warning" title="Sandbox orders" body="These are test records. No live payment is collected and no kit ships." />
+  <Txt variant="caption" tone="muted">Test mode · no real money moves and no kit ships.</Txt>
 );
 
 export function OrdersContent({ kitsOnly = false }: { kitsOnly?: boolean }) {
@@ -161,7 +161,7 @@ export function OrdersContent({ kitsOnly = false }: { kitsOnly?: boolean }) {
   if (!signedIn) {
     return (
       <Card>
-        <Txt>{session.status === 'expired' ? 'Your session ended. Sign in again to see your orders.' : 'Sign in to see the sandbox orders placed with your account.'}</Txt>
+        <Txt>{session.status === 'expired' ? 'Your session ended. Sign in again to see your orders.' : 'Sign in to see the orders placed with your account.'}</Txt>
         <Button label="Sign in" onPress={() => router.push({ pathname: '/sign-in', params: { next: kitsOnly ? '/account-tests' : '/orders' } })} />
       </Card>
     );
@@ -185,7 +185,7 @@ export function OrdersContent({ kitsOnly = false }: { kitsOnly?: boolean }) {
         </Banner>
       ) : !rows.length && !list.nextCursor ? (
         <Card>
-          <Txt>{kitsOnly ? 'No kit orders to show yet.' : 'You haven’t placed any sandbox orders yet.'}</Txt>
+          <Txt>{kitsOnly ? 'No kit orders to show yet.' : 'You haven’t placed any orders yet.'}</Txt>
           <Button label="Browse tests" onPress={() => router.push({ pathname: '/explore', params: { section: 'tests' } })} />
         </Card>
       ) : (
@@ -242,7 +242,7 @@ export function OrderDetailContent({ id, placed, fromTests = false }: { id: stri
   }, [history, signedIn, id]);
   useEffect(() => {
     if (placed && d?.status === 'ready' && d.order) {
-      AccessibilityInfo.announceForAccessibility(`Sandbox order placed. Total ${spokenINR(d.order.total_paise)}. No money will be charged and no kit will ship.`);
+      AccessibilityInfo.announceForAccessibility(`Order confirmed. Total ${spokenINR(d.order.total_paise)}. No money will be charged and no kit will ship.`);
     }
   }, [placed, d?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -281,7 +281,7 @@ export function OrderDetailContent({ id, placed, fromTests = false }: { id: stri
   return (
     <View style={{ gap: 12 }}>
       {placed ? (
-        <Banner tone="success" title="Your sandbox order is recorded" body="This is a test order. No money will be charged and no kit will ship." />
+        <Banner tone="success" title="Your order is confirmed" body="This is a test order. No money will be charged and no kit will ship." />
       ) : null}
       {review && <ScalpReviewPanel review={review} />}
       <Card>
@@ -323,7 +323,7 @@ export function OrderDetailContent({ id, placed, fromTests = false }: { id: stri
           <Txt variant="title">{formatINR(o.total_paise)}</Txt>
         </View>
         <Txt variant="caption" tone="muted">
-          The total includes sandbox delivery. Amounts were fixed when the order was placed.
+          Amounts were fixed when the order was placed. Prices include GST.
         </Txt>
       </Card>
       <Button label="All your orders" kind="secondary" onPress={toOrders} />

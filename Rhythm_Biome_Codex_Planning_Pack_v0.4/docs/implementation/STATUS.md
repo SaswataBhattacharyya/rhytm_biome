@@ -501,3 +501,16 @@ The hosted milestone remains pending. It needs the approved staging hostname and
 - Measured: store release bundle contains no logger strings, no redaction code and no debug network rule; debug preview APK (`EXPO_PUBLIC_RB_DEBUG=1`) delivered live logs from emulator-5554 to the collector.
 - Measured on emulator-5554: kit finder Android Back steps Question 2 → 1 → intro → Home both from the Home card and from the cold link `rhythmbiome-d0://kit-finder`. iPhone swipe uses the same `usePreventRemove` path but is untested until the Mac.
 - Not done: website `?debug=1` wiring, API-side request ids, logo loader, dark mode / large text / TalkBack checks.
+
+## 2026-12-10 · Round D: profile addresses, pickers, app parity (Claude)
+
+Implemented (commits e9d698a and the follow-up app-fix commit on design/premium-b-scroll):
+- Web: searchable country/state pickers (SearchSelect) replace native selects; the State select closing on click is fixed; the full ISO country list is used. Saved addresses live in Profile as Home/Work/Other tabs with + to add; the name and mobile number come from the profile; the cart auto-selects the first address. /account/addresses redirects to /account/profile#addresses.
+- Shared: COUNTRY_NAMES, IN_STATES and AVATAR_PRESETS moved to @rb-lab/shared.
+- App: the cart is the checkout (address chips, items with qty, discount code, GST-inclusive totals, terms, Pay with a test payment sheet); /checkout redirects to /cart. Profile has an avatar, personal details, searchable pickers and the address book (AsyncStorage preview store). The header shows the avatar, and the cart icon hops or shakes. The Shop filter is an equal-width segmented control. "Sandbox" wording is removed from the order screens; the cart reloads itself after sign-in.
+
+Measured:
+- Local web build: flow.cjs passed 8/8 (sign in, profile save, address add, add to cart, checkout total + coupon, orders tabs, settings, admin coupons), with 0 page errors.
+- Android release APK on emulator-5554, checked by hand: Shop filters fit; profile save; State picker selects in one tap; address saved with the profile phone; after an app restart the cart fills the address and phone; WELCOME10 → ₹2,348; test payment success → "Order placed" RB-xxxxxxxx.
+
+Not done: the production Vercel deploy of this round was blocked by the session's permission check and is waiting on the owner.

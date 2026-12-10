@@ -85,7 +85,6 @@ export default function Profile() {
       </Card>
       <Card>
         <Txt variant="title" accessibilityRole="header">Saved addresses</Txt>
-        <Txt variant="caption" tone="muted">Your default address is filled in for you in the cart.</Txt>
         {checkoutState ? <AddressBook st={checkoutState} /> : <Txt tone="muted">Addresses aren’t available right now.</Txt>}
       </Card>
       <Card>

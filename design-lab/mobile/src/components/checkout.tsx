@@ -28,6 +28,10 @@ export function CheckoutContent() {
       if (ctrl && session.status === 'signedIn' && ctrl.state.cart && !ctrl.state.op) void ctrl.reload();
     }, [ctrl, session.status]),
   );
+  // Signing in from the cart can race the first load; reload once the session is back.
+  useEffect(() => {
+    if (session.status === 'signedIn' && ctrl && ctrl.state.error && !ctrl.state.cart) void ctrl.open();
+  }, [session.status, ctrl]);
   if (!backend || !checkoutBackend) return <Banner title="Cart isn’t available" body="The cart service isn’t configured for this build." />;
   if (session.status !== 'signedIn') {
     return (

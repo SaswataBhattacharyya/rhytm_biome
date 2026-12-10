@@ -5,6 +5,7 @@
  */
 import { useMemo, useState } from 'react';
 import { FlatList, Modal, Pressable, TextInput, View, type KeyboardTypeOptions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { F, useAppTheme } from '../theme/ThemeProvider';
 import { Txt } from './ui';
 
@@ -28,6 +29,7 @@ export function SearchPicker({ label, value, options, onChange, placeholder = 'C
   label: string; value: string; options: readonly string[]; onChange: (v: string) => void; placeholder?: string;
 }) {
   const { colors } = useAppTheme();
+  const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const shown = useMemo(() => {
@@ -46,7 +48,7 @@ export function SearchPicker({ label, value, options, onChange, placeholder = 'C
         <Txt tone="secondary">▾</Txt>
       </Pressable>
       <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
-        <View style={{ flex: 1, backgroundColor: colors.canvas, paddingTop: 16 }}>
+        <View style={{ flex: 1, backgroundColor: colors.canvas, paddingTop: insets.top + 12, paddingBottom: insets.bottom }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingBottom: 10 }}>
             <TextInput autoFocus accessibilityLabel={`Search ${label.toLowerCase()}`} placeholder={`Search ${label.toLowerCase()}`} placeholderTextColor={colors.textMuted}
               value={q} onChangeText={setQ}

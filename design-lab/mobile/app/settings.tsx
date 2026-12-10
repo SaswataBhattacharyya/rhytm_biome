@@ -179,7 +179,7 @@ function AccountCard() {
               {queue.length} check-in{queue.length > 1 ? 's' : ''} waiting on this device
             </Txt>
           ) : null}
-          <Button label="Your orders" kind="secondary" accessibilityHint="Sandbox orders placed with this account" onPress={() => router.push('/orders')} />
+          <Button label="Your orders" kind="secondary" accessibilityHint="Orders placed with this account" onPress={() => router.push('/orders')} />
           <Button label="Sign out" kind="secondary" onPress={confirmSignOut} loading={busy} />
         </>
       ) : (

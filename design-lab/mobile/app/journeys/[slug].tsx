@@ -75,7 +75,7 @@ export default function JourneyScreen() {
       {from === INTIMATE_INDIVIDUAL_REDIRECT.from && journey.slug === INTIMATE_INDIVIDUAL_REDIRECT.slug
         ? <Banner title={INTIMATE_INDIVIDUAL_REDIRECT.note} body="The Intimate Health kit is for couples: it has a swab for each partner." />
         : null}
-      {soon ? <Banner title="Coming soon · preview" body="You can look through Scalp Health now. Its kit and products remain sandbox items." /> : null}
+      {soon ? <Banner title="Coming soon · preview" body="You can look through Scalp Health now. Its kit and products are preview items." /> : null}
 
       {journey.options.length > 1 ? (
         <View style={s.row} accessibilityRole="radiogroup" accessibilityLabel="Testing options">
@@ -109,7 +109,7 @@ export default function JourneyScreen() {
             accessibilityHint="Opens the bundle" onPress={() => router.push({ pathname: '/catalog/product/[slug]', params: { slug: combo.slug } })} />
         </>
       ) : null}
-      <Txt variant="caption" tone="muted">Sandbox items and prices. Each item opens its own page with Add to cart.</Txt>
+      <Txt variant="caption" tone="muted">Each item opens its own page with Add to cart.</Txt>
     </Screen>
   );
 }
