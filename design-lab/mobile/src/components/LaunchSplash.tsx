@@ -5,7 +5,7 @@ import { Animated, Easing, StyleSheet, Text, View, useColorScheme } from 'react-
 import { SvgXml } from 'react-native-svg';
 import { brandMotion, brandWordmark, launchPalette } from '@rb-lab/shared';
 import { BrandIcon } from './BrandIcon';
-import { LaunchTagline } from './LaunchTagline';
+import { LaunchTagline, TAGLINE_DELAY_MS, TAGLINE_MS } from './LaunchTagline';
 import { F } from '../theme/ThemeProvider';
 
 const ringEase = Easing.bezier(0.65, 0, 0.35, 1);
@@ -26,7 +26,7 @@ export function LaunchSplash({ ready, still, onFinish, download }: {
   isReady.current = ready;
   const turn = useRef(new Animated.Value(0)).current;
   const word = useRef(new Animated.Value(0)).current;
-  const tag = useRef(new Animated.Value(0)).current;
+  const [tagMode, setTagMode] = useState<'idle' | 'play' | 'done'>('idle');
   const opacity = useRef(new Animated.Value(1)).current;
   const fraction = download && Number.isFinite(download.totalBytes) && download.totalBytes > 0 &&
     Number.isFinite(download.receivedBytes) && download.receivedBytes >= 0 && download.receivedBytes <= download.totalBytes
@@ -65,7 +65,7 @@ export function LaunchSplash({ ready, still, onFinish, download }: {
         if (!active) return;
         if (last === today) {
           word.setValue(1);
-          tag.setValue(1);
+          setTagMode('done');
           finishOrWait();
           return;
         }
@@ -74,17 +74,18 @@ export function LaunchSplash({ ready, still, onFinish, download }: {
       if (still) {
         turn.setValue(0);
         word.setValue(1);
-        tag.setValue(1);
+        setTagMode('done');
         play(Animated.delay(1200), finishOrWait);
         return;
       }
+      setTagMode('play');
       play(Animated.sequence([
         Animated.parallel([
           timed(turn, 1, turnMs, ringEase),
           Animated.sequence([Animated.delay(500), timed(word, 1, 400, Easing.bezier(0.2, 0, 0, 1))]),
-          Animated.sequence([Animated.delay(900), Animated.timing(tag, { toValue: 1, duration: 2100, easing: Easing.linear, useNativeDriver: false })]),
+          Animated.delay(TAGLINE_DELAY_MS + TAGLINE_MS),
         ]),
-        Animated.delay(500),
+        Animated.delay(300),
       ]), finishOrWait);
     };
     const frame = requestAnimationFrame(() => { void begin(); });
@@ -93,7 +94,7 @@ export function LaunchSplash({ ready, still, onFinish, download }: {
       cancelAnimationFrame(frame);
       animation?.stop();
     };
-  }, [onFinish, opacity, still, tag, turn, word]);
+  }, [onFinish, opacity, still, turn, word]);
 
   return (
     <Animated.View testID="brand-launch" accessibilityViewIsModal
@@ -104,7 +105,7 @@ export function LaunchSplash({ ready, still, onFinish, download }: {
           <SvgXml width={254} height={21.6} xml={`<svg viewBox="0 1220 1765 150">${brandWordmark.replaceAll('currentColor', palette.word)}</svg>`} />
         </Animated.View>
         <View style={styles.tagline}>
-          <LaunchTagline progress={tag} color={palette.word} width={230} />
+          <LaunchTagline mode={tagMode} color={palette.word} width={230} />
         </View>
         {waiting && !ready && fraction !== undefined && (
           <View style={{ marginTop: 36, alignItems: 'center', gap: 10 }} accessible accessibilityRole="progressbar"
