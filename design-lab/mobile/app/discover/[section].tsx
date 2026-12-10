@@ -27,7 +27,7 @@ export default function DiscoverSection() {
           <View style={{ marginTop: 10 }}><ComingSoonGroup /></View>
         </>
       ) : (
-        <Banner title="This page isn’t available" body="Browse Our Solutions for current solutions." />
+        <Banner title="This page isn’t available" body="Browse Solutions for current solutions." />
       )}
     </Screen>
   );
@@ -39,7 +39,7 @@ function BackToSolutions() {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel="Back"
-      onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+      onPress={() => (router.canGoBack() ? router.back() : router.replace('/solutions'))}
       hitSlop={8}
       style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' }}
     >

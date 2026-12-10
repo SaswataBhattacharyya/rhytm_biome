@@ -104,6 +104,14 @@ export const FEATURED: readonly NativeScene[] = [
   },
 ];
 
+/**
+ * Home story carousel (owner decision, 10 Dec 2026): Intimate, Vaginal,
+ * GLP-1, High-Protein (“gym”) and Skin, in that order. Solutions has no carousel.
+ */
+export const HOME_STORIES: readonly NativeScene[] = ['couples', 'vaginal-wellness', 'glp-1-gut', 'high-protein-gut', 'acne-prone-skin']
+  .map((slug) => FEATURED.find((sc) => sc.slug === slug)!)
+  .filter(Boolean);
+
 /** Card art for every journey in Explore (approved web covers). */
 export const JOURNEY_ART: Record<string, { image: ImageSourcePropType; ratio: number; position?: 'top' }> = {
   'intimate-health': { image: require('../../assets/journeys/couples-hero-720.webp'), ratio: 3 / 2 },

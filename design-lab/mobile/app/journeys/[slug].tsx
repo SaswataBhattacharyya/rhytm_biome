@@ -5,13 +5,13 @@
  * and its products, defaulting to Kit + products, plus the journey's combo
  * bundle where the catalogue has one. Purchases happen on the existing kit
  * and product screens (cart, sign-in return and checkout unchanged).
- * Intimate Health keeps Individual / Couples as options (?option=couples);
- * Vaginal Wellness is its own journey. Scalp shows a Coming soon preview
+ * Intimate Health is couples-only (owner decision, 10 Dec 2026): old
+ * ?option=individual links open Vaginal Wellness with a single-swab note. Scalp shows a Coming soon preview
  * label but keeps its purchase options.
  */
-import { router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { Pressable, useWindowDimensions, View } from 'react-native';
-import { findJourney, formatINR, type Product, type TestType } from '@rb-lab/shared';
+import { findJourney, formatINR, INTIMATE_INDIVIDUAL_REDIRECT, isRetiredIntimateIndividual, type Product, type TestType } from '@rb-lab/shared';
 import { isCombo, ReadError } from '../../src/components/catalog';
 import { Chevron } from '../../src/components/FeaturedBanner';
 import { GuideLink } from '../../src/components/guide';
@@ -32,11 +32,14 @@ export default function JourneyScreen() {
   const [tests, retryTests] = useCatalogRead((src) => src.listTests(), 'tests');
   const [products, retryProducts] = useCatalogRead((src) => src.listProducts(), 'products');
 
+  if (isRetiredIntimateIndividual(slug, option)) {
+    return <Redirect href={{ pathname: '/journeys/[slug]', params: { slug: INTIMATE_INDIVIDUAL_REDIRECT.slug, from: INTIMATE_INDIVIDUAL_REDIRECT.from } }} />;
+  }
   if (!entry) {
     return (
       <Screen header={false}>
-        <BackToExplore section="home" label="Our Solutions" />
-        <Banner title="This solution isn’t available" body="It may have moved. Browse Our Solutions for current solutions." />
+        <BackToExplore section="solutions" label="Solutions" />
+        <Banner title="This solution isn’t available" body="It may have moved. Browse Solutions for current solutions." />
       </Screen>
     );
   }
@@ -53,10 +56,14 @@ export default function JourneyScreen() {
 
   return (
     <Screen header={false}>
-      {from === 'home' || from === 'solutions'
-        ? <BackToExplore section="home" label="Our Solutions" />
-        : from === 'marketplace'
-          ? <BackToExplore section="combos" label="Marketplace" />
+      {from === 'home'
+        ? <BackToExplore section="home" label="Home" />
+        : from === 'solutions'
+          ? <BackToExplore section="solutions" label="Solutions" />
+          : from === 'kit-finder'
+            ? <BackToExplore section="solutions" label="Your suggestion" />
+            : from === 'marketplace'
+              ? <BackToExplore section="combos" label="Shop" />
           : <BackToExplore section={kind === 'persona' ? 'personas' : 'wellness'} label={kind === 'persona' ? 'Personas' : 'Wellness programs'} />}
       <JourneyPhoto slug={journey.slug} height={Math.round((width - 32) / 1.5)} />
       <View style={{ gap: 6, alignItems: 'flex-start' }}>
@@ -65,6 +72,9 @@ export default function JourneyScreen() {
         <Txt tone="secondary">{journey.description}</Txt>
         <GuideLink />
       </View>
+      {from === INTIMATE_INDIVIDUAL_REDIRECT.from && journey.slug === INTIMATE_INDIVIDUAL_REDIRECT.slug
+        ? <Banner title={INTIMATE_INDIVIDUAL_REDIRECT.note} body="The Intimate Health kit is for couples: it has a swab for each partner." />
+        : null}
       {soon ? <Banner title="Coming soon · preview" body="You can look through Scalp Health now. Its kit and products remain sandbox items." /> : null}
 
       {journey.options.length > 1 ? (
@@ -85,7 +95,7 @@ export default function JourneyScreen() {
           <ListRow title={kit.title} detail={`Kit · ${formatINR(kit.price_paise)}`} accessibilityHint="Opens the kit"
             onPress={() => router.push({ pathname: '/catalog/test/[id]', params: { id: kit.id, journey: journey.slug } })} />
         ) : (
-          <Banner title={selected.kit} body="This kit isn’t in the current catalogue. Browse Marketplace for available kits." />
+          <Banner title={selected.kit} body="This kit isn’t in the current catalogue. Browse Shop for available kits." />
         )
       ) : null}
       {items.map((p) => (
@@ -111,6 +121,7 @@ function BackToExplore({ section, label }: { section: string; label: string }) {
       accessibilityRole="button"
       accessibilityLabel={`Back to ${label}`}
       onPress={() => (router.canGoBack() ? router.back() : section === 'home' ? router.replace('/')
+        : section === 'solutions' ? router.replace('/solutions')
         : section === 'combos' ? router.replace({ pathname: '/marketplace', params: { filter: 'combos' } })
           : router.replace({ pathname: '/discover/[section]', params: { section } }))}
       hitSlop={8}

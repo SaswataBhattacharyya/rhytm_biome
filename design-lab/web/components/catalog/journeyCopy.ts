@@ -16,11 +16,10 @@ export type JourneyCopy = {
 
 export const JOURNEY_COPY: Record<string, JourneyCopy> = {
   'intimate-health': {
-    about: 'Individual testing uses one vaginal swab. With Couples testing, each partner collects a separate sample. A reviewed report helps you decide what to do next.',
+    about: 'The kit includes a swab for each partner: one vaginal and one penile. Each partner collects their own sample. A reviewed report helps you decide what to do next. Testing on your own? Vaginal Wellness uses a single swab.',
     start: [
-      'Choose Individual or Couples.',
       'Each partner follows the instructions for their own sample.',
-      'External Intimate Care is the same in both options and is for the vaginal participant.',
+      'External Intimate Care is for the vaginal participant.',
     ],
   },
   'glp-1-gut': {

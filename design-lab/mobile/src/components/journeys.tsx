@@ -83,7 +83,7 @@ export function FindWhereToStart({ onMarketplace }: { onMarketplace?: () => void
   const rows: { title: string; detail: string; href: Href; id: string }[] = [
     { id: 'personas', title: 'Choose your persona', detail: 'Find a journey that fits your health concerns and lifestyle.', href: { pathname: '/explore', params: { section: 'personas' } } },
     { id: 'wellness', title: 'Wellness programs', detail: 'Explore gut, vaginal and skin testing with options for follow-up.', href: { pathname: '/explore', params: { section: 'wellness' } } },
-    { id: 'marketplace', title: 'Marketplace', detail: 'Kits, products and combos.', href: { pathname: '/explore', params: { section: 'marketplace' } } },
+    { id: 'marketplace', title: 'Shop', detail: 'Kits, products and combos.', href: { pathname: '/explore', params: { section: 'marketplace' } } },
   ];
   return (
     <View style={{ gap: 10 }}>

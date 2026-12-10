@@ -5,7 +5,7 @@
  *   Explore → Marketplace: All / Kits / Products / Combos, as on the website's
  *   /marketplace. Kits show the website's box mockups, Products the packshots,
  *   and Combos are the journeys' kit + product sets (each option separately,
- *   so Intimate Health Individual and Couples are two combos), led by the
+ *   a journey with several options lists each one), led by the
  *   journey's kit cover. Prices and checkout stay on the existing detail pages.
  * - `DiscoveryPanels` are the website's three "Find where to start" cards
  *   (line art on the left, title and description, family accent).
@@ -38,7 +38,7 @@ export function Marketplace({ initial = 'all', from = 'marketplace' }: { initial
   const [filter, setFilter] = useState<MarketFilter>(initial);
   return (
     <View style={{ gap: 12 }}>
-      <View style={ui.row} accessibilityRole="radiogroup" accessibilityLabel="Marketplace filter">
+      <View style={ui.row} accessibilityRole="radiogroup" accessibilityLabel="Shop filter">
         {MARKET_FILTERS.map((f) => (
           <Chip key={f.id} label={f.label} selected={filter === f.id} onPress={() => setFilter(f.id)} />
         ))}
@@ -82,7 +82,7 @@ type Tile = {
 export function MarketFilterRow({ value, onChange }: { value: MarketFilter; onChange: (f: MarketFilter) => void }) {
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }}
-      contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }} accessibilityRole="radiogroup" accessibilityLabel="Marketplace filter"
+      contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }} accessibilityRole="radiogroup" accessibilityLabel="Shop filter"
       testID="market-filters">
       {MARKET_FILTERS.map((f) => (
         <Chip key={f.id} label={f.label} selected={value === f.id} onPress={() => onChange(f.id)} />
@@ -194,6 +194,32 @@ export function MarketplaceGrid({ filter, from = 'marketplace' }: { filter: Mark
   );
 }
 
+/** Home · Popular kits: a short sideways row of purchasable kits ending in “See all in Shop”. */
+export function PopularKitsRow({ limit = 6 }: { limit?: number }) {
+  const { colors } = useAppTheme();
+  const { tiles, loading, error } = useTiles('kits', 'home');
+  const size = 136;
+  const shown = tiles.filter((t) => t.price !== 'Unavailable').slice(0, limit);
+  if (error) return <ReadError message={error.message} onRetry={error.retry} what={error.what} />;
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }}
+      contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }} testID="popular-kits">
+      {loading && !shown.length
+        ? Array.from({ length: 3 }, (_, i) => <View key={i} style={{ width: size, gap: 6 }}><Skeleton height={size} /><Skeleton height={14} width="70%" /></View>)
+        : shown.map((t) => <GridTile key={t.key} tile={t} size={size} />)}
+      {!loading ? (
+        <Pressable accessibilityRole="link" accessibilityLabel="See all kits in Shop"
+          onPress={() => router.navigate({ pathname: '/marketplace', params: { filter: 'kits' } })}
+          style={({ pressed }) => [{ width: size, height: size, borderRadius: 16, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', gap: 6 }, pressed && m.pressed]}
+          testID="popular-see-all">
+          <Txt variant="bodyStrong">See all in Shop</Txt>
+          <Chevron dir="right" color={colors.text} size={16} />
+        </Pressable>
+      ) : null}
+    </ScrollView>
+  );
+}
+
 function buildCombos(tests: readonly TestType[], products: readonly Product[]) {
   return [...PERSONAS, ...WELLNESS_PROGRAMMES].flatMap((journey) =>
     journey.options.flatMap((option) => {
@@ -278,7 +304,7 @@ type PanelKind = 'persona' | 'wellness' | 'products';
 export const DISCOVERY_PANELS: { kind: PanelKind; section: 'personas' | 'wellness' | 'marketplace'; title: string; description: string; accent: string }[] = [
   { kind: 'persona', section: 'personas', title: 'Choose your persona', description: 'Find a journey that fits your health concerns and lifestyle.', accent: FAMILY_ACCENT.vaginal },
   { kind: 'wellness', section: 'wellness', title: 'Wellness programs', description: 'Explore gut, vaginal and skin testing with options for follow-up.', accent: FAMILY_ACCENT.skin },
-  { kind: 'products', section: 'marketplace', title: 'Marketplace', description: 'Kits, products and combos.', accent: FAMILY_ACCENT.gut },
+  { kind: 'products', section: 'marketplace', title: 'Shop', description: 'Kits, products and combos.', accent: FAMILY_ACCENT.gut },
 ];
 
 /** The website's PanelArt drawings (72 × 72 line art, accent fills). */

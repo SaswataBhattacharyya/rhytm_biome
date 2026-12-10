@@ -1,6 +1,6 @@
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
-import { findJourney, journeyOrigin, YEARLY_KIT_COUNT } from '@rb-lab/shared';
+import { notFound, redirect } from 'next/navigation';
+import { findJourney, INTIMATE_INDIVIDUAL_REDIRECT, isRetiredIntimateIndividual, journeyOrigin, YEARLY_KIT_COUNT } from '@rb-lab/shared';
 import { BackLink } from '../../../components/BackLink';
 import { CatalogShell } from '../../../components/catalog/CatalogShell';
 import { JourneyItemOffer } from '../../../components/catalog/JourneyItemOffer';
@@ -24,6 +24,10 @@ export async function generateMetadata({ params }: Props) {
 
 export default async function Page({ params, searchParams }: Props) {
   const [{ slug }, { option, from: source }] = await Promise.all([params, searchParams]);
+  // Intimate Health is couples-only; old Individual links open Vaginal Wellness.
+  if (isRetiredIntimateIndividual(slug, option)) {
+    redirect(`/journeys/${INTIMATE_INDIVIDUAL_REDIRECT.slug}?from=${INTIMATE_INDIVIDUAL_REDIRECT.from}`);
+  }
   const entry = findJourney(slug);
   if (!entry) notFound();
 
@@ -52,6 +56,9 @@ export default async function Page({ params, searchParams }: Props) {
         <p className="soon-note"><span className="soon-badge">Coming soon</span> Shown for review. The purchase options below still work.</p>
       ) : null}
       <p className="lede">{journey.description}</p>
+      {source === INTIMATE_INDIVIDUAL_REDIRECT.from && slug === INTIMATE_INDIVIDUAL_REDIRECT.slug ? (
+        <p className="soon-note" role="status">{INTIMATE_INDIVIDUAL_REDIRECT.note}</p>
+      ) : null}
       {journey.options.length > 1 && (
         <nav aria-label="Testing options" className="journey-actions">
           {journey.options.map((choice) => (

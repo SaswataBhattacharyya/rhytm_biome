@@ -2,7 +2,7 @@
  * Relay 31 · Explore is no longer a tab. Old links resolve to their specific
  * destination: personas / wellness → those lists, marketplace / kits / tests /
  * catalogue / products / combos → the Marketplace tab with that filter,
- * learn → Microbe glossary, and the bare /explore root → Our Solutions.
+ * learn → Microbe glossary, and the bare /explore root → the Solutions tab.
  */
 import { Redirect, useLocalSearchParams, type Href } from 'expo-router';
 
@@ -23,7 +23,7 @@ function exploreDestination(section: string | undefined): Href {
     case 'learn':
       return { pathname: '/help/[topic]', params: { topic: 'microbes' } };
     default:
-      return '/';
+      return '/solutions';
   }
 }
 

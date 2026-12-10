@@ -1,0 +1,32 @@
+valid definition: true
+gut glp1                     → glp-1-gut | alt gut-wellness  | plan Yearly plan   
+    You want to understand your digestion and gut. / You notice: bloating, a lot of gas. / You take GLP-1 medication.
+gut protein                  → high-protein-gut | alt gut-wellness  | plan Kit only   
+    You want to understand your digestion and gut. / You eat a high-protein diet or take protein supplements.
+gut neither                  → gut-wellness | alt -  | plan Kit only   
+    You want to understand your digestion and gut. / You notice: constipation, burning when passing stool, for example after spicy food.
+couple intimate              → intimate-health/couples | alt rhythm-intimate-gel (For your routine) | plan Kit + products   
+    You’re interested in intimate health with a partner. / You’re testing as a couple. / You have a regular partner. / Symptoms tend to appear after sex. / Your partner would test too.
+vaginal single               → vaginal-wellness | alt -  | plan Kit only   
+    You want to understand your vaginal health. / You don’t have regular intercourse with a partner right now.
+intimate partner wont test   → intimate-health/couples | alt vaginal-wellness (If the partner with a vagina wants to test on her own) | plan Kit only  | note 
+    You’re interested in intimate health with a partner. / You have a regular partner.
+vaginal partner wont test    → vaginal-wellness | alt intimate-health  | plan Kit only   
+    You want to understand your vaginal health. / Your partner wouldn’t test.
+skin acne                    → acne-prone-skin | alt skin-wellness  | plan Kit only   
+    You want to understand your skin. / Acne or breakouts are your main concern.
+skin general                 → skin-wellness | alt -  | plan Kit only   
+    You want to understand your skin. / You’re looking at general skin health.
+scalp                        → scalp-health | alt -  | plan -   
+    You want to understand your scalp.
+baby                         → soon-babies | alt -  | plan -   
+    
+pet                          → soon-pets | alt -  | plan -   
+    
+safety                       → gut-wellness | alt -  | plan Kit only | SAFETY  
+    You want to understand your digestion and gut.
+stale hidden answer          → skin-wellness | alt -  | plan Kit only   
+    You want to understand your skin. / You’re looking at general skin health.
+nothing                      → gut-wellness | alt -  | plan Kit only   
+    
+questions for couple intimate: who,area,partner,after_sex,partner_test,goal,safety

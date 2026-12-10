@@ -75,13 +75,13 @@ export function UpdateCard({ update }: { update: AccountUpdate }) {
   );
 }
 
-/** Launch updates (max two) for an eligible signed-in customer. */
-export function UpdateCards() {
+/** Launch updates for an eligible signed-in customer (Home shows one: the next step). */
+export function UpdateCards({ limit = LAUNCH_UPDATE_LIMIT }: { limit?: number } = {}) {
   const { updates, cached, refresh } = useCare();
   // Re-read the connected projection whenever Our Solutions regains focus.
   useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
   if (!updates.length) return null;
-  const shown = updates.slice(0, LAUNCH_UPDATE_LIMIT);
+  const shown = updates.slice(0, limit);
   return (
     <View style={{ gap: 8 }} accessibilityLabel="Your updates">
       {shown.map((x) => <UpdateCard key={x.id} update={x} />)}
@@ -174,19 +174,30 @@ export function SolutionIcon({ slug, size = 30 }: { slug: string; size?: number 
   );
 }
 
-export function SolutionIconRow() {
+export function SolutionIconRow({ showAll = false }: { showAll?: boolean } = {}) {
+  const { colors } = useAppTheme();
   const items = [...PERSONAS, ...WELLNESS_PROGRAMMES];
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={u.bleed}
       contentContainerStyle={u.iconRow} accessibilityLabel="Solutions" testID="solution-icons">
       {items.map((j) => (
         <Pressable key={j.slug} accessibilityRole="link" accessibilityLabel={j.title}
-          onPress={() => router.push(journeyHref(j.slug, undefined, 'solutions'))}
+          onPress={() => router.push(journeyHref(j.slug, undefined, showAll ? 'home' : 'solutions'))}
           style={({ pressed }) => [u.iconItem, pressed && u.pressed]} testID={`icon-${j.slug}`}>
           <SolutionIcon slug={j.slug} />
           <Txt variant="caption" style={u.iconLabel} numberOfLines={2} maxFontSizeMultiplier={1.4}>{SHORT[j.slug] ?? j.title}</Txt>
         </Pressable>
       ))}
+      {showAll ? (
+        <Pressable accessibilityRole="link" accessibilityLabel="All solutions"
+          onPress={() => router.navigate('/solutions')}
+          style={({ pressed }) => [u.iconItem, pressed && u.pressed]} testID="icon-all">
+          <View style={[u.iconDisc, { width: 52, height: 52, borderRadius: 26, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }]}>
+            <Chevron dir="right" color={colors.text} size={18} />
+          </View>
+          <Txt variant="caption" style={u.iconLabel} maxFontSizeMultiplier={1.4}>All</Txt>
+        </Pressable>
+      ) : null}
     </ScrollView>
   );
 }
@@ -215,7 +226,8 @@ function useForeground() {
 const PEEK = 30;
 const GAP = 10;
 
-export function SolutionsCarousel({ visible = true }: { visible?: boolean }) {
+export function SolutionsCarousel({ visible = true, scenes = FEATURED, from = 'solutions' }: { visible?: boolean; scenes?: readonly NativeScene[]; from?: string }) {
+  const FEATURED_SCENES = scenes;
   const { colors, motionOff } = useAppTheme();
   const { width } = useWindowDimensions();
   const item = width - 32 - PEEK;
@@ -227,7 +239,7 @@ export function SolutionsCarousel({ visible = true }: { visible?: boolean }) {
   const [userPaused, setUserPaused] = useState(false);
   const [touching, setTouching] = useState(false);
   const ref = useRef<ScrollView>(null);
-  const n = FEATURED.length;
+  const n = FEATURED_SCENES.length;
 
   const canAuto = !motionOff && !screenReader;
   const running = canAuto && !userPaused && focused && foreground && !touching && visible;
@@ -256,7 +268,7 @@ export function SolutionsCarousel({ visible = true }: { visible?: boolean }) {
     if (i !== index) setIndex(i);
   };
 
-  const scene = FEATURED[index];
+  const scene = FEATURED_SCENES[index];
   return (
     <View style={{ gap: 8 }} accessibilityLabel="Featured solutions">
       <ScrollView
@@ -274,15 +286,15 @@ export function SolutionsCarousel({ visible = true }: { visible?: boolean }) {
         onScrollEndDrag={(e) => { if (Math.abs(e.nativeEvent.velocity?.x ?? 0) < 0.05) settle(e); }}
         testID="featured-carousel"
       >
-        {FEATURED.map((sc, i) => (
-          <Slide key={sc.slug} scene={sc} width={item} shown={i === index} onTouch={setTouching} />
+        {FEATURED_SCENES.map((sc, i) => (
+          <Slide key={sc.slug} scene={sc} width={item} shown={i === index} onTouch={setTouching} from={from} />
         ))}
       </ScrollView>
       <View style={u.controls}>
         <View style={{ flex: 1, gap: 6 }}>
           <Txt variant="heading" numberOfLines={2} style={{ fontSize: 18, lineHeight: 23 }}>{scene.solution}</Txt>
           <View style={u.dots} accessible accessibilityRole="text" accessibilityLabel={`Solution ${index + 1} of ${n}`} accessibilityLiveRegion="polite">
-            {FEATURED.map((sc, i) => (
+            {FEATURED_SCENES.map((sc, i) => (
               <View key={sc.slug} style={[u.dot, { backgroundColor: i === index ? colors.text : colors.border }, i === index && u.dotOn]} />
             ))}
           </View>
@@ -303,7 +315,7 @@ export function SolutionsCarousel({ visible = true }: { visible?: boolean }) {
   );
 }
 
-function Slide({ scene, width, shown, onTouch }: { scene: NativeScene; width: number; shown: boolean; onTouch: (v: boolean) => void }) {
+function Slide({ scene, width, shown, onTouch, from }: { scene: NativeScene; width: number; shown: boolean; onTouch: (v: boolean) => void; from: string }) {
   const { colors } = useAppTheme();
   const [failed, setFailed] = useState(false);
   const accent = FAMILY_ACCENT[scene.accent];
@@ -316,7 +328,7 @@ function Slide({ scene, width, shown, onTouch }: { scene: NativeScene; width: nu
       accessibilityElementsHidden={!shown}
       onPressIn={() => onTouch(true)}
       onPressOut={() => onTouch(false)}
-      onPress={() => router.push(journeyHref(scene.journey, scene.option, 'solutions'))}
+      onPress={() => router.push(journeyHref(scene.journey, scene.option, from))}
       style={({ pressed }) => [u.slide, { width, height: Math.round(width / 1.5), backgroundColor: mix(accent, colors.surface, 0.25) }, pressed && { opacity: 0.9 }]}
       testID={`scene-${scene.slug}`}
     >
@@ -342,9 +354,9 @@ function RoundButton({ label, onPress, children, testID }: { label: string; onPr
 
 // ------------------------------------------------------------------ lists
 
-export function JourneyRows({ group }: { group: 'personas' | 'wellness' }) {
+export function JourneyRows({ group, skip = 0 }: { group: 'personas' | 'wellness'; skip?: number }) {
   const { colors } = useAppTheme();
-  const items = group === 'personas' ? PERSONAS : WELLNESS_PROGRAMMES;
+  const items = (group === 'personas' ? PERSONAS : WELLNESS_PROGRAMMES).slice(skip);
   return (
     <View style={{ gap: 8 }}>
       {items.map((j) => {

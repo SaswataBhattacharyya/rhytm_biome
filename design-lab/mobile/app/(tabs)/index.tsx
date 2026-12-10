@@ -4,9 +4,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { HOME_FIXTURES, HOME_STATES, type HomeState } from '@rb-lab/shared';
 import { Icon } from '../../src/components/art';
-import { ChatLauncher } from '../../src/components/AppChrome';
-import { ComingSoonGroup } from '../../src/components/journeys';
-import { JourneyRows, LogShortcut, SolutionIconRow, SolutionsCarousel, UpdateCards } from '../../src/components/solutions';
+import { HelpRow, HowItWorksStrip, KitFinderCard, MoodRow } from '../../src/components/home';
+import { PopularKitsRow } from '../../src/components/marketplace';
+import { SolutionIconRow, SolutionsCarousel, UpdateCards } from '../../src/components/solutions';
+import { HOME_STORIES } from '../../src/data/featured';
 import { Banner, Button, Card, Screen, StateSwitcher, Txt } from '../../src/components/ui';
 import { useDaily } from '../../src/data/DailyProvider';
 import { useAppTheme } from '../../src/theme/ThemeProvider';
@@ -18,52 +19,50 @@ export default function HomeScreen() {
   const params = useLocalSearchParams<{ state?: string }>();
   // Reviewer fixture states stay reachable (Reviewer tools link or ?state=);
   // ordinary Home is the customer Home for everyone else.
-  return reviewer && isHomeState(params.state) ? <ReviewerHome /> : <SolutionsHome />;
+  return reviewer && isHomeState(params.state) ? <ReviewerHome /> : <CustomerHome />;
 }
 
 /**
- * Relay 31 · Our Solutions, the launch tab (native plan). Order:
- * up to two verified updates and one check-in shortcut for an eligible
- * signed-in customer → solution icons → the 3:2 featured carousel → Register
- * a kit → Personas → Wellness programs → Coming soon. Guests start at the
- * icons. `?tab=marketplace` (Relay 30 links) opens the Marketplace tab.
+ * Home, the launch tab (relay/APP_STRUCTURE_PLAN.md). One job: greet, guide
+ * and show what to do next. Every journey is listed once, on Solutions.
+ *
+ * Guest:    solution icons → story carousel (five stories, owner order) →
+ *           How are you feeling today? → kit finder → How it works →
+ *           Popular kits → Help → Sign in.
+ * Customer: next-step card (one verified update) → How are you feeling
+ *           today? → icons → carousel → kit finder → How it works →
+ *           Popular kits → Help.
+ *
+ * `?tab=marketplace` (Relay 30 links) still opens the Shop tab.
  */
-function SolutionsHome() {
+function CustomerHome() {
   const { reviewer } = useAppTheme();
   const params = useLocalSearchParams<{ tab?: string }>();
   const { ready, session } = useDaily();
   const signedIn = session.status === 'signedIn';
   const scroll = useRef<ScrollView>(null);
   const [y, setY] = useState(0);
-  const carouselVisible = y < 700;
+  const carouselVisible = y < 900;
   if (params.tab === 'marketplace') return <Redirect href="/marketplace" />;
   return (
-    <Screen menu contentStyle={s.screen} scrollRef={scroll} onScroll={setY} overlay={<ChatLauncher />}>
+    <Screen menu contentStyle={s.screen} scrollRef={scroll} onScroll={setY}>
       {signedIn ? (
-        <View style={{ gap: 8 }}>
-          <UpdateCards />
-          <LogShortcut />
-        </View>
+        <>
+          <UpdateCards limit={1} />
+          <MoodRow />
+        </>
       ) : null}
-      <SolutionIconRow />
-      <SolutionsCarousel visible={carouselVisible} />
-      <Pressable accessibilityRole="button" accessibilityLabel="Register a kit"
-        accessibilityHint={signedIn ? 'Opens your kits' : 'Sign in to register a kit'}
-        onPress={() => router.push(signedIn ? '/account-tests' : { pathname: '/sign-in', params: { next: '/account-tests' } })}
-        style={({ pressed }) => [s.textRow, pressed && s.pressed]} testID="register-kit">
-        <Txt variant="bodyStrong" style={{ fontSize: 15 }}>Register a kit</Txt>
-        <Chevron />
-      </Pressable>
-      <View style={s.section}>
-        <Txt variant="title" accessibilityRole="header" style={s.sectionTitle}>Personas</Txt>
-        <JourneyRows group="personas" />
+      <SolutionIconRow showAll />
+      <SolutionsCarousel visible={carouselVisible} scenes={HOME_STORIES} from="home" />
+      {signedIn ? null : <MoodRow />}
+      <KitFinderCard />
+      <HowItWorksStrip />
+      <View style={{ gap: 10 }}>
+        <Txt variant="title" accessibilityRole="header" style={s.sectionTitle}>Popular kits</Txt>
+        <PopularKitsRow />
       </View>
-      <View style={s.section}>
-        <Txt variant="title" accessibilityRole="header" style={s.sectionTitle}>Wellness programs</Txt>
-        <JourneyRows group="wellness" />
-      </View>
-      <View style={s.section}><ComingSoonGroup /></View>
-      {ready && !signedIn ? <Button label="Sign in" kind="quiet" onPress={() => router.push({ pathname: '/sign-in', params: { next: '/account' } })} /> : null}
+      <HelpRow />
+      {ready && !signedIn ? <Button label="Sign in" kind="quiet" onPress={() => router.push({ pathname: '/sign-in', params: { next: '/' } })} /> : null}
       {reviewer ? (
         <Button label="Reviewer · fixture Home states" kind="quiet"
           onPress={() => router.setParams({ state: 'pendingAction' })} />
@@ -147,7 +146,7 @@ function HomeBody({
   const next = fx.nextAction;
   const mainIsCheckIn = next?.cta === 'Start check-in';
   // Relay 30: the fixture's “Explore tests” shortcut opens the shared Marketplace.
-  const ctaLabel = next?.cta === 'Explore tests' ? 'Marketplace' : next?.cta;
+  const ctaLabel = next?.cta === 'Explore tests' ? 'Shop' : next?.cta;
   const onPrimary = () => {
     if (!next) return;
     if (mainIsCheckIn) router.push('/log');
@@ -270,12 +269,10 @@ function Chevron({ onAction = false }: { onAction?: boolean }) {
 }
 
 const s = StyleSheet.create({
-  screen: { gap: 14 },
-  textRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, paddingHorizontal: 2 },
+  screen: { gap: 18 },
   sectionTitle: { fontSize: 20, lineHeight: 26 },
   greeting: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   greetingTitle: { flex: 1, includeFontPadding: false },
-  section: { marginTop: 8, gap: 10 },
   primaryCard: { padding: 14, gap: 8 },
   copy: { flexShrink: 1, gap: 2 },
   cardTitle: { includeFontPadding: false },

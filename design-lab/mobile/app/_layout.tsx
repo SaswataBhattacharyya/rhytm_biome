@@ -167,6 +167,7 @@ function Navigation() {
         <Stack.Screen name="catalog/product/[slug]" options={{ headerShown: false }} />
         <Stack.Screen name="journeys/[slug]" options={{ headerShown: false }} />
         <Stack.Screen name="journeys/soon/[kind]" options={{ headerShown: false }} />
+        <Stack.Screen name="kit-finder" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
         <Stack.Screen name="discover/[section]" options={{ headerShown: false }} />
         {/* Account → Kits & samples (Relay 12 Your tests). */}
         <Stack.Screen

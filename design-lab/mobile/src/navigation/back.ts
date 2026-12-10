@@ -7,7 +7,9 @@ import { router, type Href } from 'expo-router';
  * Solutions.
  */
 export const coldBackDestinations: Readonly<Partial<Record<string, Href>>> = {
+  '(tabs)/solutions': '/',
   '(tabs)/marketplace': '/',
+  'kit-finder': '/',
   '(tabs)/log': '/',
   '(tabs)/account': '/',
   settings: '/account',

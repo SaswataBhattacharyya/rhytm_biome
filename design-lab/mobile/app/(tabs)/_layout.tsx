@@ -4,10 +4,10 @@ import { Icon } from '../../src/components/art';
 import { F, useAppTheme } from '../../src/theme/ThemeProvider';
 
 /**
- * Relay 31 (native plan): exactly four tabs — Our Solutions · Marketplace ·
- * Log · Account. Our Solutions is the launch tab. Reports and Progress live
- * inside Account; old Home/Explore/Reports/Progress links are routed to their
- * specific destinations (app/explore.tsx, app/reports, app/progress).
+ * Five tabs (relay/APP_STRUCTURE_PLAN.md): Home · Solutions · Shop · Log ·
+ * Account. Home is the launch tab. Shop keeps the `/marketplace` route so
+ * every existing link and `?filter=` still works. Reports and Progress live
+ * inside Account; the kit finder is a full-screen flow outside the tabs.
  */
 export default function TabsLayout() {
   const { colors } = useAppTheme();
@@ -28,11 +28,15 @@ export default function TabsLayout() {
     >
       <Tabs.Screen
         name="index"
-        options={{ title: 'Our Solutions', tabBarIcon: ({ color, focused }) => <Icon name="solutions" color={color} filled={focused} size={23} /> }}
+        options={{ title: 'Home', tabBarIcon: ({ color, focused }) => <Icon name="home" color={color} filled={focused} size={23} /> }}
+      />
+      <Tabs.Screen
+        name="solutions"
+        options={{ title: 'Solutions', tabBarIcon: ({ color, focused }) => <Icon name="solutions" color={color} filled={focused} size={23} /> }}
       />
       <Tabs.Screen
         name="marketplace"
-        options={{ title: 'Marketplace', tabBarIcon: ({ color, focused }) => <Icon name="bag" color={color} filled={focused} size={23} /> }}
+        options={{ title: 'Shop', tabBarIcon: ({ color, focused }) => <Icon name="bag" color={color} filled={focused} size={23} /> }}
       />
       <Tabs.Screen
         name="log"

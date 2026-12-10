@@ -22,6 +22,7 @@ import { DailyStore } from './store.js';
 import { CartController } from './cart.js';
 import { OrderController } from './orders.js';
 import { LayoutPublicationController } from './layout-publication.js';
+import { KitFinderController } from './kit-finder.js';
 import { UserId, validated, type IdentityRequest } from './request.js';
 
 export function sessionVerifier(issuer: URL, keySet: JWTVerifyGetKey = createRemoteJWKSet(
@@ -169,7 +170,7 @@ class MeController {
 
 export async function createApp(pool: Pool, verify: ReturnType<typeof sessionVerifier>, webOrigin?: string) {
   @Module({
-    controllers: [MeController, CareController, ShipmentController, CareOperationsController, DeliveryAddressController, CatalogueController, CartController, OrderController, LayoutPublicationController, AdminCatalogueController, AdminCatalogueStockController, AdminCatalogueCoverController, SuperAdminController, SandboxPaymentController],
+    controllers: [MeController, CareController, ShipmentController, CareOperationsController, DeliveryAddressController, CatalogueController, CartController, OrderController, LayoutPublicationController, KitFinderController, AdminCatalogueController, AdminCatalogueStockController, AdminCatalogueCoverController, SuperAdminController, SandboxPaymentController],
     providers: [
       { provide: CATALOGUE_POOL, useValue: pool },
       { provide: DailyStore, useValue: new DailyStore(pool) },

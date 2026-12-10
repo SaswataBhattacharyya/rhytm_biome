@@ -2,7 +2,7 @@
 export const JOURNEY_BUNDLES = {
   'intimate-care': {
     title: 'Intimate Care Bundle',
-    description: 'Personal care products for the vaginal participant, shared across the Individual and Couples options.',
+    description: 'Personal care products for the vaginal participant in the Couples kit.',
   },
   'glp-1-gut': {
     title: 'GLP-1 Gut Bundle',
@@ -44,10 +44,11 @@ export const PERSONAS: readonly Journey[] = [
   {
     slug: 'intimate-health',
     title: 'Intimate Health',
-    description: 'Vaginal testing for one, or a kit for both partners.',
+    description: 'For couples. One kit with a vaginal swab and a penile swab.',
+    // Owner decision (10 Dec 2026): couples only. There is no penile-only kit;
+    // one person testing alone is pointed to Vaginal Wellness (INTIMATE_INDIVIDUAL_REDIRECT).
     options: [
-      { key: 'individual', label: 'Individual vaginal test', kit: vaginalKit, productSlugs: ['rhythm-intimate-gel'] },
-      { key: 'couples', label: 'Couples test', kit: 'Couples Intimate Microbiome Kit', productSlugs: ['rhythm-intimate-gel'] },
+      { key: 'couples', label: 'Couples kit', kit: 'Couples Intimate Microbiome Kit', productSlugs: ['rhythm-intimate-gel'] },
     ],
   },
   {
@@ -86,7 +87,7 @@ export const WELLNESS_PROGRAMMES: readonly Journey[] = [
   {
     slug: 'vaginal-wellness',
     title: 'Vaginal Wellness',
-    description: 'Vaginal testing and follow-up care.',
+    description: 'Vaginal testing for one person, with or without a partner.',
     options: [{ key: 'default', kit: vaginalKit, productSlugs: ['rhythm-intimate-gel'] }],
   },
   {
@@ -98,6 +99,20 @@ export const WELLNESS_PROGRAMMES: readonly Journey[] = [
 ];
 
 export const YEARLY_KIT_COUNT = 3;
+
+/**
+ * Old `/journeys/intimate-health?option=individual` links open Vaginal
+ * Wellness with this note (`from=intimate-individual`).
+ */
+export const INTIMATE_INDIVIDUAL_REDIRECT = {
+  slug: 'vaginal-wellness',
+  from: 'intimate-individual',
+  note: 'Testing on your own? Vaginal Wellness uses a single swab.',
+} as const;
+
+export function isRetiredIntimateIndividual(slug: unknown, option: unknown) {
+  return slug === 'intimate-health' && option === 'individual';
+}
 
 export function findJourney(slug: string) {
   const persona = PERSONAS.find((journey) => journey.slug === slug);
