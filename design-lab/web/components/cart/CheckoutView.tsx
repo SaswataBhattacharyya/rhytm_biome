@@ -17,6 +17,7 @@ import { useDailySession } from '../DailySession';
 import { MicrobeLoading } from '../MicrobeLoading';
 import { OrderRecovery } from '../orders/OrderRecovery';
 import { useCart } from './CartProvider';
+import { CartNotices } from './CartView';
 import { PAYMENT_MODE, payWithRazorpay } from '../../lib/payments';
 
 
@@ -38,7 +39,7 @@ export function CheckoutView() {
   const now = useNow(q?.status === 'ready');
 
   useEffect(() => {
-    document.title = 'Checkout — Rhythm Biome';
+    document.title = 'Your cart — Rhythm Biome';
   }, []);
   // Arriving here re-reads the cart so the review starts from the server's revision.
   useEffect(() => {
@@ -52,7 +53,7 @@ export function CheckoutView() {
     if (q && q.status !== 'idle' && q.status !== 'requesting') quoteRef.current?.focus({ preventScroll: false });
   }, [q?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const header = <h1 id="checkout-title">Checkout</h1>;
+  const header = <h1 id="checkout-title">Your cart</h1>;
 
   if (!daily || daily.state.status === 'restoring') return <MicrobeLoading>Checking your session…</MicrobeLoading>;
   if (!backend || !checkoutBackend) {
@@ -71,7 +72,7 @@ export function CheckoutView() {
         {header}
         <div className="cart-empty">
           <p>{daily.state.status === 'expired' ? 'Your session ended. Sign in again to continue to checkout.' : 'Sign in to check delivery and see your price.'}</p>
-          <Link href="/sign-in?next=%2Fcheckout" className="btn btn-primary">
+          <Link href="/sign-in?next=%2Fcart" className="btn btn-primary">
             Sign in
           </Link>
         </div>
@@ -102,14 +103,15 @@ export function CheckoutView() {
       <section className="checkout-page" aria-labelledby="checkout-title">
         {header}
         <OrderRecovery />
+        <CartNotices />
         <div className="cart-empty">
-          <p>Your cart is empty. Add a kit or product before checking out.</p>
+          <p>Your cart is empty.</p>
           <div className="cart-actions">
             <Link href="/tests" className="btn btn-primary">
               Browse tests
             </Link>
-            <Link href="/cart" className="btn btn-secondary">
-              Go to cart
+            <Link href="/products" className="btn btn-secondary">
+              Browse products
             </Link>
           </div>
         </div>
@@ -121,25 +123,12 @@ export function CheckoutView() {
     <section className="checkout-page" aria-labelledby="checkout-title">
       {header}
       <OrderRecovery />
-      {state?.conflict ? (
-        <div className="daily-banner" data-tone="warning" role="alert">
-          <span>Your cart was changed somewhere else. Review it, then come back.</span>
-          <Link href="/cart" className="btn btn-secondary btn-small">Go to cart</Link>
-        </div>
-      ) : null}
+      <CartNotices />
       <div className="co-grid">
         <div className="co-main">
           <section className="co-card" aria-labelledby="co-address">
             <h2 id="co-address">Delivery address</h2>
             <DeliveryStep st={checkoutState} />
-          </section>
-          <section className="co-card" aria-labelledby="co-pay">
-            <h2 id="co-pay">Payment</h2>
-            <p className="co-pay-text">Pay securely on this page after you tap Pay. Choose from:</p>
-            <ul className="co-methods" aria-label="Payment methods">
-              <li>UPI · any app</li><li>Debit &amp; credit cards</li><li>Netbanking</li><li>Wallets</li><li>EMI &amp; pay later</li><li>Apple Pay</li>
-            </ul>
-            <p className="field-hint">Card and UPI details are handled by our payment partner. Rhythm Biome never sees or stores them.</p>
           </section>
         </div>
         <aside className="co-summary" aria-labelledby="co-summary-title">
@@ -422,6 +411,10 @@ function OrderSummary({ st }: { st: CheckoutState }) {
         {placing ? 'Confirming your order…' : quote ? `Pay ${formatINR(quote.total_paise)}` : 'Pay'}
         <LockIcon />
       </button>
+      <ul className="co-methods" aria-label="Ways to pay">
+        <li>UPI</li><li>Cards</li><li>Netbanking</li><li>Wallets</li><li>EMI</li><li>Apple Pay</li>
+      </ul>
+      <p className="co-secure"><LockIcon /> Payment opens securely on this page. We never see or store your card or UPI details.</p>
       {PAYMENT_MODE === 'test' ? <p className="co-test-note">Test mode · no real money moves and no kit ships.</p> : null}
       {placing ? <MicrobeLoading>Confirming your order. Keep this page open.</MicrobeLoading> : null}
 

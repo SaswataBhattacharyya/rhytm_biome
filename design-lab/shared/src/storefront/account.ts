@@ -30,7 +30,7 @@ export function accountNextAction(input: { attempt: OrderAttempt | null; cartIte
     return {
       kind: 'check-order',
       title: 'Check your last order',
-      body: 'We didn’t confirm a sandbox order you started. Check it before placing another.',
+      body: 'We didn’t confirm an order you started. Check it before placing another.',
       label: 'Check order status',
       href: '/checkout',
     };

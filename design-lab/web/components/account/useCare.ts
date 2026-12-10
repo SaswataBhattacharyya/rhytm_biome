@@ -57,6 +57,6 @@ export function updateHref(target: UpdateTarget): string {
     case 'report':
       return `/account/reports?report=${target.reportId}`;
     default:
-      return '/checkout';
+      return '/cart';
   }
 }

@@ -1,16 +1,6 @@
-import type { Metadata } from 'next';
-import { BackLink } from '../../components/BackLink';
-import { CatalogShell } from '../../components/catalog/CatalogShell';
-import { CheckoutView } from '../../components/cart/CheckoutView';
+import { redirect } from 'next/navigation';
 
-export const metadata: Metadata = { title: 'Checkout — Rhythm Biome' };
-
-/** Relay 10 sandbox checkout review: delivery check and server quote. Stops before order and payment. */
+/** Checkout now lives on the cart page; old links land there. */
 export default function Page() {
-  return (
-    <CatalogShell>
-      <BackLink href="/cart">Back to cart</BackLink>
-      <CheckoutView />
-    </CatalogShell>
-  );
+  redirect('/cart');
 }

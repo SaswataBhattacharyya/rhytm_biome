@@ -65,49 +65,7 @@ export function CartView() {
         <MicrobeLoading size="large">Loading your cart…</MicrobeLoading>
       ) : null}
 
-      {state?.error && !cart ? (
-        <div className="daily-banner" data-tone="danger" role="alert">
-          <span>{state.error}</span>
-          <button type="button" className="btn btn-secondary btn-small" onClick={() => void ctrl?.open()}>
-            Try again
-          </button>
-        </div>
-      ) : null}
-
-      {op?.status === 'unknown' ? (
-        <div className="daily-banner" data-tone="warning" role="alert">
-          <span>
-            {op.message} ({op.change.type === 'remove' ? `removing ${op.change.item.title}` : `${op.change.item.title}: ${op.change.quantity}`})
-          </span>
-          <span className="cart-actions">
-            <button type="button" className="btn btn-secondary btn-small" onClick={() => void ctrl?.retry()}>
-              Try again
-            </button>
-            <button type="button" className="btn btn-quiet btn-small" onClick={() => void ctrl?.discard()}>
-              Check cart
-            </button>
-          </span>
-        </div>
-      ) : null}
-
-      {state?.conflict ? (
-        <div className="daily-banner" data-tone="warning" role="alert">
-          <span>
-            {state.conflict.message}{' '}
-            {state.conflict.change.type === 'remove'
-              ? `Remove ${state.conflict.change.item.title} now?`
-              : `Set ${state.conflict.change.item.title} to ${state.conflict.change.quantity} in your latest cart?`}
-          </span>
-          <span className="cart-actions">
-            <button type="button" className="btn btn-secondary btn-small" onClick={() => void ctrl?.reapply()}>
-              {state.conflict.change.type === 'remove' ? 'Remove' : 'Apply'}
-            </button>
-            <button type="button" className="btn btn-quiet btn-small" onClick={() => ctrl?.dismissConflict()}>
-              Keep latest
-            </button>
-          </span>
-        </div>
-      ) : null}
+      <CartNotices />
 
       <p className="sr-only" aria-live="polite">
         {state?.notice && state.notice.kind === 'removed' ? `${state.notice.title} removed.` : null}
@@ -222,5 +180,60 @@ function CartRow({ line, pending, disabled }: { line: CartLine; pending: CartOp 
         </p>
       ) : null}
     </li>
+  );
+}
+
+/** Cart problems that need a decision: a failed load, an unconfirmed change or a conflicting edit. */
+export function CartNotices() {
+  const { ctrl, state } = useCart();
+  const cart = state?.cart ?? null;
+  const op = state?.op ?? null;
+  return (
+    <>
+      {state?.error && !cart ? (
+        <div className="daily-banner" data-tone="danger" role="alert">
+          <span>{state.error}</span>
+          <button type="button" className="btn btn-secondary btn-small" onClick={() => void ctrl?.open()}>
+            Try again
+          </button>
+        </div>
+      ) : null}
+
+      {op?.status === 'unknown' ? (
+        <div className="daily-banner" data-tone="warning" role="alert">
+          <span>
+            {op.message} ({op.change.type === 'remove' ? `removing ${op.change.item.title}` : `${op.change.item.title}: ${op.change.quantity}`})
+          </span>
+          <span className="cart-actions">
+            <button type="button" className="btn btn-secondary btn-small" onClick={() => void ctrl?.retry()}>
+              Try again
+            </button>
+            <button type="button" className="btn btn-quiet btn-small" onClick={() => void ctrl?.discard()}>
+              Check cart
+            </button>
+          </span>
+        </div>
+      ) : null}
+
+      {state?.conflict ? (
+        <div className="daily-banner" data-tone="warning" role="alert">
+          <span>
+            {state.conflict.message}{' '}
+            {state.conflict.change.type === 'remove'
+              ? `Remove ${state.conflict.change.item.title} now?`
+              : `Set ${state.conflict.change.item.title} to ${state.conflict.change.quantity} in your latest cart?`}
+          </span>
+          <span className="cart-actions">
+            <button type="button" className="btn btn-secondary btn-small" onClick={() => void ctrl?.reapply()}>
+              {state.conflict.change.type === 'remove' ? 'Remove' : 'Apply'}
+            </button>
+            <button type="button" className="btn btn-quiet btn-small" onClick={() => ctrl?.dismissConflict()}>
+              Keep latest
+            </button>
+          </span>
+        </div>
+      ) : null}
+
+    </>
   );
 }
