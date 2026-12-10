@@ -5,7 +5,7 @@ import { Animated, Easing, StyleSheet, Text, View, useColorScheme } from 'react-
 import { SvgXml } from 'react-native-svg';
 import { brandMotion, brandWordmark, launchPalette } from '@rb-lab/shared';
 import { BrandIcon } from './BrandIcon';
-import { LaunchTagline, TAGLINE_DELAY_MS, TAGLINE_MS } from './LaunchTagline';
+import { GAP, LaunchTagline, TAGLINE_DELAY_MS, TAGLINE_MS } from './LaunchTagline';
 import { F } from '../theme/ThemeProvider';
 
 const ringEase = Easing.bezier(0.65, 0, 0.35, 1);
@@ -85,7 +85,7 @@ export function LaunchSplash({ ready, still, onFinish, download }: {
           Animated.sequence([Animated.delay(500), timed(word, 1, 400, Easing.bezier(0.2, 0, 0, 1))]),
           Animated.delay(TAGLINE_DELAY_MS + TAGLINE_MS),
         ]),
-        Animated.delay(450),
+        Animated.delay(350),
       ]), finishOrWait);
     };
     const frame = requestAnimationFrame(() => { void begin(); });
@@ -126,6 +126,6 @@ export function LaunchSplash({ ready, still, onFinish, download }: {
 const styles = StyleSheet.create({
   splash: { alignItems: 'center', justifyContent: 'center', zIndex: 100 },
   below: { position: 'absolute', top: '50%', marginTop: 104, alignItems: 'center' },
-  tagline: { marginTop: 16 },
+  tagline: { marginTop: GAP },
   progress: { width: 180, height: 4, borderRadius: 2, overflow: 'hidden' },
 });
