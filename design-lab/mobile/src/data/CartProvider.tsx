@@ -45,6 +45,7 @@ import {
   type OrdersBackend,
   type PlacementState,
 } from '@rb-lab/shared';
+import { dlog } from '@rb-lab/shared/src/debug/logger';
 import { useDaily } from './DailyProvider';
 
 interface CartCtx {
@@ -230,6 +231,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }),
     [scalpReview, scalpReviewAvailable, backend, ctrl, state, intents, fault, checkoutBackend, checkout, checkoutState, checkoutFault, ordersBackend, placement, placementState, history, historyState, orderFault],
   );
+  // Debug log: cart, checkout and payment steps (ids and statuses only).
+  const cartOp = state?.op?.change;
+  useEffect(() => {
+    if (cartOp) dlog.info('cart', cartOp.type === 'put' ? (cartOp.isNew ? 'add' : 'quantity') : 'remove', { lineId: cartOp.lineId, count: cartOp.type === 'put' ? cartOp.quantity : 0 });
+  }, [cartOp]);
+  useEffect(() => { if (state?.status) dlog.debug('cart', 'status', { status: state.status }); }, [state?.status]);
+  useEffect(() => { if (state?.conflict) dlog.warn('cart', 'conflict'); }, [state?.conflict]);
+  useEffect(() => { if (placementState?.status) dlog.info('checkout', 'placement', { status: placementState.status }); }, [placementState?.status]);
+
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

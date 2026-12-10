@@ -10,6 +10,7 @@
  * when the backend publishes one). Answers live only in this screen's state:
  * nothing is stored or sent. Saving a result to an account is phase 3.
  */
+import { usePreventRemove, useNavigation } from '@react-navigation/native';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, Image, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ImageSourcePropType } from 'react-native';
@@ -19,6 +20,7 @@ import {
   findJourney, kitFinderExit, possibleKitFinderQuestionCount, scoreKitFinder, visibleKitFinderQuestions,
   type KitFinderQuestion, type KitFinderResult, type KitFinderTarget,
 } from '@rb-lab/shared';
+import { dlog } from '@rb-lab/shared/src/debug/logger';
 import { Chevron, journeyHref } from '../src/components/FeaturedBanner';
 import { Banner, Button, Txt, mix } from '../src/components/ui';
 import { useCatalogRead } from '../src/data/CatalogProvider';
@@ -59,11 +61,30 @@ export default function KitFinderScreen() {
     setStage({ kind: 'question', index: Math.max(0, questions.length - 1) });
   }, [stage, close, def, answers, questions.length]);
 
-  // Android Back steps back through the questions before leaving.
+  // Every kind of Back (Android Back, the iPhone edge swipe, the header arrow)
+  // steps back one question. Only on the intro does Back
+  // leave. Deliberate exits (replace/navigate, e.g. "Keep browsing") go through.
+  const navigation = useNavigation();
+  usePreventRemove(stage.kind !== 'intro', ({ data }) => {
+    if (data.action.type === 'GO_BACK' || data.action.type === 'POP') back();
+    else navigation.dispatch(data.action);
+  });
+  // Android Back is handled here first, so it also works when the kit finder
+  // was opened by a direct link with no screen underneath (intro → Home).
   useFocusEffect(useCallback(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => { back(); return true; });
     return () => sub.remove();
   }, [back]));
+
+  useEffect(() => {
+    if (stage.kind === 'question' && questions[stage.index]) {
+      dlog.debug('kit-finder', 'question-shown', { questionId: questions[stage.index].id, index: stage.index });
+    } else if (stage.kind === 'result' && result) {
+      dlog.info('kit-finder', 'result', { targetId: result.best.id, type: result.best.type, alternativeId: result.alternative?.id, version: result.version });
+    } else {
+      dlog.info('kit-finder', stage.kind);
+    }
+  }, [stage, questions, result]);
 
   const retake = () => { setAnswers({}); setStage({ kind: 'question', index: 0 }); };
 
@@ -84,6 +105,7 @@ export default function KitFinderScreen() {
     }
     const next = { ...answers, [question.id]: picked };
     setAnswers(next);
+    dlog.info('kit-finder', 'answered', { questionId: question.id, answerIds: picked });
     if (question.type === 'single' && stage.kind === 'question') setTimeout(() => advance(stage.index, next), 160);
   };
 

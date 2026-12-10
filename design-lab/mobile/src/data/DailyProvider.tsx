@@ -13,6 +13,7 @@
  *    anything is stale or pending. When the service becomes reachable again,
  *    `onlineTick` bumps so the Log refetches its date.
  */
+import { dlog, PERF_BUDGET_MS } from '@rb-lab/shared/src/debug/logger';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 import {
@@ -216,17 +217,21 @@ export function DailyProvider({ children }: { children: ReactNode }) {
       async save(localDate, input) {
         if (!ctrl) throw new Error('Sign in to save a check-in.');
         backoff.current = 0;
+        const started = performance.now();
         const r = await ctrl.save(localDate, input);
+        dlog.timed('checkin', 'save', performance.now() - started, { kind: (r.flush as { kind?: string } | null)?.kind }, PERF_BUDGET_MS.checkinSaved);
         setLastFlush(r.flush);
         arm(r, () => void tick());
       },
       async retry() {
+        dlog.info('checkin', 'retry');
         backoff.current = 0;
         await tick({ probe: true });
       },
       async keepMine(id) {
         if (!ctrl) return;
         const r = await ctrl.keepMine(id);
+        dlog.info('checkin', 'conflict-keep-mine', { kind: (r as { kind?: string }).kind });
         setLastFlush(r);
         if (r.kind === 'offline') void tick();
       },
@@ -246,10 +251,12 @@ export function DailyProvider({ children }: { children: ReactNode }) {
       async signIn(email, password) {
         if (!manager) throw new Error('Not ready');
         await manager.signIn(email, password);
+        dlog.info('auth', 'sign-in');
       },
       async signOut() {
         if (timer.current) clearTimeout(timer.current);
         await manager?.signOut();
+        dlog.info('auth', 'sign-out');
         setLastFlush(null);
       },
     }),

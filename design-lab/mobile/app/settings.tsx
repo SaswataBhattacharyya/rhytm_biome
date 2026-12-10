@@ -15,6 +15,12 @@ import { useDaily } from '../src/data/DailyProvider';
 import { Button, Card, Chip, Txt, s } from '../src/components/ui';
 import { useAppTheme } from '../src/theme/ThemeProvider';
 
+// Debug logging controls exist only in debug builds; store builds don't bundle them.
+const DebugSettings: (() => React.JSX.Element) | null = __DEV__ || process.env.EXPO_PUBLIC_RB_DEBUG === '1'
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  ? require('../src/debug/DebugSettings').DebugSettings
+  : null;
+
 const MODES: { id: ThemePreference; label: string }[] = [
   { id: 'light', label: 'Light' },
   { id: 'dark', label: 'Dark' },
@@ -58,6 +64,7 @@ export default function Settings() {
           Reviewer tools
         </Txt>
         <Switch label="Reviewer mode" checked={reviewer} onToggle={() => setReviewer(!reviewer)} />
+        {DebugSettings ? <DebugSettings /> : null}
         {reviewer && scalpReviewAvailable && (
           <>
             <Button kind="secondary" label={`Start sim2 · ${SCALP_REVIEW_NAME}`} onPress={() => {

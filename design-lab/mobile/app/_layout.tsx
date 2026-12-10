@@ -3,7 +3,7 @@ import { useFonts } from 'expo-font';
 import { router, Stack, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, Platform, Pressable, StyleSheet, View, useColorScheme } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { MenuDrawer, SupportSheet } from '../src/components/AppChrome';
@@ -17,6 +17,15 @@ import { TestIntroProvider } from '../src/data/TestIntroProvider';
 import { coldBackDestinations } from '../src/navigation/back';
 import { ChromeProvider } from '../src/navigation/chrome';
 import { AppThemeProvider, F, useAppTheme } from '../src/theme/ThemeProvider';
+import { dlog, PERF_BUDGET_MS, setDebugScreen, sinceStartMs } from '@rb-lab/shared/src/debug/logger';
+
+// Debug logging: development builds, or preview builds made with EXPO_PUBLIC_RB_DEBUG=1.
+// In store builds this condition is false at build time, so the debug module is not
+// bundled at all and every `dlog.*` call is stripped (plugins/babel-strip-debug.cjs).
+if (__DEV__ || process.env.EXPO_PUBLIC_RB_DEBUG === '1') {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  require('../src/debug/setup').startDebug();
+}
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -24,7 +33,10 @@ function Navigation() {
   const { theme, colors, ready, motionOff } = useAppTheme();
   const system = useColorScheme();
   const [opening, setOpening] = useState(true);
-  const finishOpening = useCallback(() => setOpening(false), []);
+  const finishOpening = useCallback(() => {
+    setOpening(false);
+    requestAnimationFrame(() => dlog.info('app', 'first-screen', { sinceJsStartMs: sinceStartMs() }));
+  }, []);
   const routeName = useSegments().join('/');
   const [fontsLoaded, fontError] = useFonts({
     [F.regular]: require('../assets/fonts/HankenGrotesk-Regular.ttf'),
@@ -34,6 +46,21 @@ function Navigation() {
     [F.mono]: require('../assets/fonts/IBMPlexMono-Medium.ttf'),
   });
   const done = (fontsLoaded || !!fontError) && ready;
+  useEffect(() => {
+    if (done) dlog.info('app', 'fonts-and-theme-ready', { sinceJsStartMs: sinceStartMs(), ok: !fontError });
+  }, [done, fontError]);
+
+  // Every screen change, with where it came from and how long it took to draw.
+  const lastRoute = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!routeName) return; // navigation not mounted yet
+    const from = lastRoute.current;
+    lastRoute.current = routeName;
+    setDebugScreen(routeName);
+    const start = performance.now();
+    requestAnimationFrame(() => dlog.timed('nav', 'screen', performance.now() - start,
+      { to: routeName, from: from ?? 'cold-start' }, PERF_BUDGET_MS.screen));
+  }, [routeName]);
 
   useEffect(() => {
     if (Platform.OS !== 'android') return;

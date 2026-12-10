@@ -3,3 +3,6 @@ dist/
 .env
 .env.*
 !.env.example
+
+# Local debug log feed (design-lab/tools/debug-collector.mjs)
+design-lab/.debug-logs/

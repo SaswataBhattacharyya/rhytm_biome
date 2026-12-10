@@ -51,7 +51,8 @@
         }
       ],
       "expo-secure-store",
-      "./plugins/withVectorLaunch.cjs"
+      "./plugins/withVectorLaunch.cjs",
+      "./plugins/withDebugCollector.cjs"
     ],
     "experiments": {
       "typedRoutes": false

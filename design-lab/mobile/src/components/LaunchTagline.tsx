@@ -7,7 +7,7 @@
  * the tagline ends crisp. Runs on the UI thread (Reanimated), so it stays
  * smooth while the app mounts behind the splash.
  */
-import { useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import Animated, {
   Easing, useAnimatedProps, useSharedValue, withDelay, withTiming, type SharedValue,
@@ -92,9 +92,17 @@ function Snake({ s, progress, color }: { s: ReturnType<typeof buildSnakes>[numbe
 
 export function LaunchTagline({ mode, color, width }: { mode: 'idle' | 'play' | 'done'; color: string; width: number }) {
   const progress = useSharedValue(0);
+  // Once the snakes have landed they are removed, leaving only the static
+  // letters, so nothing is redrawn for the rest of the splash.
+  const [landed, setLanded] = useState(false);
   useEffect(() => {
-    if (mode === 'play') progress.value = withDelay(TAGLINE_DELAY_MS, withTiming(1, { duration: TAGLINE_MS, easing: Easing.linear }));
-    else if (mode === 'done') progress.value = 1;
+    if (mode === 'play') {
+      progress.value = withDelay(TAGLINE_DELAY_MS, withTiming(1, { duration: TAGLINE_MS, easing: Easing.linear }));
+      const timer = setTimeout(() => setLanded(true), TAGLINE_DELAY_MS + TAGLINE_MS + 50);
+      return () => clearTimeout(timer);
+    }
+    if (mode === 'done') { progress.value = 1; setLanded(true); }
+    return undefined;
   }, [mode, progress]);
   const settle = (v: number) => {
     'worklet';
@@ -106,17 +114,23 @@ export function LaunchTagline({ mode, color, width }: { mode: 'idle' | 'play' | 
   const height = outline.height / k;
   const above = GAP + 4; // px of room above the tagline for the snakes' origin
   const below = 22; // px of room under the tagline for the arcs
-  const snakes = buildSnakes(width);
+  const snakes = useMemo(() => buildSnakes(width), [width]);
   return (
     <View style={{ width, height }} accessible accessibilityRole="text" accessibilityLabel={brandMotion.launchTagline}>
       <Svg width={width} height={height + above + below} style={{ position: 'absolute', top: -above }}
         viewBox={`0 ${(-above * k).toFixed(1)} ${outline.width} ${((height + above + below) * k).toFixed(1)}`}>
-        <AnimatedG animatedProps={snakesProps}>
-          {snakes.map((s, i) => <Snake key={i} s={s} progress={progress} color={color} />)}
-        </AnimatedG>
-        <AnimatedG animatedProps={lettersProps} fill={color}>
-          {outline.glyphs.map((d, i) => <Path key={i} d={d} />)}
-        </AnimatedG>
+        {!landed && (
+          <AnimatedG animatedProps={snakesProps}>
+            {snakes.map((s, i) => <Snake key={i} s={s} progress={progress} color={color} />)}
+          </AnimatedG>
+        )}
+        {landed ? (
+          <G fill={color}>{outline.glyphs.map((d, i) => <Path key={i} d={d} />)}</G>
+        ) : (
+          <AnimatedG animatedProps={lettersProps} fill={color}>
+            {outline.glyphs.map((d, i) => <Path key={i} d={d} />)}
+          </AnimatedG>
+        )}
       </Svg>
     </View>
   );

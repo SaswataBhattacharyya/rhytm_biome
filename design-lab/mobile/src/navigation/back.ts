@@ -9,7 +9,7 @@ import { router, type Href } from 'expo-router';
 export const coldBackDestinations: Readonly<Partial<Record<string, Href>>> = {
   '(tabs)/solutions': '/',
   '(tabs)/marketplace': '/',
-  'kit-finder': '/',
+  // kit-finder handles its own Back (steps back one question; cold link → Home).
   '(tabs)/log': '/',
   '(tabs)/account': '/',
   settings: '/account',
