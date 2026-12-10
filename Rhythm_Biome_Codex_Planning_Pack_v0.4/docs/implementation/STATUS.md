@@ -494,3 +494,10 @@ The bounded goal is a private synthetic staging review through sandbox order and
 Next development server remains running on port 3210 (exec session 27954). Chromium verified synthetic sign-in to Dashboard and cancel back to a test. The installed Android preview on emulator-5554 opened the fixture sign-in route, accepted the same demo credentials and showed signed-in settings. The emulator and app remain running. This check used the installed preview build and did not rebuild it.
 
 The hosted milestone remains pending. It needs the approved staging hostname and access to an isolated managed Supabase project.
+
+### 2026-12-10: debug logging and kit finder Back (commit 9b64227, Claude)
+
+- Implemented: shared debug logger with personal-data removal (`design-lab/shared/src/debug`, 5 node:test checks pass), mobile auto-logging (screens, API, errors, start-up, perf over budget, kit finder/check-in/cart ids), Settings → Reviewer tools → Debug logging, local collector `design-lab/tools/debug-collector.mjs`.
+- Measured: store release bundle contains no logger strings, no redaction code and no debug network rule; debug preview APK (`EXPO_PUBLIC_RB_DEBUG=1`) delivered live logs from emulator-5554 to the collector.
+- Measured on emulator-5554: kit finder Android Back steps Question 2 → 1 → intro → Home both from the Home card and from the cold link `rhythmbiome-d0://kit-finder`. iPhone swipe uses the same `usePreventRemove` path but is untested until the Mac.
+- Not done: website `?debug=1` wiring, API-side request ids, logo loader, dark mode / large text / TalkBack checks.
