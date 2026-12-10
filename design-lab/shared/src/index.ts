@@ -17,3 +17,4 @@ export * from './microbeLoader';
 
 export * from './brandGeometry';
 export * from './brandMotion';
+export * from './launchTaglineOutline';

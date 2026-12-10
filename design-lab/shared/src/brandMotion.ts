@@ -9,6 +9,7 @@ export const brandMotion = {
   testIntroScope: 'account' as TestIntroEntry, // D2: report includes catalogue and account
   webOpening: 'none', // D3: no installed web app or web splash
   nativeOpening: 'cold-start' as 'cold-start' | 'daily', // D4
+  launchTagline: 'Your health, in rhythm.', // owner choice 2026-12-10; outline in launchTaglineOutline.ts
   darkSplash: '#0F3D3E', // D5: shared with Expo's system splash
   proteinIcon: 'master' as 'master' | 'off', // D6
   paymentLap: 'standard' as 'standard' | 'calm', // D7

@@ -6,7 +6,7 @@
     "version": "0.0.1",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
-    "icon": "./assets/brand/rhythmbiome-app-icon.png",
+    "icon": "./assets/brand/rhythmbiome-app-icon-white-bg.png",
     "newArchEnabled": true,
     "platforms": [
       "android",
@@ -20,8 +20,8 @@
       "edgeToEdgeEnabled": true,
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/brand/rhythmbiome-adaptive-foreground.png",
-        "backgroundColor": "#0F3D3E"
+        "foregroundImage": "./assets/brand/rhythmbiome-adaptive-foreground-white-bg.png",
+        "backgroundColor": "#FFFFFF"
       }
     },
     "plugins": [
