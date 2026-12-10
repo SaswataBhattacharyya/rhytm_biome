@@ -5954,6 +5954,7 @@ html:has(.trust-dialog[open]) {
 }
 .discovery-grid .pa-sprout {
   transform-origin: 50% 100%;
+  will-change: transform;
 }
 .discovery-grid .pa-pack[data-pack='bag'] { --dx: 1.5px; --dy: -1.5px; }
 .discovery-grid .pa-pack[data-pack='jar'] { --dx: -1.5px; --dy: -1px; animation-delay: 45ms; }
@@ -6917,19 +6918,47 @@ body::before {
   .kf-card-art { width: 96px; height: 96px; }
   .kf-card-cta { width: 100%; }
 }
-@media (prefers-reduced-motion: no-preference) {
-  :root:not([data-motion='paused']) .kf-card:not([data-shown]) { opacity: 0; transform: translateY(-140px); }
-  :root:not([data-motion='paused']) .kf-card[data-shown] { animation: kf-drop 1100ms cubic-bezier(0.3, 0, 0.3, 1) both; }
+.kf-card { position: relative; overflow: hidden; isolation: isolate; }
+.kf-card::before, .kf-card::after {
+  content: ''; position: absolute; z-index: -1; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 35% 35%, color-mix(in srgb, var(--accent-skin, #f6d98b) 55%, transparent), transparent 70%);
 }
-@keyframes kf-drop {
-  0% { opacity: 0; transform: translateY(-160px) rotate(-2deg); }
-  35% { opacity: 1; transform: translateY(0) scaleY(0.9) scaleX(1.03); }
-  50% { transform: translateY(-34px) rotate(1deg); }
-  65% { transform: translateY(0) scaleY(0.96) scaleX(1.01); }
-  78% { transform: translateY(-10px); }
-  90% { transform: translateY(0) scaleY(0.99); }
+.kf-card::before { width: 180px; height: 180px; right: 18%; top: -70px; }
+.kf-card::after { width: 120px; height: 120px; left: 34%; bottom: -60px; background: radial-gradient(circle at 40% 40%, color-mix(in srgb, var(--accent-gut) 45%, transparent), transparent 70%); }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='paused']) .kf-card:not([data-shown]) { opacity: 0; transform: translateY(-220px); }
+  :root:not([data-motion='paused']) .kf-card[data-shown] { animation: kf-jelly 1500ms linear both; }
+  :root:not([data-motion='paused']) .kf-card[data-shown] .kf-card-art { animation: kf-art-pop 1500ms ease-out both; }
+  :root:not([data-motion='paused']) .kf-card[data-shown] .kf-card-cta { animation: kf-cta-wiggle 700ms ease-in-out 1500ms both; }
+  :root:not([data-motion='paused']) .kf-card::before { animation: kf-bubble 9s ease-in-out infinite alternate; }
+  :root:not([data-motion='paused']) .kf-card::after { animation: kf-bubble 7s ease-in-out -3s infinite alternate-reverse; }
+}
+/* Falls, lands with a squash, then wobbles like jelly before settling. */
+@keyframes kf-jelly {
+  0%   { opacity: 0; transform: translateY(-220px) scale(0.96, 1.06); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5); }
+  8%   { opacity: 1; }
+  26%  { transform: translateY(0) scale(1.12, 0.78); animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  38%  { transform: translateY(-38px) scale(0.92, 1.1); animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.6); }
+  50%  { transform: translateY(0) scale(1.07, 0.9); }
+  60%  { transform: translateY(-8px) scale(0.96, 1.05); }
+  70%  { transform: translateY(0) scale(1.04, 0.96) skewX(-1.5deg); }
+  80%  { transform: scale(0.98, 1.02) skewX(1deg); }
+  90%  { transform: scale(1.01, 0.99) skewX(-0.4deg); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes kf-art-pop {
+  0%, 24% { transform: scale(0.6) rotate(-12deg); }
+  40% { transform: scale(1.15) rotate(6deg); }
+  60% { transform: scale(0.95) rotate(-3deg); }
   100% { transform: none; }
 }
+@keyframes kf-cta-wiggle {
+  0%, 100% { transform: none; }
+  25% { transform: scale(1.06, 0.94); }
+  50% { transform: scale(0.96, 1.05); }
+  75% { transform: scale(1.02, 0.98); }
+}
+@keyframes kf-bubble { from { translate: 0 0; } to { translate: -40px 18px; } }
 
 .kf-dialog {
   width: min(960px, 100vw - 32px);
