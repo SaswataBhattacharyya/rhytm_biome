@@ -23,6 +23,7 @@ import { radii } from '@rb-lab/shared';
 import { F, useAppTheme } from '../theme/ThemeProvider';
 import { HeaderMenuButton } from './HeaderMenu';
 import { MicrobeIcon } from './MicrobeLoading';
+import { HeaderAccountButton } from './HeaderAccount';
 import { HeaderCartButton } from './HeaderCart';
 
 // ------------------------------------------------------------------ text
@@ -223,17 +224,18 @@ export function Logo({ height = 32 }: { height?: number }) {
 }
 
 /**
- * Relay 31 compact header: Menu (root tabs), the wordmark, and Cart on
- * storefront screens. Account is a bottom tab, so the header no longer
- * carries an account avatar.
+ * Compact header, laid out like the website's: the wordmark, then Cart on
+ * storefront screens, your profile picture (or Sign in), and Menu on the
+ * root tabs.
  */
 export function AppHeader({ menu = false, cart = true }: { menu?: boolean; cart?: boolean }) {
   return (
     <View style={s.header}>
-      {menu ? <HeaderMenuButton /> : null}
       <Logo height={26} />
       <View style={{ flex: 1 }} />
       {cart ? <HeaderCartButton /> : null}
+      <HeaderAccountButton />
+      {menu ? <HeaderMenuButton /> : null}
     </View>
   );
 }

@@ -4,6 +4,7 @@
  * Other chips with + to add, check-in timezone, consent and sign-out.
  * Guests are sent to sign in and return here.
  */
+import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
@@ -29,6 +30,19 @@ export default function Profile() {
   const [draft, setDraft] = useState<ProfileDetails>(stored);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const pickPhoto = async () => {
+    if (!userId) return;
+    try {
+      const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.35, base64: true });
+      const asset = r.canceled ? null : r.assets[0];
+      if (!asset?.base64) return;
+      saveProfile(userId, { ...loadProfile(userId), photo: `data:${asset.mimeType ?? 'image/jpeg'};base64,${asset.base64}` });
+      setNote('Photo saved.');
+    } catch {
+      setNote('That photo couldn’t be used. Try another one.');
+    }
+  };
   useEffect(() => { if (userId) setDraft(loadProfile(userId)); }, [userId, stored.fullName, stored.phone, stored.state]); // eslint-disable-line react-hooks/exhaustive-deps
   if (session.status !== 'signedIn' || !userId) {
     return (
@@ -44,28 +58,32 @@ export default function Profile() {
   const india = draft.country === 'India';
   return (
     <Screen header={false} nativeHeader contentStyle={{ paddingTop: 16 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-        <UserAvatar size={64} />
-        <View style={{ flex: 1 }}>
-          <Txt variant="heading">{stored.fullName || session.email}</Txt>
-          {stored.fullName ? <Txt variant="caption" tone="muted">{session.email}</Txt> : null}
-        </View>
-      </View>
       <Card>
-        <Txt variant="title" accessibilityRole="header">Choose an avatar</Txt>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+          <UserAvatar size={72} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Txt variant="title" accessibilityRole="header">Profile picture</Txt>
+            <Txt variant="caption" tone="muted">Shown at the top of the app when you’re signed in.</Txt>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
+              <Button label="Upload a photo" kind="secondary" onPress={() => void pickPhoto()} />
+              {stored.photo || stored.avatar ? <Button label="Remove" kind="quiet" onPress={() => { saveProfile(userId, { ...loadProfile(userId), photo: null, avatar: null }); setNote('Picture removed.'); }} /> : null}
+            </View>
+          </View>
+        </View>
+        <Txt variant="label" tone="secondary">Or choose an avatar</Txt>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
           {AVATAR_PRESETS.map((p) => {
-            const on = stored.avatar === p.id;
+            const on = !stored.photo && stored.avatar === p.id;
             return (
               <Pressable key={p.id} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={p.label}
-                onPress={() => saveProfile(userId, { ...loadProfile(userId), avatar: on ? null : p.id })}
+                onPress={() => { saveProfile(userId, { ...loadProfile(userId), photo: null, avatar: p.id }); setNote(`${p.label} chosen.`); }}
                 style={{ width: 56, height: 56, borderRadius: 28, overflow: 'hidden', borderWidth: on ? 3 : 0, borderColor: colors.action }}>
                 <PresetArt id={p.id} size={56} />
               </Pressable>
             );
           })}
         </ScrollView>
-        <Txt variant="caption" tone="muted">Tap again to go back to your initials.</Txt>
+        {note ? <Txt variant="caption" tone="success" accessibilityLiveRegion="polite">{note}</Txt> : null}
       </Card>
       <Card>
         <Txt variant="title" accessibilityRole="header">Personal details</Txt>
@@ -80,7 +98,7 @@ export default function Profile() {
           <Field label="State / region" value={draft.state} onChange={(v) => set('state', v)} maxLength={80} />
         )}
         <Field label="City" value={draft.city} onChange={(v) => set('city', v)} maxLength={80} />
-        <Button label="Save details" onPress={() => { saveProfile(userId, { ...draft, avatar: loadProfile(userId).avatar }); setSaved(true); }} />
+        <Button label="Save details" onPress={() => { saveProfile(userId, { ...draft, avatar: loadProfile(userId).avatar, photo: loadProfile(userId).photo }); setSaved(true); }} />
         {saved ? <Txt tone="success" accessibilityLiveRegion="polite">Saved. New addresses use this name and number.</Txt> : null}
       </Card>
       <Card>

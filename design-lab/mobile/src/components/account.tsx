@@ -9,12 +9,14 @@
  * Help & information. Profile and Settings are the same routes as the menu.
  */
 import { router, useFocusEffect, type Href } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { cartCount } from '@rb-lab/shared';
 import { useCare } from '../data/CareProvider';
 import { useCart } from '../data/CartProvider';
 import { useDaily } from '../data/DailyProvider';
+import { useProfile } from '../data/previewStores';
+import { UserAvatar } from './avatar';
 import { useAppTheme } from '../theme/ThemeProvider';
 import { Chevron } from './FeaturedBanner';
 import { UpdateCard } from './solutions';
@@ -45,7 +47,10 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 }
 
 export function AccountContent() {
-  const { session } = useDaily();
+  const { session, signOut } = useDaily();
+  const { colors } = useAppTheme();
+  const profile = useProfile(session.status === 'signedIn' ? session.userId : null);
+  const [busy, setBusy] = useState(false);
   const { updates, cached, snapshot, refresh } = useCare();
   useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
   const { state: cart } = useCart();
@@ -63,7 +68,7 @@ export function AccountContent() {
         </Card>
         <Group title="Your account">
           <Row title="Settings" detail="Theme and motion" href="/settings" />
-          <Row title="Help & information" detail="How it works, Science, FAQs & Support" href={{ pathname: '/help/[topic]', params: { topic: 'index' } }} />
+          <Row title="Help & Support" detail="Chat with us, FAQs, How it works" href={{ pathname: '/help/[topic]', params: { topic: 'support' } }} />
         </Group>
       </View>
     );
@@ -71,8 +76,18 @@ export function AccountContent() {
 
   const items = cartCount(cart?.cart ?? null);
   const kitsDetail = snapshot?.tests.length ? `${snapshot.tests.length} active` : 'Register a kit and follow your sample';
+  // Same menu, labels and order as the website's account sidebar (ACCOUNT_GROUPS).
   return (
     <View style={{ gap: 18 }}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Profile" onPress={() => router.push('/profile')}
+        style={({ pressed }) => [a.who, { backgroundColor: colors.surface, borderColor: colors.border }, pressed && { opacity: 0.85 }]}>
+        <UserAvatar size={56} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Txt variant="title" numberOfLines={1}>{profile.fullName || 'Welcome'}</Txt>
+          <Txt variant="caption" tone="muted" numberOfLines={1}>{session.email}</Txt>
+        </View>
+        <Txt variant="label" tone="secondary">Edit</Txt>
+      </Pressable>
       <Group title="Your updates">
         {updates.length ? updates.map((x) => <UpdateCard key={x.id} update={x} />) : (
           <Txt tone="muted">No updates right now. Orders, kits and reports will show here.</Txt>
@@ -81,20 +96,27 @@ export function AccountContent() {
         {items ? <Row title="Finish your order" detail={`${items} ${items === 1 ? 'item' : 'items'} in your cart`} href="/cart" /> : null}
       </Group>
       <Group title="Your care">
-        <Row title="Orders & deliveries" detail="Order history and tracking" href="/orders" testID="account-orders" />
+        <Row title="Orders & deliveries" detail="On the way, past orders and returns" href="/orders" testID="account-orders" />
         <Row title="Kits & samples" detail={kitsDetail} href="/account-tests" testID="account-kits" />
         <Row title="Reports" detail="Reviewed reports, once released" href="/reports" testID="account-reports" />
         <Row title="Progress & retests" detail="Your check-ins over time" href="/progress" testID="account-progress" />
+        <Row title="Daily log" detail="How you feel today" href="/log" testID="account-log" />
       </Group>
       <Group title="Your account">
-        <Row title="Profile" detail={session.email ?? undefined} href="/profile" testID="account-profile" />
+        <Row title="Profile" detail="Picture, details and saved addresses" href="/profile" testID="account-profile" />
         <Row title="Settings" detail="Theme and motion" href="/settings" testID="account-settings" />
-        <Row title="Help & information" detail="Chat with us, How it works, Science" href={{ pathname: '/help/[topic]', params: { topic: 'index' } }} testID="account-help" />
+        <Row title="Privacy & consent" detail="Who sees your reports and check-ins" href="/privacy" testID="account-privacy" />
+        <Row title="Help & Support" detail="Chat with us, FAQs, How it works" href={{ pathname: '/help/[topic]', params: { topic: 'support' } }} testID="account-help" />
       </Group>
+      <Button label="Sign out" kind="secondary" loading={busy} onPress={async () => {
+        setBusy(true);
+        try { await signOut(); router.replace('/'); } finally { setBusy(false); }
+      }} />
     </View>
   );
 }
 
 const a = StyleSheet.create({
+  who: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 18, borderWidth: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1 },
 });

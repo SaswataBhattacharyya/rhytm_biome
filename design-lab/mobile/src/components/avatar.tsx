@@ -1,5 +1,5 @@
 /** Avatar presets (shared list) drawn with react-native-svg, and the account avatar. */
-import { Text, View } from 'react-native';
+import { Image, Text, View } from 'react-native';
 import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
 import { AVATAR_PRESETS, accountInitials } from '@rb-lab/shared';
 import { useDaily } from '../data/DailyProvider';
@@ -30,8 +30,8 @@ export function UserAvatar({ size = 44 }: { size?: number }) {
   const profile = useProfile(session.status === 'signedIn' ? session.userId : null);
   return (
     <View style={{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center',
-      borderWidth: profile.avatar ? 0 : 1.5, borderColor: colors.textSecondary, backgroundColor: colors.surfaceRaised }}>
-      {profile.avatar ? <PresetArt id={profile.avatar} size={size} /> : (
+      borderWidth: profile.avatar || profile.photo ? 0 : 1.5, borderColor: colors.textSecondary, backgroundColor: colors.surfaceRaised }}>
+      {profile.photo ? <Image source={{ uri: profile.photo }} style={{ width: size, height: size }} accessibilityIgnoresInvertColors /> : profile.avatar ? <PresetArt id={profile.avatar} size={size} /> : (
         <Text maxFontSizeMultiplier={1.3} style={{ fontFamily: F.semibold, fontSize: size * 0.32, color: colors.text }}>{accountInitials(session.email)}</Text>
       )}
     </View>

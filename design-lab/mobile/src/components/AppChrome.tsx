@@ -1,11 +1,10 @@
 /**
  * Relay 31 · side drawer and support sheet, drawn once above every screen.
  *
- * Drawer (top-left Menu on the four root tabs): Profile and Settings (the same
- * routes as Account), Sign in for guests, and Help & information — Chat with
- * us, How it works, Science, Microbe glossary, About Rhythm Biome and FAQs &
- * Support. Close, the backdrop or Android Back returns to the same tab and
- * scroll position, and focus goes back to Menu.
+ * Drawer (Menu, top right as on the website): your picture and name, then the
+ * website's groups in the same order: Shop, Learn (with Chat with us), Your
+ * account and Display. Close, the backdrop or Android Back returns to the same
+ * tab and scroll position, and focus goes back to Menu.
  *
  * Support sheet (Chat with us): the website's panel treatment and logo motif —
  * dots turn +120° and arcs −120° once on open, the same turn reversed on close
@@ -14,12 +13,16 @@
  * report detail; **FAQs & Support** is always available and is the only route
  * when the number is unset or WhatsApp can't open.
  */
-import { router, type Href } from 'expo-router';
+import { router, useSegments, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Linking, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { cartCount } from '@rb-lab/shared';
+import { useCart } from '../data/CartProvider';
 import { useDaily } from '../data/DailyProvider';
+import { useProfile } from '../data/previewStores';
+import { UserAvatar } from './avatar';
 import { useChrome, whatsAppUrl } from '../navigation/chrome';
 import { useAppTheme } from '../theme/ThemeProvider';
 import { BrandIcon } from './BrandIcon';
@@ -61,18 +64,21 @@ export function MenuDrawer() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const panelW = Math.min(340, Math.round(width * 0.86));
-  const x = useRef(new Animated.Value(-panelW)).current;
+  const x = useRef(new Animated.Value(panelW)).current;
   const [shown, setShown] = useState(false);
   const signedIn = session.status === 'signedIn';
+  const profile = useProfile(signedIn ? session.userId : null);
+  const { state: cartState } = useCart();
+  const count = signedIn ? cartCount(cartState?.cart ?? null) : 0;
 
   useEffect(() => {
     if (drawer) {
       setShown(true);
-      x.setValue(motionOff ? 0 : -panelW);
+      x.setValue(motionOff ? 0 : panelW);
       if (!motionOff) Animated.timing(x, { toValue: 0, duration: SLIDE_MS, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
     } else if (shown) {
       if (motionOff) setShown(false);
-      else Animated.timing(x, { toValue: -panelW, duration: 160, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(() => setShown(false));
+      else Animated.timing(x, { toValue: panelW, duration: 160, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(() => setShown(false));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [drawer]);
@@ -92,26 +98,41 @@ export function MenuDrawer() {
           <CloseButton onPress={closeDrawer} label="Close menu" />
         </View>
         <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 16 }}>
+          {/* Same groups and order as the website menu (shared MENU_DESTINATIONS). */}
+          {signedIn ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="Your account" onPress={() => go('/account')}
+              style={({ pressed }) => [c.who, { backgroundColor: colors.scene }, pressed && { opacity: 0.8 }]}>
+              <UserAvatar size={44} />
+              <View style={{ flex: 1 }}>
+                <Txt variant="bodyStrong" numberOfLines={1}>{profile.fullName || 'Your account'}</Txt>
+                <Txt variant="caption" tone="muted" numberOfLines={1}>{session.email}</Txt>
+              </View>
+            </Pressable>
+          ) : null}
+          <Txt variant="caption" tone="muted" style={c.groupTitle} accessibilityRole="header">Shop</Txt>
+          <DrawerRow title="Our Solutions" onPress={() => go('/solutions')} testID="drawer-solutions" />
+          <DrawerRow title="Wellness programs" onPress={() => go('/solutions')} />
+          <DrawerRow title="Marketplace" onPress={() => go('/marketplace')} testID="drawer-marketplace" />
+          <DrawerRow title={count ? `Cart (${count})` : 'Cart'} onPress={() => go('/cart')} testID="drawer-cart" />
+          <Txt variant="caption" tone="muted" style={c.groupTitle} accessibilityRole="header">Learn</Txt>
+          <DrawerRow title="How it works" onPress={() => go({ pathname: '/help/[topic]', params: { topic: 'how-it-works' } })} testID="drawer-how" />
+          <DrawerRow title="About us" onPress={() => go({ pathname: '/help/[topic]', params: { topic: 'about' } })} />
+          <DrawerRow title="Science" onPress={() => go({ pathname: '/help/[topic]', params: { topic: 'science' } })} />
+          <DrawerRow title="FAQs & Support" onPress={() => go({ pathname: '/help/[topic]', params: { topic: 'support' } })} />
+          <DrawerRow title="Chat with us" onPress={() => { closeDrawer(); setTimeout(() => openSupport(), motionOff ? 0 : 180); }} testID="drawer-chat" />
+          <Txt variant="caption" tone="muted" style={c.groupTitle} accessibilityRole="header">Your account</Txt>
           {signedIn ? (
             <>
-              <Txt variant="caption" tone="muted" style={c.groupTitle} accessibilityRole="header">Your account</Txt>
-              <DrawerRow title="Profile" detail={session.email ?? undefined} onPress={() => go('/profile')} testID="drawer-profile" />
-              <DrawerRow title="Settings" detail="Theme and motion" onPress={() => go('/settings')} testID="drawer-settings" />
+              <DrawerRow title="Dashboard" onPress={() => go('/account')} testID="drawer-dashboard" />
+              <DrawerRow title="Your orders" onPress={() => go('/orders')} />
+              <DrawerRow title="Progress" onPress={() => go('/progress')} />
+              <DrawerRow title="Daily log" onPress={() => go('/log')} />
             </>
           ) : (
-            <>
-              <Txt variant="caption" tone="muted" style={c.groupTitle} accessibilityRole="header">Your account</Txt>
-              <DrawerRow title="Sign in" detail="Orders, kits, reports and check-ins" onPress={() => go({ pathname: '/sign-in', params: { next: '/account' } })} testID="drawer-sign-in" />
-              <DrawerRow title="Settings" detail="Theme and motion" onPress={() => go('/settings')} testID="drawer-settings" />
-            </>
+            <DrawerRow title="Sign in" onPress={() => go({ pathname: '/sign-in', params: { next: '/account' } })} testID="drawer-sign-in" />
           )}
-          <Txt variant="caption" tone="muted" style={c.groupTitle} accessibilityRole="header">Help & information</Txt>
-          <DrawerRow title="Chat with us" onPress={() => { closeDrawer(); setTimeout(() => openSupport(), motionOff ? 0 : 180); }} testID="drawer-chat" />
-          <DrawerRow title="How it works" detail="Steps and video guides" onPress={() => go({ pathname: '/help/[topic]', params: { topic: 'how-it-works' } })} testID="drawer-how" />
-          <DrawerRow title="Science" onPress={() => go({ pathname: '/help/[topic]', params: { topic: 'science' } })} />
-          <DrawerRow title="Microbe glossary" onPress={() => go({ pathname: '/help/[topic]', params: { topic: 'microbes' } })} />
-          <DrawerRow title="About Rhythm Biome" onPress={() => go({ pathname: '/help/[topic]', params: { topic: 'about' } })} />
-          <DrawerRow title="FAQs & Support" onPress={() => go({ pathname: '/help/[topic]', params: { topic: 'support' } })} />
+          <Txt variant="caption" tone="muted" style={c.groupTitle} accessibilityRole="header">Display</Txt>
+          <DrawerRow title="Theme and motion" onPress={() => go('/settings')} testID="drawer-settings" />
         </ScrollView>
       </Animated.View>
     </Modal>
@@ -183,24 +204,46 @@ export function SupportSheet() {
   );
 }
 
-/** Small official-mark launcher for Our Solutions and Marketplace, clear of the tab bar. */
+/**
+ * Floating Chat with us button, as on the website: the official mark in a
+ * round button at the bottom right of storefront and help screens, clear of
+ * the tab bar. Hidden on account, cart, order, sign-in and kit-finder
+ * screens, which have their own help (the website hides it on the same ones).
+ */
+const CHAT_HIDDEN = new Set(['account', 'log', 'profile', 'settings', 'privacy', 'orders', 'cart', 'checkout', 'sign-in', 'kit-finder', 'reports', 'progress', 'account-tests', 'account-test-preview', 'care']);
+
 export function ChatLauncher() {
-  const { colors, theme } = useAppTheme();
-  const { openSupport, support } = useChrome();
+  const { colors, theme, motionOff } = useAppTheme();
+  const { openSupport, support, drawer } = useChrome();
+  const segments = useSegments() as string[];
+  const insets = useSafeAreaInsets();
   const ref = useRef<View>(null);
+  const pop = useRef(new Animated.Value(0)).current;
+  const inTabs = segments[0] === '(tabs)';
+  const page = (inTabs ? segments[1] : segments[0]) ?? 'index';
+  const hidden = CHAT_HIDDEN.has(page) || support || drawer;
+  useEffect(() => {
+    if (hidden) { pop.setValue(0); return; }
+    if (motionOff) { pop.setValue(1); return; }
+    Animated.spring(pop, { toValue: 1, friction: 6, tension: 90, useNativeDriver: true }).start();
+  }, [hidden, motionOff, pop]);
+  if (hidden) return null;
   return (
-    <Pressable ref={ref} accessibilityRole="button" accessibilityLabel="Chat with us" accessibilityState={{ expanded: support }}
-      onPress={() => openSupport(ref)} testID="chat-launcher"
-      style={({ pressed }) => [c.launcher, { backgroundColor: colors.surface, borderColor: colors.border }, pressed && { transform: [{ scale: 0.97 }] }]}>
-      <BrandIcon name="master" color={theme === 'dark' ? '#b87333' : '#94592a'} size={22} />
-      <Txt variant="label" style={{ fontSize: 13, lineHeight: 18 }}>Chat</Txt>
-    </Pressable>
+    <Animated.View pointerEvents="box-none"
+      style={[c.launcherWrap, { bottom: insets.bottom + (inTabs ? 76 : 18), opacity: pop, transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }]}>
+      <Pressable ref={ref} accessibilityRole="button" accessibilityLabel="Chat with us" accessibilityState={{ expanded: support }}
+        onPress={() => openSupport(ref)} testID="chat-launcher" hitSlop={4}
+        style={({ pressed }) => [c.launcher, { backgroundColor: colors.surface, borderColor: colors.border }, pressed && { transform: [{ scale: 0.95 }] }]}>
+        <BrandIcon name="master" color={theme === 'dark' ? '#b87333' : '#94592a'} size={30} />
+      </Pressable>
+    </Animated.View>
   );
 }
 
 const c = StyleSheet.create({
   scrim: { backgroundColor: 'rgba(15, 20, 24, 0.42)' },
-  drawer: { position: 'absolute', top: 0, bottom: 0, left: 0, borderTopRightRadius: 24, borderBottomRightRadius: 24 },
+  drawer: { position: 'absolute', top: 0, bottom: 0, right: 0, borderTopLeftRadius: 24, borderBottomLeftRadius: 24 },
+  who: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, marginTop: 6 },
   drawerHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 18, paddingRight: 6, minHeight: 56 },
   groupTitle: { marginTop: 18, marginBottom: 2, fontSize: 13, textTransform: 'uppercase', letterSpacing: 0.6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth },
@@ -210,9 +253,9 @@ const c = StyleSheet.create({
     borderTopLeftRadius: 24, borderTopRightRadius: 8, borderBottomLeftRadius: 24, borderBottomRightRadius: 24,
   },
   sheetHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  launcherWrap: { position: 'absolute', right: 16 },
   launcher: {
-    position: 'absolute', right: 16, bottom: 14, flexDirection: 'row', alignItems: 'center', gap: 6,
-    minHeight: 48, paddingLeft: 12, paddingRight: 14, borderRadius: 999, borderWidth: 1,
-    shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 3,
+    width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', borderWidth: 1,
+    shadowColor: '#000', shadowOpacity: 0.14, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 5,
   },
 });

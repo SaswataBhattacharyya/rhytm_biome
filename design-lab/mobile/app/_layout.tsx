@@ -6,7 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, Platform, Pressable, StyleSheet, View, useColorScheme } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { MenuDrawer, SupportSheet } from '../src/components/AppChrome';
+import { ChatLauncher, MenuDrawer, SupportSheet } from '../src/components/AppChrome';
 import { LaunchSplash } from '../src/components/LaunchSplash';
 import { Txt } from '../src/components/ui';
 import { CartProvider } from '../src/data/CartProvider';
@@ -117,6 +117,16 @@ function Navigation() {
         <Stack.Screen name="explore" options={{ headerShown: false, animation: 'none' }} />
         <Stack.Screen name="help/[topic]" options={{ headerShown: false }} />
         <Stack.Screen name="care/[id]" options={{ headerShown: false }} />
+        <Stack.Screen
+          name="privacy"
+          options={{
+            headerShown: true,
+            title: 'Privacy & consent',
+            headerTitleStyle: { fontFamily: F.semibold },
+            headerStyle: { backgroundColor: colors.surface },
+            headerTintColor: colors.text,
+          }}
+        />
         <Stack.Screen
           name="profile"
           options={{
@@ -241,6 +251,7 @@ function Navigation() {
           }}
         />
       </Stack>
+      <ChatLauncher />
       <MenuDrawer />
       <SupportSheet />
         </View>}

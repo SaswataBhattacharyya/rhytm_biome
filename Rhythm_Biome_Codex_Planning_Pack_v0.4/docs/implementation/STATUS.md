@@ -514,3 +514,10 @@ Measured:
 - Android release APK on emulator-5554, checked by hand: Shop filters fit; profile save; State picker selects in one tap; address saved with the profile phone; after an app restart the cart fills the address and phone; WELCOME10 → ₹2,348; test payment success → "Order placed" RB-xxxxxxxx.
 
 Not done: the production Vercel deploy of this round was blocked by the session's permission check and is waiting on the owner.
+
+## Round E (2026-12-10) — website kit finder; app chat, account, header and menu parity
+
+- Implemented (web): Home "Find where to start" gains a "Not sure where to start?" card that drops in and bounces when scrolled into view (off with reduced motion / paused motion). "Find my kit" opens a dialog running the shared KIT_FINDER_V0 flow (intro → questions → safety → result) with placeholder SVG doodles per question that change on each option pick, and slide transitions between questions. Result links to the journey/product with its card photo.
+- Implemented (app): floating Chat with us button (logo, bottom right, above the tab bar) on the same kinds of screens as the website, opening the support sheet; header now logo · cart · profile picture or Sign in · menu (right); menu slides from the right with the website's groups (Shop, Learn incl. Chat with us, Your account, Display) and a signed-in picture/name row; Account tab uses the website's menu (Your care: Orders & deliveries, Kits & samples, Reports, Progress & retests, Daily log; Your account: Profile, Settings, Privacy & consent, Help & Support; Sign out); new Privacy & consent screen; profile photo upload via expo-image-picker (square crop, stored locally as a preview), with avatars as the alternative.
+- Measured: web tsc pass; local Playwright kit-finder run at 1280 and 390 wide reached the result with no page errors. App tsc pass; release APK on emulator: header, menu (signed out and in), chat sheet, account list, privacy screen, photo pick → crop → saved and shown in header/menu/account.
+- Placeholder: the doodles are interim art to be replaced with the owner's hand-drawn illustrations.

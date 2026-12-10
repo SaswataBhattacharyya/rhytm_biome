@@ -17,8 +17,10 @@ export interface ProfileDetails {
   state: string;
   city: string;
   avatar: string | null;
+  /** Uploaded photo as a data URI (preview only; the API stores it later). */
+  photo: string | null;
 }
-export const EMPTY_PROFILE: ProfileDetails = { fullName: '', phone: '', dob: '', gender: '', country: 'India', state: '', city: '', avatar: null };
+export const EMPTY_PROFILE: ProfileDetails = { fullName: '', phone: '', dob: '', gender: '', country: 'India', state: '', city: '', avatar: null, photo: null };
 
 const PROFILE = (u: string) => `rb-preview-profile:${u}`;
 const ADDRESSES = (u: string) => `rb-preview-addresses:${u}`;
