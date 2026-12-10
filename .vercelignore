@@ -1,0 +1,16 @@
+# Upload only the website and the shared package it builds from.
+/*
+!/design-lab
+/design-lab/*
+!/design-lab/package.json
+!/design-lab/package-lock.json
+!/design-lab/web
+!/design-lab/shared
+!/.vercelignore
+!/packages
+/packages/*
+!/packages/api-client
+**/node_modules
+**/.next
+**/*.tsbuildinfo
+.env*
