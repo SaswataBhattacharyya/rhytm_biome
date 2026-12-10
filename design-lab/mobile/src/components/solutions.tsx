@@ -45,7 +45,7 @@ export function updateHref(target: UpdateTarget): Href {
     case 'report':
       return { pathname: '/reports/[id]', params: { id: target.reportId, participant: target.participant } };
     default:
-      return '/checkout';
+      return '/cart';
   }
 }
 

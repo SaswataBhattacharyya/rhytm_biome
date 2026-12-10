@@ -26,7 +26,6 @@ export const ACCOUNT_GROUPS = [
     key: 'account', title: 'Your account', links: [
       { href: '/account/profile', label: 'Profile' },
       { href: '/account/settings', label: 'Settings' },
-      { href: '/account/addresses', label: 'Saved addresses' },
       { href: '/account/privacy', label: 'Privacy & consent' },
       { href: '/account/help', label: 'Help & Support' },
     ],

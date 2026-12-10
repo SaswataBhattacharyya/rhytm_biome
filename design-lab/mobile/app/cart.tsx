@@ -1,15 +1,15 @@
 /**
- * Cart (Relay 09): one line per kit or selected size, quantity, remove,
- * estimated totals; stops at review. Opened from the header cart button and
- * from "View cart" after an add. Android Back returns to where you were.
+ * Cart and checkout on one screen (same as the website): delivery address,
+ * items, discount code, total incl. GST, terms and Pay. Opened from the
+ * header cart button and "View cart"; Android Back returns to where you were.
  */
-import { CartContent } from '../src/components/cart';
+import { CheckoutContent } from '../src/components/checkout';
 import { Screen } from '../src/components/ui';
 
 export default function CartScreen() {
   return (
     <Screen header={false} contentStyle={{ paddingTop: 16 }}>
-      <CartContent />
+      <CheckoutContent />
     </Screen>
   );
 }

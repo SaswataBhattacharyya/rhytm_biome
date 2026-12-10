@@ -15,7 +15,9 @@ import { DisplaySettings } from '../DisplaySettings';
 import { MicrobeLoading } from '../MicrobeLoading';
 import { useDailySession } from '../DailySession';
 import { useCart } from '../cart/CartProvider';
-import { SavedAddresses } from '../cart/CheckoutView';
+import { AddressBook } from './AddressBook';
+import { SearchSelect } from '../SearchSelect';
+import { IN_STATES, countryNames } from '../../lib/places';
 import { AccountLayout } from './AccountNav';
 import { AVATAR_PRESETS, PresetArt, UserAvatar, resizePhoto, useAvatar } from './Avatar';
 import { AccountSignIn } from './AccountDashboard';
@@ -66,8 +68,6 @@ function useApi() {
   };
 }
 
-const COUNTRIES = ['India', 'Bangladesh', 'Nepal', 'Sri Lanka', 'United Arab Emirates', 'United Kingdom', 'United States', 'Other'];
-const IN_STATES = ['Andaman and Nicobar Islands', 'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chandigarh', 'Chhattisgarh', 'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jammu and Kashmir', 'Jharkhand', 'Karnataka', 'Kerala', 'Ladakh', 'Lakshadweep', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Puducherry', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal'];
 const IN_MOBILE = /^(\+91[\s-]?)?[6-9]\d{9}$/;
 const INTL_PHONE = /^\+?[\d\s-]{8,16}$/;
 
@@ -165,45 +165,40 @@ function Profile() {
   };
   return (
     <section className="dashboard-group account-section" aria-labelledby="profile-title">
-      <h2 id="profile-title">Profile</h2>
+      <h2 id="profile-title" className="sr-only">Profile</h2>
       <AvatarPicker />
+      <h3 className="settings-h3">Personal details</h3>
       <form className="daily-form profile-form" onSubmit={submit} noValidate>
         <div className="profile-grid">
           <label className="daily-field">Full name<input autoComplete="name" maxLength={100} {...field('fullName')} />{err('fullName')}</label>
           <label className="daily-field">Email<input value={daily?.state.email ?? ''} readOnly aria-readonly="true" /><span className="field-hint">Your sign-in email. Change it from Settings → Security.</span></label>
           <label className="daily-field">Mobile number<input type="tel" autoComplete="tel" inputMode="tel" placeholder={p.country === 'India' ? '+91 98765 43210' : '+44 7700 900123'} maxLength={18} {...field('phone')} />{err('phone')}<span className="field-hint">Used for delivery and order updates.</span></label>
           <label className="daily-field">Date of birth<input type="date" autoComplete="bday" {...field('dob')} />{err('dob')}</label>
-          <label className="daily-field">Gender (optional)
-            <select {...field('gender')}>
-              <option value="">Select</option>
-              <option value="female">Female</option>
-              <option value="male">Male</option>
-              <option value="non-binary">Non-binary</option>
-              <option value="prefer-not">Prefer not to say</option>
-            </select>
-          </label>
-          <label className="daily-field">Country
-            <select autoComplete="country-name" {...field('country')}>
-              {COUNTRIES.map((c) => <option key={c}>{c}</option>)}
-            </select>
-          </label>
-          <label className="daily-field">State
+          <div className="daily-field">Country
+            <SearchSelect label="Country" value={p.country} options={countryNames()} autoComplete="country-name"
+              onChange={(v) => setP((cur) => ({ ...cur, country: v, state: v === cur.country ? cur.state : '' }))} />
+          </div>
+          <div className="daily-field">State
             {p.country === 'India' ? (
-              <select autoComplete="address-level1" {...field('state')}>
-                <option value="">Select a state</option>
-                {IN_STATES.map((st) => <option key={st}>{st}</option>)}
-              </select>
-            ) : <input autoComplete="address-level1" maxLength={80} {...field('state')} />}
-          </label>
+              <SearchSelect label="State" value={p.state} options={IN_STATES} placeholder="Choose a state" onChange={(v) => setP((cur) => ({ ...cur, state: v }))} />
+            ) : <input aria-label="State or region" autoComplete="address-level1" maxLength={80} {...field('state')} />}
+          </div>
           <label className="daily-field">City<input autoComplete="address-level2" maxLength={80} {...field('city')} /></label>
+          <div className="daily-field profile-gender">Gender (optional)
+            <div className="choice-chips" role="radiogroup" aria-label="Gender">
+              {([['female', 'Female'], ['male', 'Male'], ['non-binary', 'Non-binary'], ['prefer-not', 'Prefer not to say']] as const).map(([v, l]) => (
+                <button key={v} type="button" role="radio" aria-checked={p.gender === v} className="choice-chip"
+                  onClick={() => setP((cur) => ({ ...cur, gender: cur.gender === v ? '' : v }))}>{l}</button>
+              ))}
+            </div>
+          </div>
         </div>
         <div className="admin-actions">
-          <button type="submit" className="btn btn-primary">Save profile</button>
-          <Link href="/account/addresses" className="btn btn-secondary">Manage delivery addresses</Link>
+          <button type="submit" className="btn btn-primary">Save details</button>
         </div>
         {message ? <p role="status">{message}</p> : null}
-        {!api.connected ? <p className="cart-hint">Preview · your profile is saved in this browser only.</p> : null}
       </form>
+      <ProfileAddresses />
     </section>
   );
 }
@@ -306,15 +301,19 @@ function Settings() {
   );
 }
 
-function Addresses() {
+function ProfileAddresses() {
   const { checkout, checkoutState } = useCart();
   return (
-    <section className="dashboard-group account-section" aria-labelledby="addresses-title">
-      <h2 id="addresses-title">Saved addresses</h2>
-      <p>Where we deliver your kits. You can pick any of these at checkout.</p>
-      {checkout?.backend.addresses && checkoutState ? <SavedAddresses st={checkoutState} /> : <p className="cart-hint">Saved addresses aren’t available right now.</p>}
-    </section>
+    <div className="profile-addresses" id="addresses" aria-labelledby="addresses-title">
+      <h3 id="addresses-title" className="settings-h3">Delivery addresses</h3>
+      <p className="field-hint">Your saved addresses are filled in for you in the cart.</p>
+      {checkout?.backend.addresses && checkoutState ? <AddressBook st={checkoutState} /> : <p className="cart-hint">Saved addresses aren’t available right now.</p>}
+    </div>
   );
+}
+
+function Addresses() {
+  return <Profile />;
 }
 
 function Privacy() {

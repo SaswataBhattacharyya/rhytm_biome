@@ -1,23 +1,36 @@
 /**
- * Profile (Relay 31). The same route from the drawer and Account → Profile.
- * Shows the signed-in identity, the profile timezone used for check-in dates
- * and the daily-logging consent, with sign-out. Display preferences live in
- * Settings. Guests are sent to sign in and return here.
+ * Profile (same as the website's Account → Profile): avatar, personal
+ * details with searchable country and state, saved addresses as Home / Work /
+ * Other chips with + to add, check-in timezone, consent and sign-out.
+ * Guests are sent to sign in and return here.
  */
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { View } from 'react-native';
-import { accountInitials } from '@rb-lab/shared';
+import { useEffect, useState } from 'react';
+import { Pressable, ScrollView, View } from 'react-native';
+import { AVATAR_PRESETS, COUNTRY_NAMES, IN_STATES } from '@rb-lab/shared';
+import { AddressBook } from '../src/components/addressBook';
+import { PresetArt, UserAvatar } from '../src/components/avatar';
+import { ChoiceChips, Field, SearchPicker } from '../src/components/pickers';
 import { Banner, Button, Card, Screen, Txt } from '../src/components/ui';
+import { useCart } from '../src/data/CartProvider';
 import { useDaily } from '../src/data/DailyProvider';
+import { loadProfile, saveProfile, useProfile, type ProfileDetails } from '../src/data/previewStores';
 import { useAppTheme } from '../src/theme/ThemeProvider';
+
+const GENDERS = [['female', 'Female'], ['male', 'Male'], ['non-binary', 'Non-binary'], ['prefer-not', 'Prefer not to say']] as const;
 
 export default function Profile() {
   const daily = useDaily();
   const { colors } = useAppTheme();
+  const { checkoutState } = useCart();
   const { session, meta, queue, backend } = daily;
+  const userId = session.status === 'signedIn' ? session.userId : null;
+  const stored = useProfile(userId);
+  const [draft, setDraft] = useState<ProfileDetails>(stored);
+  const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
-  if (session.status !== 'signedIn') {
+  useEffect(() => { if (userId) setDraft(loadProfile(userId)); }, [userId, stored.fullName, stored.phone, stored.state]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (session.status !== 'signedIn' || !userId) {
     return (
       <Screen header={false} nativeHeader contentStyle={{ paddingTop: 16 }}>
         <Card>
@@ -27,29 +40,59 @@ export default function Profile() {
       </Screen>
     );
   }
+  const set = <K extends keyof ProfileDetails>(k: K, v: ProfileDetails[K]) => { setSaved(false); setDraft((d) => ({ ...d, [k]: v })); };
+  const india = draft.country === 'India';
   return (
     <Screen header={false} nativeHeader contentStyle={{ paddingTop: 16 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-        <View style={{ width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceRaised, borderWidth: 1.5, borderColor: colors.textSecondary }}>
-          <Txt variant="heading">{accountInitials(session.email)}</Txt>
-        </View>
+        <UserAvatar size={64} />
         <View style={{ flex: 1 }}>
-          <Txt variant="heading">{session.email}</Txt>
-          <Txt variant="caption" tone="muted">{backend.mode === 'connected' ? 'Synthetic pilot account' : 'Synthetic fixture account'}</Txt>
+          <Txt variant="heading">{stored.fullName || session.email}</Txt>
+          {stored.fullName ? <Txt variant="caption" tone="muted">{session.email}</Txt> : null}
         </View>
       </View>
       <Card>
-        <Txt variant="heading" accessibilityRole="header">Check-in dates</Txt>
+        <Txt variant="title" accessibilityRole="header">Choose an avatar</Txt>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+          {AVATAR_PRESETS.map((p) => {
+            const on = stored.avatar === p.id;
+            return (
+              <Pressable key={p.id} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={p.label}
+                onPress={() => saveProfile(userId, { ...loadProfile(userId), avatar: on ? null : p.id })}
+                style={{ width: 56, height: 56, borderRadius: 28, overflow: 'hidden', borderWidth: on ? 3 : 0, borderColor: colors.action }}>
+                <PresetArt id={p.id} size={56} />
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+        <Txt variant="caption" tone="muted">Tap again to go back to your initials.</Txt>
+      </Card>
+      <Card>
+        <Txt variant="title" accessibilityRole="header">Personal details</Txt>
+        <Field label="Full name" value={draft.fullName} onChange={(v) => set('fullName', v)} maxLength={100} autoComplete="name" />
+        <Field label="Mobile number" value={draft.phone} onChange={(v) => set('phone', v)} keyboardType="phone-pad" maxLength={18} autoComplete="tel" />
+        <Field label="Date of birth" value={draft.dob} onChange={(v) => set('dob', v)} maxLength={10} placeholder="YYYY-MM-DD" />
+        <ChoiceChips label="Gender" value={draft.gender} options={GENDERS} onChange={(v) => set('gender', v)} />
+        <SearchPicker label="Country" value={draft.country} options={COUNTRY_NAMES} onChange={(v) => { set('country', v); if (v !== 'India') set('state', ''); }} />
+        {india ? (
+          <SearchPicker label="State" value={draft.state} options={IN_STATES} onChange={(v) => set('state', v)} placeholder="Choose a state" />
+        ) : (
+          <Field label="State / region" value={draft.state} onChange={(v) => set('state', v)} maxLength={80} />
+        )}
+        <Field label="City" value={draft.city} onChange={(v) => set('city', v)} maxLength={80} />
+        <Button label="Save details" onPress={() => { saveProfile(userId, { ...draft, avatar: loadProfile(userId).avatar }); setSaved(true); }} />
+        {saved ? <Txt tone="success" accessibilityLiveRegion="polite">Saved. New addresses use this name and number.</Txt> : null}
+      </Card>
+      <Card>
+        <Txt variant="title" accessibilityRole="header">Saved addresses</Txt>
+        <Txt variant="caption" tone="muted">Your default address is filled in for you in the cart.</Txt>
+        {checkoutState ? <AddressBook st={checkoutState} /> : <Txt tone="muted">Addresses aren’t available right now.</Txt>}
+      </Card>
+      <Card>
+        <Txt variant="title" accessibilityRole="header">Check-ins and privacy</Txt>
         <Txt>{meta.timezone ? `Your check-ins use ${meta.timezone}.` : 'Your profile timezone hasn’t loaded yet.'}</Txt>
-      </Card>
-      <Card>
-        <Txt variant="heading" accessibilityRole="header">Privacy and consent</Txt>
-        <Txt>{meta.consent === 'granted' ? 'Synthetic daily logging is on.' : meta.consent === 'missing' ? 'Synthetic daily logging is off. Turn it on in Log.' : 'Daily logging consent is asked for in Log.'}</Txt>
-        <Txt variant="caption" tone="muted">Reports are shown only to the account that ordered the kit. Support chat never shares account or report details.</Txt>
-      </Card>
-      <Card>
-        <Txt variant="heading" accessibilityRole="header">Saved addresses</Txt>
-        <Txt tone="muted">Choose or add delivery addresses at checkout. The website’s Account → Saved addresses manages the same list.</Txt>
+        <Txt>{meta.consent === 'granted' ? 'Daily logging is on.' : 'Daily logging is off. Turn it on in Log.'}</Txt>
+        <Txt variant="caption" tone="muted">Reports are shown only to the account that ordered the kit. {backend.mode === 'connected' ? '' : 'This is a preview account.'}</Txt>
       </Card>
       {queue.length ? <Banner tone="warning" title="Check-ins waiting to sync" body="Signing out removes check-ins that haven’t synced from this phone." /> : null}
       <Button label="Sign out" kind="secondary" loading={busy} onPress={async () => {

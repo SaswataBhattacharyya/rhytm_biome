@@ -80,14 +80,23 @@ type Tile = {
 
 /** One horizontal filter row (All · Kits · Products · Combos). */
 export function MarketFilterRow({ value, onChange }: { value: MarketFilter; onChange: (f: MarketFilter) => void }) {
+  const { colors } = useAppTheme();
+  // Equal-width segments so all four always fit, even on small phones.
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }}
-      contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }} accessibilityRole="radiogroup" accessibilityLabel="Shop filter"
-      testID="market-filters">
-      {MARKET_FILTERS.map((f) => (
-        <Chip key={f.id} label={f.label} selected={value === f.id} onPress={() => onChange(f.id)} />
-      ))}
-    </ScrollView>
+    <View accessibilityRole="radiogroup" accessibilityLabel="Shop filter" testID="market-filters"
+      style={{ flexDirection: 'row', gap: 4, padding: 4, borderRadius: 999, borderWidth: 1.5, borderColor: colors.border }}>
+      {MARKET_FILTERS.map((f) => {
+        const on = value === f.id;
+        return (
+          <Pressable key={f.id} accessibilityRole="radio" accessibilityState={{ checked: on, selected: on }} accessibilityLabel={f.label}
+            onPress={() => onChange(f.id)}
+            style={({ pressed }) => ({ flex: 1, minHeight: 42, borderRadius: 999, alignItems: 'center', justifyContent: 'center',
+              backgroundColor: on ? colors.action : 'transparent', opacity: pressed ? 0.85 : 1 })}>
+            <Txt variant="label" numberOfLines={1} adjustsFontSizeToFit tone={on ? 'onAction' : 'secondary'}>{f.label}</Txt>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 

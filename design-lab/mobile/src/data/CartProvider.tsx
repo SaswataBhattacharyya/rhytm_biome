@@ -47,6 +47,7 @@ import {
 } from '@rb-lab/shared';
 import { dlog } from '@rb-lab/shared/src/debug/logger';
 import { useDaily } from './DailyProvider';
+import './previewStores';
 
 interface CartCtx {
   scalpReview: ScalpReview | null;

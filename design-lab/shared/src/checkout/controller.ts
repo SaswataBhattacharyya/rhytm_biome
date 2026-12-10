@@ -187,9 +187,10 @@ export class CheckoutController {
     this.bump({ ...IDLE_QUOTE, status: 'stale', message: 'The delivery address changed. Choose an address to see your total.' });
   }
 
-  openAddressEditor(original: Address | null = null, remove = false) {
+  /** `prefill` seeds a new address (e.g. name and phone from the profile). */
+  openAddressEditor(original: Address | null = null, remove = false, prefill: Partial<AddressInput> = {}) {
     if (this.st.addressEditor) return;
-    let draft = { ...EMPTY_ADDRESS };
+    let draft = { ...EMPTY_ADDRESS, ...prefill };
     if (original) {
       const { id: _id, revision: _revision, ...details } = original;
       draft = details;

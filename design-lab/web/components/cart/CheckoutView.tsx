@@ -12,12 +12,13 @@
  */
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ADDRESS_FIELDS, SAMPLE_DELIVERY_ADDRESS, formatINR, lineEstimate, spokenINR, type CheckoutState } from '@rb-lab/shared';
+import { SAMPLE_DELIVERY_ADDRESS, formatINR, lineEstimate, spokenINR, type CheckoutState } from '@rb-lab/shared';
 import { useDailySession } from '../DailySession';
 import { MicrobeLoading } from '../MicrobeLoading';
 import { OrderRecovery } from '../orders/OrderRecovery';
 import { useCart } from './CartProvider';
 import { CartNotices } from './CartView';
+import { AddressBook } from '../account/AddressBook';
 import { PAYMENT_MODE, payWithRazorpay } from '../../lib/payments';
 
 
@@ -169,7 +170,7 @@ function DeliveryStep({ st }: { st: CheckoutState }) {
         </span>
         <span className="address-action">{sampleSelected ? 'Selected' : 'Use this address'}</span>
       </button>}
-      {checkout?.backend.addresses ? <SavedAddresses st={st} inCheckout /> : null}
+      {checkout?.backend.addresses ? <AddressBook st={st} inCart /> : null}
       {checkout?.backend.addresses ? null : <form className="pin-form" onSubmit={submit} noValidate>
         <label htmlFor="pin">Delivery PIN code</label>
         <div className="pin-row">
@@ -219,84 +220,6 @@ function DeliveryStep({ st }: { st: CheckoutState }) {
           <p className="cart-hint">Select an address above to use this PIN.</p>
         ) : null}
       </div>
-    </div>
-  );
-}
-
-/** Relay 31: also used by Account → Saved addresses (same checkout address data). */
-export function SavedAddresses({ st, inCheckout = false }: { st: CheckoutState; inCheckout?: boolean }) {
-  const { checkout } = useCart();
-  useEffect(() => { void checkout?.loadAddresses(); }, [checkout]);
-  // At checkout: start with the first saved address, or open the form when there is none.
-  const ready = st.addressList === 'ready';
-  const count = st.addresses.length;
-  useEffect(() => {
-    if (!inCheckout || !ready || st.addressEditor) return;
-    if (!count) checkout?.openAddressEditor();
-    else if (!st.addressSelected) void checkout?.selectAddress(st.addresses[0]);
-  }, [inCheckout, ready, count]); // eslint-disable-line react-hooks/exhaustive-deps
-  const editor = st.addressEditor;
-  const sending = st.addressSave === 'sending';
-  const locked = sending || st.addressSave === 'unknown' || st.addressSave === 'stale';
-
-  return (
-    <div className="delivery" aria-label="Saved delivery addresses">
-      {inCheckout ? null : <strong>Saved addresses</strong>}
-      {st.addressList === 'loading' ? <MicrobeLoading>Loading saved addresses…</MicrobeLoading> : null}
-      {st.addressList === 'error' ? (
-        <div className="daily-banner" role="status">
-          <span>Couldn’t load your saved addresses.</span>
-          <button type="button" className="btn btn-secondary btn-small" onClick={() => void checkout?.loadAddresses()}>Retry</button>
-        </div>
-      ) : null}
-      {!editor && st.addressList === 'ready' ? (
-        <>
-          {st.addresses.map(address => (
-            <div key={address.id} className="address-item">
-              <button type="button" className="address-card" aria-pressed={st.addressId === address.id} onClick={() => void checkout?.selectAddress(address)}>
-                <span className="address-radio" aria-hidden="true" />
-                <span className="address-text">
-                  <span className="address-label">{address.label}</span>
-                  <span className="address-meta">{address.recipient_name} · {address.phone}</span>
-                  <span className="address-meta">{address.line1}{address.line2 ? `, ${address.line2}` : ''}{address.landmark ? `, near ${address.landmark}` : ''}, {address.city}, {address.state} {address.postal_code}</span>
-                </span>
-              </button>
-              <div className="address-item-actions">
-                <button type="button" className="link-button" aria-label={`Edit ${address.label}`} onClick={() => checkout?.openAddressEditor(address)}>Edit</button>
-                <button type="button" className="link-button" aria-label={`Remove ${address.label}`} onClick={() => checkout?.openAddressEditor(address, true)}>Remove</button>
-              </div>
-            </div>
-          ))}
-          <button type="button" className="btn btn-secondary address-add" onClick={() => checkout?.openAddressEditor()}>+ Add a new address</button>
-        </>
-      ) : null}
-      {editor ? (
-        <form className="delivery daily-form address-form" onSubmit={e => { e.preventDefault(); void checkout?.saveAddress(); }} noValidate>
-          <h3>{editor.remove ? 'Remove saved address?' : editor.original ? 'Edit address' : 'Add a new address'}</h3>
-          {editor.remove ? <p>{editor.original?.label} will be removed from your saved addresses.</p> : ADDRESS_FIELDS.map(field => (
-            <label key={field.name} className="daily-field">
-              {field.label}
-              <input
-                value={editor.draft[field.name] ?? ''}
-                maxLength={field.max}
-                inputMode={field.name === 'postal_code' ? 'numeric' : field.name === 'phone' ? 'tel' : undefined}
-                autoComplete="off"
-                onChange={e => checkout?.changeAddressField(field.name, e.target.value)}
-                readOnly={locked}
-              />
-            </label>
-          ))}
-          {st.addressMessage ? <p className="field-error" role="alert">{st.addressMessage}</p> : null}
-          <div className="cart-actions">
-            <button type="submit" className="btn btn-primary" disabled={sending || st.addressSave === 'stale' || st.addressList === 'loading'}>
-              {sending ? 'Saving…' : st.addressSave === 'unknown' ? 'Retry' : editor.remove ? 'Remove address' : 'Save address'}
-            </button>
-            <button type="button" className="btn btn-secondary" disabled={sending} onClick={() => checkout?.closeAddressEditor()}>
-              {st.addressSave === 'unknown' || st.addressSave === 'stale' ? 'Close' : 'Cancel'}
-            </button>
-          </div>
-        </form>
-      ) : null}
     </div>
   );
 }
