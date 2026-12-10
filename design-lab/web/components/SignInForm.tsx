@@ -210,7 +210,7 @@ export function SignInForm({ returnTo, startWith = 'signin' }: { returnTo: strin
         </Link>
         {backend.mode === 'fixture' ? (
           <p className="daily-muted">
-            Fixture preview accounts: {FIXTURE_ACCOUNTS.map((a) => a.email).join(' or ')} with the public placeholder password “fixture-preview”. They only unlock this in-memory preview.
+            Demo accounts: {FIXTURE_ACCOUNTS.map((a) => a.email).join(' or ')}, password “fixture-preview”. Everything you do here stays in this browser.
           </p>
         ) : (
           <p className="daily-muted">Use a synthetic pilot account. Your session is kept in this tab only; reloading signs you out.</p>

@@ -56,9 +56,9 @@ export interface PlacementState {
 type Listener = (s: PlacementState) => void;
 
 export const PLACE_MESSAGES = {
-  unknown: 'We didn’t hear back about your sandbox order. Check order status sends the same request again, so a second order is never created.',
+  unknown: 'We didn’t hear back about your order. Check order status sends the same request again, so a second order is never created.',
   sessionEnded: 'Your session ended before we heard back. Sign in again, then check order status. A second order is never created.',
-  restored: 'You started a sandbox order earlier and we didn’t confirm it. Check its status before placing another.',
+  restored: 'You started an order earlier and we didn’t confirm it. Check its status before placing another.',
   expired: 'The price expired before the order was placed, so no order was created. Refresh the price, then confirm again.',
   quoteGone: 'That price is no longer valid, so no order was created. Get a new price, then confirm again.',
   cartChanged: 'Your cart changed before the order was placed, so no order was created. Review your cart, get a new price and confirm again.',
@@ -129,7 +129,7 @@ export class OrderPlacement {
   /** Why the order can't be placed right now (null = allowed). */
   placeBlocker(now = Date.now()): string | null {
     if (!this.st.ready) return 'Checking for an earlier order attempt…';
-    if (this.st.status === 'sending') return 'Placing your sandbox order…';
+    if (this.st.status === 'sending') return 'Placing your order…';
     if (this.st.attempt) return 'Check the earlier order attempt first.';
     if (this.checkout.state.addressEditor) return 'Finish or close the address form first.';
     const q = this.checkout.state.quote;

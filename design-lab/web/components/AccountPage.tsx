@@ -6,7 +6,7 @@ import { SiteHeader } from './SiteHeader';
 /** Shared shell for account and sign-in pages. */
 export function AccountPage({
   eyebrow, title, lede, children, headerArt,
-  back = { href: '/account', label: 'Back to Dashboard' },
+  back = { href: '/account', label: 'Back to Overview' },
 }: {
   eyebrow?: string;
   title: string;

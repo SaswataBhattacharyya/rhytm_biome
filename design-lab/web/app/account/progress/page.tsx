@@ -6,12 +6,8 @@ export const metadata = { title: 'Your progress — Rhythm Biome' };
 
 export default function Page() {
   return (
-    <AccountPage
-      eyebrow="Your progress"
-      title="Your progress"
-      lede="How many days you checked in, for the dates you choose. Kept separate from lab measurements."
-    >
-      <AccountLayout>
+    <AccountPage title="Progress & retests">
+      <AccountLayout lede="How many days you checked in, for the dates you choose. Kept separate from lab measurements.">
       <ProgressView />
       </AccountLayout>
     </AccountPage>

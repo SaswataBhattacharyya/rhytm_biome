@@ -6,8 +6,8 @@ export const metadata = { title: 'Your orders — Rhythm Biome' };
 
 export default function Page() {
   return (
-    <AccountPage eyebrow="Your account" title="Your orders" lede="Track what’s on the way, see past orders and follow returns.">
-      <AccountLayout>
+    <AccountPage title="Orders & deliveries">
+      <AccountLayout lede="Track what’s on the way, see past orders and follow returns.">
         <OrdersView />
       </AccountLayout>
     </AccountPage>

@@ -12,8 +12,8 @@ export default async function Page({ params, searchParams }: {
   return (
     <AccountPage
       eyebrow="Your orders"
-      title={isPlaced ? 'Sandbox order placed' : 'Order details'}
-      lede={isPlaced ? 'Thanks — we recorded this test order. Keep the reference for your review notes.' : 'A sandbox test record from your account.'}
+      title={isPlaced ? 'Order placed' : 'Order details'}
+      lede={isPlaced ? 'Thank you! We’ll email you when it ships. (Demo: no real payment was taken and nothing ships.)' : undefined}
       back={from === 'tests' ? { href: '/account/tests', label: 'Back to Your tests' } : { href: '/orders', label: 'Back to Your orders' }}
     >
       <OrderDetailView id={id} placed={isPlaced} fromTests={from === 'tests'} />

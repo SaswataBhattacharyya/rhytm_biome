@@ -23,7 +23,7 @@ export function OrderDetailView({ id, placed = false, fromTests = false }: { id:
   const d = historyState?.details[id];
 
   useEffect(() => {
-    document.title = `${placed ? 'Sandbox order placed' : 'Order details'} — Rhythm Biome`;
+    document.title = `${placed ? 'Order placed' : 'Order details'} — Rhythm Biome`;
   }, [placed]);
   useEffect(() => {
     if (history && signedIn) void history.open(id);
@@ -80,7 +80,7 @@ export function OrderDetailView({ id, placed = false, fromTests = false }: { id:
       {placed ? (
         <div ref={confirmRef} tabIndex={-1} className="order-confirm" role="status">
           <p className="oc-title">
-            <span aria-hidden="true">✓ </span>Your sandbox order is recorded
+            <span aria-hidden="true">✓ </span>Your order is confirmed
           </p>
           <p>This is a test order. No money will be charged and no kit will ship.</p>
         </div>
@@ -126,7 +126,7 @@ export function OrderDetailView({ id, placed = false, fromTests = false }: { id:
       <p className="order-total">
         <span>Total</span> <strong aria-label={`Total ${spokenINR(o.total_paise)}`}>{formatINR(o.total_paise)}</strong>
       </p>
-      <p className="daily-muted">The total includes sandbox delivery. Amounts were fixed when the order was placed.</p>
+      <p className="daily-muted">Amounts were fixed when the order was placed. Prices include GST.</p>
       <div className="cart-actions">
         <Link href="/orders" className="btn btn-secondary">
           All your orders

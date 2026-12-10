@@ -9,8 +9,8 @@ export const metadata = { title: 'Your reports — Rhythm Biome' };
 /** Reports (Relay 31): released reports for this account from the shared care data; `?report=<id>` opens one. */
 export default function Page() {
   return (
-    <AccountPage title="Reports" lede="Your report appears here after your sample is analysed and the results are reviewed and released.">
-      <AccountLayout>
+    <AccountPage title="Reports">
+      <AccountLayout lede="Your report appears here after your sample is analysed and the results are reviewed and released.">
       <Suspense fallback={null}><ReleasedReports /></Suspense>
       <section className="dashboard-group account-status" aria-labelledby="report-status">
         <h2 id="report-status">Explore a sample report</h2>

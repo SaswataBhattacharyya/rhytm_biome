@@ -8,7 +8,7 @@
  * plainly what is saved only in this browser.
  */
 import Link from 'next/link';
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { DEFAULT_SETTINGS, EMPTY_PROFILE, loadProfile, loadSettings, saveProfile, saveSettings, type PreviewSettings, type ProfileDetails } from '../../lib/previewStores';
 import { FAQ_TOPICS, guideHref, supportWhatsAppUrl } from '@rb-lab/shared';
 import { DisplaySettings } from '../DisplaySettings';
@@ -17,6 +17,7 @@ import { useDailySession } from '../DailySession';
 import { useCart } from '../cart/CartProvider';
 import { SavedAddresses } from '../cart/CheckoutView';
 import { AccountLayout } from './AccountNav';
+import { AVATAR_PRESETS, PresetArt, UserAvatar, resizePhoto, useAvatar } from './Avatar';
 import { AccountSignIn } from './AccountDashboard';
 
 export type AccountSectionKey = 'profile' | 'settings' | 'addresses' | 'privacy' | 'help';
@@ -84,6 +85,47 @@ function validateProfile(p: ProfileDetails): Partial<Record<keyof ProfileDetails
   return e;
 }
 
+function AvatarPicker() {
+  const [choice, setChoice] = useAvatar();
+  const [note, setNote] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  return (
+    <div className="avatar-picker" role="group" aria-labelledby="avatar-title">
+      <div className="avatar-current">
+        <UserAvatar size={72} />
+        <div>
+          <h3 id="avatar-title" className="settings-h3">Profile picture</h3>
+          <p className="field-hint">Shown at the top of every page when you’re signed in.</p>
+          <div className="avatar-actions">
+            <button type="button" className="btn btn-secondary btn-small" onClick={() => fileRef.current?.click()}>Upload a photo</button>
+            {choice ? <button type="button" className="btn btn-quiet btn-small" onClick={() => { setChoice(null); setNote('Picture removed.'); }}>Remove</button> : null}
+          </div>
+          <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={async (e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (!file) return;
+            try { setChoice({ kind: 'photo', dataUrl: await resizePhoto(file) }); setNote('Photo saved.'); }
+            catch (error) { setNote(error instanceof Error ? error.message : 'That photo couldn’t be used.'); }
+          }} />
+        </div>
+      </div>
+      <p className="avatar-or">Or choose an avatar</p>
+      <div className="avatar-grid">
+        {AVATAR_PRESETS.map((preset) => {
+          const on = choice?.kind === 'preset' && choice.id === preset.id;
+          return (
+            <button key={preset.id} type="button" className="avatar-option" aria-pressed={on} aria-label={preset.label}
+              onClick={() => { setChoice({ kind: 'preset', id: preset.id }); setNote(`${preset.label} chosen.`); }}>
+              <PresetArt id={preset.id} />
+            </button>
+          );
+        })}
+      </div>
+      <p className="settings-status" role="status">{note ?? ''}</p>
+    </div>
+  );
+}
+
 function Profile() {
   const daily = useDailySession();
   const api = useApi();
@@ -124,6 +166,7 @@ function Profile() {
   return (
     <section className="dashboard-group account-section" aria-labelledby="profile-title">
       <h2 id="profile-title">Profile</h2>
+      <AvatarPicker />
       <form className="daily-form profile-form" onSubmit={submit} noValidate>
         <div className="profile-grid">
           <label className="daily-field">Full name<input autoComplete="name" maxLength={100} {...field('fullName')} />{err('fullName')}</label>
@@ -269,9 +312,7 @@ function Addresses() {
     <section className="dashboard-group account-section" aria-labelledby="addresses-title">
       <h2 id="addresses-title">Saved addresses</h2>
       <p>Where we deliver your kits. You can pick any of these at checkout.</p>
-      {checkout?.backend.addresses && checkoutState ? <SavedAddresses st={checkoutState} /> : (
-        <p className="cart-hint">Fixture preview · checkout uses the sample delivery address. Saved addresses are managed here in the connected pilot.</p>
-      )}
+      {checkout?.backend.addresses && checkoutState ? <SavedAddresses st={checkoutState} /> : <p className="cart-hint">Saved addresses aren’t available right now.</p>}
     </section>
   );
 }

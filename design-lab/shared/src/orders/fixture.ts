@@ -167,11 +167,12 @@ export function createFixtureOrders(opts: { cart: CartFixture; checkout: Checkou
       });
       const order: Order = {
         id,
-        order_number: 'SB-' + id.toUpperCase(),
+        // Short, readable reference; the preview only places an order after its test payment.
+        order_number: 'RB-' + id.replace(/[^0-9a-f]/gi, '').slice(-8).toUpperCase(),
         created_at: new Date().toISOString(),
         total_paise: quote.total_paise,
         currency: quote.currency,
-        payment_state: 'pending',
+        payment_state: 'paid',
         fulfillment_state: 'sandbox_only',
         revision: 1,
         items,

@@ -10,8 +10,8 @@ export const metadata = { title: 'Kits & samples — Rhythm Biome' };
 export default async function Page({ searchParams }: { searchParams: Promise<{ reviewer?: string }> }) {
   const reviewer = (await searchParams).reviewer === '1' && process.env.NEXT_PUBLIC_RB_CATALOG_SOURCE !== 'api';
   return (
-    <AccountPage title="Kits & samples" lede="Register a kit, follow your sample and find the kits you’ve ordered.">
-      <AccountLayout>
+    <AccountPage title="Kits & samples">
+      <AccountLayout lede="Register a kit, follow your sample and find the kits you’ve ordered.">
       <CareTestList />
       <OrdersView kitsOnly />
       {reviewer && (

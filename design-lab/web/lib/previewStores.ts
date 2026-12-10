@@ -72,3 +72,17 @@ export const loadSettings = (userId: string): PreviewSettings => {
   return { ...DEFAULT_SETTINGS, ...s, notify: { ...DEFAULT_SETTINGS.notify, ...s.notify }, channels: { ...DEFAULT_SETTINGS.channels, ...s.channels } };
 };
 export const saveSettings = (userId: string, s: PreviewSettings) => write(settingsKey(userId), s);
+
+// ------------------------------------------------------------ avatar
+
+/** A chosen preset or an uploaded photo (resized in the browser to 192px). */
+export type AvatarChoice = { kind: 'preset'; id: string } | { kind: 'photo'; dataUrl: string } | null;
+const avatarKey = (userId: string) => `rb-preview-avatar:${userId}`;
+export const AVATAR_EVENT = 'rb-avatar-change';
+export const loadAvatar = (userId: string): AvatarChoice => read<AvatarChoice>(avatarKey(userId), null);
+export function saveAvatar(userId: string, choice: AvatarChoice) {
+  if (typeof window === 'undefined') return;
+  if (choice) write(avatarKey(userId), choice);
+  else { try { window.localStorage.removeItem(avatarKey(userId)); } catch { /* blocked */ } }
+  window.dispatchEvent(new Event(AVATAR_EVENT));
+}

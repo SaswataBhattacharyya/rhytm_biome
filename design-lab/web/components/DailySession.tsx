@@ -64,11 +64,7 @@ export function useDailySession(): DailyCtx | null {
 export function BackendBadge({ backend }: { backend: DailyBackend }) {
   return backend.mode === 'connected' ? (
     <span className="backend-badge" data-mode="connected">
-      Connected · synthetic pilot ({backend.label})
+      Test environment ({backend.label})
     </span>
-  ) : (
-    <span className="backend-badge" data-mode="fixture">
-      Fixture preview · not connected to an account
-    </span>
-  );
+  ) : null;
 }

@@ -60,7 +60,6 @@ export function CartView() {
     <section className="cart-page" aria-labelledby="cart-title" aria-busy={state?.status === 'opening' || op?.status === 'sending'}>
       <h1 id="cart-title">Your cart</h1>
       <BackendBadge backend={daily.backend} />
-      {backend.mode === 'fixture' ? <p className="daily-muted">Cart: {backend.label}. Nothing here reaches a real account.</p> : null}
 
       {state?.status === 'opening' && !cart ? (
         <MicrobeLoading size="large">Loading your cart…</MicrobeLoading>
@@ -149,13 +148,13 @@ export function CartView() {
           <div className="cart-summary" aria-live="polite">
             <p className="cart-subtotal">
               <span>
-                Estimated subtotal · {cartCount(cart)} {cartCount(cart) === 1 ? 'item' : 'items'}
+                Subtotal · {cartCount(cart)} {cartCount(cart) === 1 ? 'item' : 'items'}
               </span>
               <strong aria-label={`Estimated subtotal ${spokenINR(cartEstimate(cart))}`}>{formatINR(cartEstimate(cart))}</strong>
             </p>
             {op ? <p className="cart-pending">Updating — the total will refresh when the change is confirmed.</p> : null}
             <p className="daily-muted">
-              Estimate from the last confirmed prices. Delivery, any taxes and the final price are worked out at checkout. No payment is taken in this pilot.
+              Prices include GST. Delivery is added at checkout.
             </p>
             {checkoutBackend ? (
               op || state?.conflict ? (
@@ -164,7 +163,7 @@ export function CartView() {
                 </p>
               ) : (
                 <Link href="/checkout" className="btn btn-primary">
-                  Continue to delivery
+                  Checkout
                 </Link>
               )
             ) : null}

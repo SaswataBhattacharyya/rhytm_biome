@@ -14,11 +14,12 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type FocusEvent } from 'react';
-import { MENU_GROUP_LABEL, accountInitials, cartCount, menuDestinations, type MenuGroup } from '@rb-lab/shared';
+import { MENU_GROUP_LABEL, cartCount, menuDestinations, type MenuGroup } from '@rb-lab/shared';
 import { useCart } from './cart/CartProvider';
 import { useDailySession } from './DailySession';
 import { DisplaySettings } from './DisplaySettings';
 import { Logo } from './Logo';
+import { UserAvatar } from './account/Avatar';
 import { useTrustVisibility } from './trust/useTrust';
 
 const TOP_ZONE = 24;
@@ -30,11 +31,22 @@ export function SiteHeader() {
   const pathname = usePathname();
   const daily = useDailySession();
   const signedIn = daily?.state.status === 'signedIn';
-  const initials = accountInitials(daily?.state.email);
   const cart = useCart();
   const trust = useTrustVisibility();
   const expertsOn = trust.visible('experts.directory');
   const count = signedIn ? cartCount(cart.state?.cart ?? null) : 0;
+  // A short celebration when the count goes up, a small droop when it goes down.
+  const [cartAnim, setCartAnim] = useState<{ kind: 'add' | 'remove'; id: number } | null>(null);
+  const prevCount = useRef<number | null>(null);
+  const cartLoaded = signedIn && !!cart.state?.cart;
+  useEffect(() => {
+    const prev = prevCount.current;
+    prevCount.current = cartLoaded ? count : null;
+    if (prev === null || !cartLoaded || prev === count) return;
+    setCartAnim({ kind: count > prev ? 'add' : 'remove', id: Date.now() });
+    const t = setTimeout(() => setCartAnim(null), 1100);
+    return () => clearTimeout(t);
+  }, [count, cartLoaded]);
   const cartLabel = count ? `Cart, ${count} ${count === 1 ? 'item' : 'items'}` : 'Cart';
   const menuGroups: MenuGroup[] = ['shop', 'learn', 'account'];
   const [mode, setMode] = useState<Mode>('top');
@@ -184,14 +196,21 @@ export function SiteHeader() {
             </ul>
           </nav>
           <div className="header-actions">
+            {cart.backend ? (
+              <Link href="/cart" className="header-cart-link" aria-label={cartLabel} title="Cart" onClick={closeAll} data-anim={cartAnim?.kind}>
+                <span className="cart-icon-wrap" key={cartAnim?.id ?? 0} aria-hidden="true">
+                  <CartIcon />
+                  {cartAnim?.kind === 'add' ? (
+                    <span className="cart-burst">{Array.from({ length: 8 }, (_, i) => <span key={i} style={{ ['--i' as string]: i }} />)}</span>
+                  ) : null}
+                  {cartAnim?.kind === 'remove' ? <span className="cart-tear" /> : null}
+                </span>
+                {count ? <span className="header-cart-count" aria-hidden="true">{count}</span> : null}
+              </Link>
+            ) : null}
             {signedIn ? (
-              <Link href="/account" className="header-account" aria-label="Account" title="Account" onClick={closeAll}>
-                <span className="account-avatar" aria-hidden="true">
-                  {initials}
-                </span>
-                <span className="header-account-label" aria-hidden="true">
-                  Account
-                </span>
+              <Link href="/account" className="header-account" aria-label="Your account" title="Your account" onClick={closeAll}>
+                <UserAvatar />
               </Link>
             ) : (
               <Link href="/sign-in" className="header-signin" onClick={closeAll}>
@@ -204,7 +223,7 @@ export function SiteHeader() {
               className="btn btn-quiet header-menu-button"
               aria-expanded={menuOpen}
               aria-controls="site-menu"
-              aria-label={count ? `Menu, ${cartLabel.toLowerCase()}` : undefined}
+              aria-label="Menu"
               onPointerEnter={(event) => {
                 if (event.pointerType !== 'mouse' || !window.matchMedia('(any-hover: hover) and (any-pointer: fine)').matches) return;
                 clearTimeout(hoverTimer.current);
@@ -221,13 +240,8 @@ export function SiteHeader() {
               <span className="menu-icon" aria-hidden="true" data-open={menuOpen ? 'true' : undefined}>
                 <span />
                 <span />
+                <span />
               </span>
-              Menu
-              {count ? (
-                <span className="header-cart-count" aria-hidden="true">
-                  {count}
-                </span>
-              ) : null}
             </button>
           </div>
         </div>
@@ -288,5 +302,14 @@ export function SiteHeader() {
         ) : null}
       </header>
     </>
+  );
+}
+
+function CartIcon() {
+  return (
+    <svg className="cart-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" focusable="false">
+      <path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9L5 8z" />
+      <path d="M9 10V7a3 3 0 0 1 6 0v3" />
+    </svg>
   );
 }

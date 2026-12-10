@@ -64,7 +64,7 @@ export function OrderRecovery({ showOrdersLink = true }: { showOrdersLink?: bool
     <div ref={ref} tabIndex={-1} className="order-recovery" role="alert" aria-labelledby="order-recovery-title" aria-busy={checking}>
       <div className="orc-text">
         <p id="order-recovery-title" className="orc-title">
-          Sandbox order not confirmed
+          We couldn’t confirm your order
         </p>
         <p>{p?.message}</p>
         <p className="orc-meta">

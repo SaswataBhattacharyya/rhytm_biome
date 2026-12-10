@@ -46,7 +46,7 @@ export function orderGroup(o: Pick<Order, 'payment_state' | 'fulfillment_state'>
 }
 
 export function fulfillmentLabel(state: string): string {
-  return state === 'sandbox_only' ? 'Sandbox only · nothing ships' : state.replace(/_/g, ' ');
+  return state === 'sandbox_only' ? 'Test order · nothing ships' : state.replace(/_/g, ' ');
 }
 
 /** "21 Nov 2026, 5:40 pm" in the device's time zone. */

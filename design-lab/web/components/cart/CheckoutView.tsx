@@ -1,25 +1,24 @@
 'use client';
 
 /**
- * Sandbox checkout (Relay 10 review + Relay 11 order): delivery PIN check
- * with the labelled sample address, the confirmed cart, the server's priced
- * quote, and an explicit Place sandbox order. A placed order is a test record
- * with payment pending — nothing is charged and nothing ships.
+ * One-page checkout: delivery address and payment methods on the left, the
+ * order summary on the right (items with quantities, discount code, totals
+ * including GST, terms and Pay). Pay opens the payment on this page
+ * (lib/payments.ts); after a successful payment the order is placed and the
+ * confirmation page opens.
  *
  * Which responses may be shown is decided in the shared CheckoutController
- * and OrderPlacement; this view renders their state, shows the confirmation
- * page only once the API has returned the order, and routes the customer
- * back to the cart whenever the cart must change first.
+ * and OrderPlacement; this view renders their state.
  */
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ADDRESS_FIELDS, SAMPLE_DELIVERY_ADDRESS, cartCount, formatINR, lineEstimate, quoteExpiresInMs, spokenINR, type CheckoutState, type Quote } from '@rb-lab/shared';
-import { BackendBadge, useDailySession } from '../DailySession';
+import { ADDRESS_FIELDS, SAMPLE_DELIVERY_ADDRESS, formatINR, lineEstimate, spokenINR, type CheckoutState } from '@rb-lab/shared';
+import { useDailySession } from '../DailySession';
 import { MicrobeLoading } from '../MicrobeLoading';
 import { OrderRecovery } from '../orders/OrderRecovery';
 import { useCart } from './CartProvider';
+import { PAYMENT_MODE, payWithRazorpay } from '../../lib/payments';
 
-const timeOf = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
 
 function useNow(active: boolean) {
   const [now, setNow] = useState(() => Date.now());
@@ -39,7 +38,7 @@ export function CheckoutView() {
   const now = useNow(q?.status === 'ready');
 
   useEffect(() => {
-    document.title = 'Delivery and price — Rhythm Biome';
+    document.title = 'Checkout — Rhythm Biome';
   }, []);
   // Arriving here re-reads the cart so the review starts from the server's revision.
   useEffect(() => {
@@ -53,14 +52,7 @@ export function CheckoutView() {
     if (q && q.status !== 'idle' && q.status !== 'requesting') quoteRef.current?.focus({ preventScroll: false });
   }, [q?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const header = (
-    <>
-      <h1 id="checkout-title">Delivery and price</h1>
-      <p className="sandbox-note">
-        <strong>Sandbox checkout.</strong> This is a test checkout: placing an order creates a test record, no real payment is collected and no kit ships.
-      </p>
-    </>
-  );
+  const header = <h1 id="checkout-title">Checkout</h1>;
 
   if (!daily || daily.state.status === 'restoring') return <MicrobeLoading>Checking your session…</MicrobeLoading>;
   if (!backend || !checkoutBackend) {
@@ -125,78 +117,42 @@ export function CheckoutView() {
     );
   }
 
-  const unsettled = !!state?.op || !!state?.conflict;
   return (
     <section className="checkout-page" aria-labelledby="checkout-title">
       {header}
-      <BackendBadge backend={daily.backend} />
       <OrderRecovery />
-      {unsettled ? (
+      {state?.conflict ? (
         <div className="daily-banner" data-tone="warning" role="alert">
-          <span>Your cart has a change that isn’t confirmed yet. Finish it in the cart before checking out.</span>
-          <Link href="/cart" className="btn btn-secondary btn-small">
-            Go to cart
-          </Link>
+          <span>Your cart was changed somewhere else. Review it, then come back.</span>
+          <Link href="/cart" className="btn btn-secondary btn-small">Go to cart</Link>
         </div>
       ) : null}
-      <ol className="checkout-steps">
-        <li className="checkout-step" aria-labelledby="step-delivery">
-          <h2 id="step-delivery">
-            <span className="step-num" aria-hidden="true">
-              1
-            </span>
-            Delivery
-          </h2>
-          <DeliveryStep st={checkoutState} />
-        </li>
-        <li className="checkout-step" aria-labelledby="step-items">
-          <div className="step-head">
-            <h2 id="step-items">
-              <span className="step-num" aria-hidden="true">
-                2
-              </span>
-              Your items
-            </h2>
-            <Link href="/cart" className="btn btn-quiet btn-small">
-              Edit cart
-            </Link>
-          </div>
-          <ul className="checkout-items" aria-label="Items in your cart">
-            {cart.items.map((l) => (
-              <li key={l.line_id}>
-                <span className="ci-title">
-                  {l.title}
-                  {l.option_label ? <span className="ci-option"> · {l.option_label}</span> : null}
-                </span>
-                <span className="ci-qty">× {l.quantity}</span>
-                <span className="ci-est" aria-label={`Cart estimate ${spokenINR(lineEstimate(l))}`}>
-                  {formatINR(lineEstimate(l))}
-                </span>
-              </li>
-            ))}
-          </ul>
-          <p className="daily-muted">
-            {cartCount(cart)} {cartCount(cart) === 1 ? 'item' : 'items'} · cart estimates. The price below comes from the server.
-          </p>
-        </li>
-        <li className="checkout-step" aria-labelledby="step-price">
-          <h2 id="step-price">
-            <span className="step-num" aria-hidden="true">
-              3
-            </span>
-            Price
-          </h2>
+      <div className="co-grid">
+        <div className="co-main">
+          <section className="co-card" aria-labelledby="co-address">
+            <h2 id="co-address">Delivery address</h2>
+            <DeliveryStep st={checkoutState} />
+          </section>
+          <section className="co-card" aria-labelledby="co-pay">
+            <h2 id="co-pay">Payment</h2>
+            <p className="co-pay-text">Pay securely on this page after you tap Pay. Choose from:</p>
+            <ul className="co-methods" aria-label="Payment methods">
+              <li>UPI · any app</li><li>Debit &amp; credit cards</li><li>Netbanking</li><li>Wallets</li><li>EMI &amp; pay later</li><li>Apple Pay</li>
+            </ul>
+            <p className="field-hint">Card and UPI details are handled by our payment partner. Rhythm Biome never sees or stores them.</p>
+          </section>
+        </div>
+        <aside className="co-summary" aria-labelledby="co-summary-title">
+          <h2 id="co-summary-title">Order summary</h2>
           <p className="sr-only" aria-live="polite">
-            {q?.status === 'requesting' ? 'Getting your price.' : null}
-            {q?.status === 'ready' && q.data ? `Price ready. Total ${spokenINR(q.data.total_paise)}.` : null}
-            {q?.status === 'expired' ? 'This price has expired.' : null}
-            {placementState?.status === 'sending' && !placementState.message ? ' Placing your sandbox order.' : null}
+            {q?.status === 'ready' && q.data ? `Total ${spokenINR(q.data.total_paise)}.` : null}
+            {placementState?.status === 'sending' && !placementState.message ? ' Placing your order.' : null}
           </p>
           <div ref={quoteRef} tabIndex={-1} className="quote-region" aria-busy={q?.status === 'requesting'}>
-            <PriceStep st={checkoutState} now={now} />
+            <OrderSummary st={checkoutState} />
           </div>
-        </li>
-      </ol>
+        </aside>
+      </div>
     </section>
   );
 }
@@ -211,7 +167,7 @@ function DeliveryStep({ st }: { st: CheckoutState }) {
   };
   return (
     <div className="delivery">
-      <button
+      {checkout?.backend.addresses ? null : <button
         type="button"
         className="address-card"
         aria-pressed={sampleSelected}
@@ -223,8 +179,8 @@ function DeliveryStep({ st }: { st: CheckoutState }) {
           <span className="address-meta">Fictional preview address · PIN {SAMPLE_DELIVERY_ADDRESS.postal_code}</span>
         </span>
         <span className="address-action">{sampleSelected ? 'Selected' : 'Use this address'}</span>
-      </button>
-      {checkout?.backend.addresses ? <SavedAddresses st={st} /> : null}
+      </button>}
+      {checkout?.backend.addresses ? <SavedAddresses st={st} inCheckout /> : null}
       {checkout?.backend.addresses ? null : <form className="pin-form" onSubmit={submit} noValidate>
         <label htmlFor="pin">Delivery PIN code</label>
         <div className="pin-row">
@@ -249,7 +205,7 @@ function DeliveryStep({ st }: { st: CheckoutState }) {
         {d.status === 'checking' ? <MicrobeLoading>Checking delivery to {st.pin}…</MicrobeLoading> : null}
         {d.status === 'serviceable' ? (
           <p className="delivery-ok">
-            <span aria-hidden="true">✓ </span>Delivers to {st.pin} in about {d.service?.eta_days} days (estimate).
+            <span aria-hidden="true">✓ </span>Arrives in about {d.service?.eta_days} days to PIN {st.pin}.
           </p>
         ) : null}
         {d.status === 'unsupported' ? (
@@ -279,16 +235,24 @@ function DeliveryStep({ st }: { st: CheckoutState }) {
 }
 
 /** Relay 31: also used by Account → Saved addresses (same checkout address data). */
-export function SavedAddresses({ st }: { st: CheckoutState }) {
+export function SavedAddresses({ st, inCheckout = false }: { st: CheckoutState; inCheckout?: boolean }) {
   const { checkout } = useCart();
   useEffect(() => { void checkout?.loadAddresses(); }, [checkout]);
+  // At checkout: start with the first saved address, or open the form when there is none.
+  const ready = st.addressList === 'ready';
+  const count = st.addresses.length;
+  useEffect(() => {
+    if (!inCheckout || !ready || st.addressEditor) return;
+    if (!count) checkout?.openAddressEditor();
+    else if (!st.addressSelected) void checkout?.selectAddress(st.addresses[0]);
+  }, [inCheckout, ready, count]); // eslint-disable-line react-hooks/exhaustive-deps
   const editor = st.addressEditor;
   const sending = st.addressSave === 'sending';
   const locked = sending || st.addressSave === 'unknown' || st.addressSave === 'stale';
 
   return (
     <div className="delivery" aria-label="Saved delivery addresses">
-      <strong>Saved addresses</strong>
+      {inCheckout ? null : <strong>Saved addresses</strong>}
       {st.addressList === 'loading' ? <MicrobeLoading>Loading saved addresses…</MicrobeLoading> : null}
       {st.addressList === 'error' ? (
         <div className="daily-banner" role="status">
@@ -299,25 +263,26 @@ export function SavedAddresses({ st }: { st: CheckoutState }) {
       {!editor && st.addressList === 'ready' ? (
         <>
           {st.addresses.map(address => (
-            <div key={address.id} className="delivery">
+            <div key={address.id} className="address-item">
               <button type="button" className="address-card" aria-pressed={st.addressId === address.id} onClick={() => void checkout?.selectAddress(address)}>
                 <span className="address-radio" aria-hidden="true" />
                 <span className="address-text">
                   <span className="address-label">{address.label}</span>
-                  <span className="address-meta">{address.recipient_name} · {address.line1}{address.line2 ? `, ${address.line2}` : ''} · {address.city}, {address.state} {address.postal_code}</span>
+                  <span className="address-meta">{address.recipient_name} · {address.phone}</span>
+                  <span className="address-meta">{address.line1}{address.line2 ? `, ${address.line2}` : ''}{address.landmark ? `, near ${address.landmark}` : ''}, {address.city}, {address.state} {address.postal_code}</span>
                 </span>
               </button>
-              <div className="cart-actions">
-                <button type="button" className="btn btn-quiet btn-small" aria-label={`Edit ${address.label}`} onClick={() => checkout?.openAddressEditor(address)}>Edit</button>
-                <button type="button" className="btn btn-quiet btn-small" aria-label={`Remove ${address.label}`} onClick={() => checkout?.openAddressEditor(address, true)}>Remove</button>
+              <div className="address-item-actions">
+                <button type="button" className="link-button" aria-label={`Edit ${address.label}`} onClick={() => checkout?.openAddressEditor(address)}>Edit</button>
+                <button type="button" className="link-button" aria-label={`Remove ${address.label}`} onClick={() => checkout?.openAddressEditor(address, true)}>Remove</button>
               </div>
             </div>
           ))}
-          <button type="button" className="btn btn-secondary" onClick={() => checkout?.openAddressEditor()}>Add a new address</button>
+          <button type="button" className="btn btn-secondary address-add" onClick={() => checkout?.openAddressEditor()}>+ Add a new address</button>
         </>
       ) : null}
       {editor ? (
-        <form className="delivery daily-form" onSubmit={e => { e.preventDefault(); void checkout?.saveAddress(); }} noValidate>
+        <form className="delivery daily-form address-form" onSubmit={e => { e.preventDefault(); void checkout?.saveAddress(); }} noValidate>
           <h3>{editor.remove ? 'Remove saved address?' : editor.original ? 'Edit address' : 'Add a new address'}</h3>
           {editor.remove ? <p>{editor.original?.label} will be removed from your saved addresses.</p> : ADDRESS_FIELDS.map(field => (
             <label key={field.name} className="daily-field">
@@ -347,201 +312,206 @@ export function SavedAddresses({ st }: { st: CheckoutState }) {
   );
 }
 
-function PriceStep({ st, now }: { st: CheckoutState; now: number }) {
-  const { checkout, placementState } = useCart();
+function OrderSummary({ st }: { st: CheckoutState }) {
+  const { ctrl, state, checkout, placement, placementState } = useCart();
+  const daily = useDailySession();
+  const cart = state?.cart ?? null;
+  const op = state?.op ?? null;
   const q = st.quote;
-  // After a rejected order, say plainly that no order was created.
   const review = placementState?.status === 'review' ? placementState.message : null;
   const blocker = checkout?.quoteBlocker() ?? null;
-  const request = () => void checkout?.requestQuote();
-  // The total appears by itself once an address is chosen (no "get price" step).
-  // Failures don't retry on their own; the customer gets a Try again button.
-  const auto = (q.status === 'idle' || q.status === 'stale') && !blocker && !review;
+  // The total updates by itself: after an address is chosen, after a cart or
+  // code change, and when a held price expires. Failures wait for Try again.
+  const auto = (q.status === 'idle' || q.status === 'stale' || q.status === 'expired') && !blocker && !review && !op;
   useEffect(() => {
     if (auto) void checkout?.requestQuote();
   }, [auto, checkout, st.version]);
 
-  if (q.status === 'requesting') return <MicrobeLoading announce={false}>Getting your price…</MicrobeLoading>;
-  if (q.status === 'unknown') {
-    return (
-      <div className="daily-banner" data-tone="warning" role="alert">
-        <span>{q.message}</span>
-        <button type="button" className="btn btn-secondary btn-small" onClick={() => void checkout?.retryQuote()}>
-          Retry
-        </button>
-      </div>
-    );
-  }
-  if (q.status === 'unavailable' || q.status === 'empty') {
-    return (
-      <div className="daily-banner" data-tone="danger" role="alert">
-        <span>{q.message}</span>
-        <Link href="/cart" className="btn btn-secondary btn-small">
-          Edit cart
-        </Link>
-      </div>
-    );
-  }
-  if ((q.status === 'ready' || q.status === 'expired') && q.data) {
-    return <QuoteReview quote={q.data} st={st} now={now} />;
-  }
-  return (
-    <div className="price-start">
-      {review || q.status === 'stale' || q.status === 'error' || q.message ? (
-        <p className="daily-banner" data-tone={q.status === 'error' ? 'danger' : 'warning'} role={q.status === 'error' || review ? 'alert' : 'status'}>
-          {review ?? q.message}
-        </p>
-      ) : null}
-      {blocker ? (
-        <p id="price-blocker" className="cart-hint">
-          {blocker}
-        </p>
-      ) : auto ? (
-        <MicrobeLoading announce={false}>Working out your total…</MicrobeLoading>
-      ) : (
-        <button type="button" className="btn btn-primary" onClick={request}>Try again</button>
-      )}
-    </div>
-  );
-}
-
-function QuoteReview({ quote, st, now }: { quote: Quote; st: CheckoutState; now: number }) {
-  const { checkout, placementState } = useCart();
-  const expired = st.quote.status === 'expired';
+  const [agreed, setAgreed] = useState(false);
+  const [nudge, setNudge] = useState<string | null>(null);
+  const [sheet, setSheet] = useState(false);
+  const [payError, setPayError] = useState<string | null>(null);
+  const quote = q.status === 'ready' && q.data ? q.data : null;
+  const updating = q.status === 'requesting' || !!op || auto;
   const placing = placementState?.status === 'sending';
-  const refreshBlocked = !!checkout?.quoteBlocker() || placing;
-  const review = placementState?.status === 'review' ? placementState.message : null;
-  // `now` drives the once-a-second re-render; read the clock directly so the first frame is exact.
-  const left = Math.max(0, quoteExpiresInMs(quote, Math.max(now, Date.now())));
-  const mins = Math.ceil(left / 60000);
-  const lineFor = (id: string) => st.quote.lines.find((l) => l.line_id === id);
+  if (!cart) return null;
+  const lineFinal = (id: string) => quote?.allocations.find((a) => a.line_id === id && a.component_key === 'item')?.final_paise;
+  const placeBlocker = placement ? placement.placeBlocker() : 'Orders aren’t available right now.';
+
+  const pay = async () => {
+    setPayError(null);
+    if (!st.addressSelected) { setNudge('Choose a delivery address first.'); return; }
+    if (!agreed) { setNudge('Please accept the terms to continue.'); return; }
+    if (!quote || updating) { setNudge('Your total is still updating. Try again in a moment.'); return; }
+    if (placeBlocker) { setNudge(placeBlocker); return; }
+    setNudge(null);
+    if (PAYMENT_MODE === 'test') { setSheet(true); return; }
+    const result = await payWithRazorpay({
+      quoteId: quote.id,
+      token: null,
+      prefill: { email: daily?.state.email ?? undefined },
+    }).catch((e: unknown) => ({ status: 'failed' as const, message: e instanceof Error ? e.message : 'Payment couldn’t start.' }));
+    if (result.status === 'paid') void placement?.place();
+    else if (result.status === 'failed') setPayError(result.message);
+  };
+
   return (
-    <div className="quote" data-expired={expired || undefined}>
-      {st.quote.priceChanges.length ? (
-        <div className="price-change" role="status">
-          <p className="price-change-title">Prices changed since you added these items</p>
-          <ul>
-            {st.quote.priceChanges.map((c) => (
-              <li key={c.lineId}>
-                {c.title}
-                {c.option_label ? ` · ${c.option_label}` : ''} (× {c.quantity}): <s aria-label={`was ${spokenINR(c.estimatePaise)}`}>{formatINR(c.estimatePaise)}</s>{' '}
-                <span aria-hidden="true">→</span> <strong aria-label={`now ${spokenINR(c.quotedPaise)}`}>{formatINR(c.quotedPaise)}</strong>
-              </li>
-            ))}
-          </ul>
-          <p className="cart-hint">The total below uses the current prices.</p>
+    <div className="co-summary-body">
+      <ul className="co-lines" aria-label="Items">
+        {cart.items.map((l) => {
+          const name = l.option_label ? `${l.title}, ${l.option_label}` : l.title;
+          const pending = op?.change.lineId === l.line_id && op.change.type === 'put' ? op.change.quantity : null;
+          const final = lineFinal(l.line_id);
+          return (
+            <li key={l.line_id} className="co-line" data-pending={op?.change.lineId === l.line_id || undefined}>
+              <div className="co-line-text">
+                <span className="co-line-title">{l.title}</span>
+                {l.option_label ? <span className="co-line-option">{l.option_label}</span> : null}
+                <span className="co-line-unit">{formatINR(l.unit_price_paise)} each</span>
+              </div>
+              <div className="co-line-side">
+                <span className="co-line-price" aria-label={spokenINR(final ?? lineEstimate(l))}>{formatINR(final ?? lineEstimate(l))}</span>
+                <div className="cart-qty co-qty" role="group" aria-label={`Quantity for ${name}`}>
+                  <button type="button" className="qty-btn" aria-label={l.quantity <= 1 ? `Remove ${name}` : `Decrease quantity of ${name}`} disabled={!!op || placing}
+                    onClick={() => void (l.quantity <= 1 ? ctrl?.remove(l.line_id) : ctrl?.setQuantity(l.line_id, l.quantity - 1))}>
+                    {l.quantity <= 1 ? <TrashIcon /> : '−'}
+                  </button>
+                  <output className="qty-value" aria-live="polite">{pending ?? l.quantity}</output>
+                  <button type="button" className="qty-btn" aria-label={`Increase quantity of ${name}`} disabled={!!op || placing || l.quantity >= 10}
+                    onClick={() => void ctrl?.setQuantity(l.line_id, l.quantity + 1)}>+</button>
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+
+      <CouponBox st={st} messages={quote?.coupon_messages ?? []} applied={!!quote && quote.discount_paise > 0} />
+
+      {q.status === 'unknown' || q.status === 'error' || q.status === 'unavailable' || q.status === 'empty' || review ? (
+        <div className="daily-banner" data-tone="warning" role="alert">
+          <span>{review ?? q.message ?? 'We couldn’t work out your total.'}</span>
+          {q.status === 'unavailable' || q.status === 'empty' ? null : (
+            <button type="button" className="btn btn-secondary btn-small" onClick={() => void (q.status === 'unknown' ? checkout?.retryQuote() : checkout?.requestQuote())}>Try again</button>
+          )}
         </div>
       ) : null}
-      <CouponBox st={st} messages={quote.coupon_messages} applied={quote.discount_paise > 0} />
-      <dl className="quote-table" aria-label="Price breakdown">
-        {quote.allocations
-          .filter((a) => a.component_key === 'item')
-          .map((a) => {
-            const l = lineFor(a.line_id);
-            return (
-              <div key={a.line_id} className="qt-row">
-                <dt>
-                  {l?.title ?? 'Item'}
-                  {l?.option_label ? ` · ${l.option_label}` : ''}
-                  {l ? ` × ${l.quantity}` : ''}
-                </dt>
-                <dd aria-label={spokenINR(a.final_paise)}>{formatINR(a.final_paise)}</dd>
-              </div>
-            );
-          })}
-        <div className="qt-row qt-sub">
-          <dt>Subtotal</dt>
-          <dd aria-label={spokenINR(quote.subtotal_paise)}>{formatINR(quote.subtotal_paise)}</dd>
-        </div>
-        {quote.discount_paise ? (
-          <div className="qt-row">
-            <dt>Discount{st.coupon ? ` (${st.coupon})` : ''}</dt>
-            <dd aria-label={`minus ${spokenINR(quote.discount_paise)}`}>−{formatINR(quote.discount_paise)}</dd>
-          </div>
+
+      <dl className="co-totals" aria-label="Price breakdown" data-updating={updating || undefined}>
+        <div><dt>Subtotal</dt><dd>{formatINR(quote?.subtotal_paise ?? cart.items.reduce((n, l) => n + lineEstimate(l), 0))}</dd></div>
+        {quote?.discount_paise ? (
+          <div className="co-discount"><dt>Discount{st.coupon ? ` (${st.coupon})` : ''}</dt><dd>−{formatINR(quote.discount_paise)}</dd></div>
         ) : null}
-        <div className="qt-row">
-          <dt>Delivery</dt>
-          <dd aria-label={spokenINR(quote.shipping_paise)}>{formatINR(quote.shipping_paise)}</dd>
+        <div><dt>Delivery</dt><dd>{quote ? (quote.shipping_paise ? formatINR(quote.shipping_paise) : 'Free') : <span className="co-muted">{st.addressSelected ? 'Calculating…' : 'Add an address'}</span>}</dd></div>
+        <div className="co-total">
+          <dt>Total</dt>
+          <dd aria-label={quote ? spokenINR(quote.total_paise) : undefined}>{quote ? formatINR(quote.total_paise) : '—'}</dd>
         </div>
-        <div className="qt-row qt-total">
-          <dt>Total to pay</dt>
-          <dd aria-label={`Total ${spokenINR(quote.total_paise)}`}>{formatINR(quote.total_paise)}</dd>
-        </div>
-        {/* Indian consumer prices are GST-inclusive: GST is shown as part of the total, never added on top. */}
-        <div className="qt-row qt-tax">
-          <dt>{quote.tax_paise ? 'Includes GST' : 'All prices include GST'}</dt>
-          <dd aria-label={quote.tax_paise ? spokenINR(quote.tax_paise) : undefined}>{quote.tax_paise ? formatINR(quote.tax_paise) : ''}</dd>
-        </div>
+        <div className="co-gst"><dt>{quote?.tax_paise ? `Includes ${formatINR(quote.tax_paise)} GST` : 'Prices include GST'}</dt><dd /></div>
       </dl>
-      {expired ? (
-        <div className="daily-banner" data-tone="warning" role="alert">
-          <span>{review ?? `This price expired at ${timeOf(quote.expires_at)}. Refresh it to see the current total.`}</span>
-          <button type="button" className="btn btn-primary btn-small" onClick={() => void checkout?.requestQuote()} disabled={refreshBlocked}>
-            Refresh price
-          </button>
-        </div>
-      ) : (
-        <>
-          <p className="quote-expiry">
-            Price held until {timeOf(quote.expires_at)} · {mins <= 1 ? 'under a minute' : `${mins} min`} left{' '}
-            <button type="button" className="link-button" onClick={() => void checkout?.requestQuote()} disabled={refreshBlocked}>
-              Refresh price
-            </button>
-          </p>
-          <PlaceOrder quote={quote} />
-        </>
-      )}
+
+      <label className="co-terms">
+        <input type="checkbox" checked={agreed} onChange={(e) => { setAgreed(e.target.checked); if (e.target.checked) setNudge(null); }} />
+        <span>I agree to the <Link href="/help">Terms of sale</Link>, <Link href="/help">Refund policy</Link> and <Link href="/account/privacy">Privacy policy</Link>.</span>
+      </label>
+
+      {nudge ? <p className="field-error" role="alert">{nudge}</p> : null}
+      {payError ? <p className="daily-banner" data-tone="danger" role="alert">{payError}</p> : null}
+
+      <button type="button" className="btn btn-primary co-pay-btn" onClick={() => void pay()} aria-disabled={placing || undefined} disabled={placing}>
+        {placing ? 'Confirming your order…' : quote ? `Pay ${formatINR(quote.total_paise)}` : 'Pay'}
+        <LockIcon />
+      </button>
+      {PAYMENT_MODE === 'test' ? <p className="co-test-note">Test mode · no real money moves and no kit ships.</p> : null}
+      {placing ? <MicrobeLoading>Confirming your order. Keep this page open.</MicrobeLoading> : null}
+
+      {sheet && quote ? (
+        <TestPaymentSheet amountPaise={quote.total_paise} onClose={() => setSheet(false)}
+          onPaid={() => { setSheet(false); void placement?.place(); }}
+          onFailed={(m) => { setSheet(false); setPayError(m); }} />
+      ) : null}
     </div>
   );
 }
 
-/** Relay 11: explicit sandbox order confirmation beside the reviewed total. */
-function PlaceOrder({ quote }: { quote: Quote }) {
-  const { placement, placementState: p } = useCart();
-  const blocker = placement ? placement.placeBlocker() : 'Orders aren’t available in this build.';
-  const sending = p?.status === 'sending' && !p.message;
-  const problem = p?.status === 'error' ? p.message : null;
-  const inactive = !!blocker;
+const METHODS = [
+  { key: 'upi', label: 'UPI', detail: 'Pay with Google Pay, PhonePe, Paytm, BHIM or any UPI app. On a phone your UPI app opens; on a computer you scan a QR code.' },
+  { key: 'card', label: 'Cards', detail: 'Visa, Mastercard, RuPay and American Express debit and credit cards, with your bank’s OTP check.' },
+  { key: 'netbanking', label: 'Netbanking', detail: 'All major Indian banks. You sign in on your bank’s page and come back here.' },
+  { key: 'wallet', label: 'Wallets', detail: 'Popular wallets such as Paytm, PhonePe and Amazon Pay.' },
+  { key: 'emi', label: 'EMI / Pay later', detail: 'Card EMI and pay-later options, where your bank or provider offers them.' },
+  { key: 'applepay', label: 'Apple Pay', detail: 'On Safari with a supported card. Shown only where it’s available.' },
+] as const;
+
+/** In-page test payment: shows the methods the real gateway offers. Collects no card or UPI details. */
+function TestPaymentSheet({ amountPaise, onClose, onPaid, onFailed }: { amountPaise: number; onClose: () => void; onPaid: () => void; onFailed: (m: string) => void }) {
+  const [method, setMethod] = useState<(typeof METHODS)[number]['key']>('upi');
+  const [busy, setBusy] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null;
+    ref.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !busy) onClose(); };
+    document.addEventListener('keydown', onKey);
+    document.body.style.overflow = 'hidden';
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; prev?.focus(); };
+  }, [busy, onClose]);
+  const current = METHODS.find((m) => m.key === method)!;
+  const succeed = () => { setBusy(true); setTimeout(onPaid, 900); };
   return (
-    <section className="place-order" aria-labelledby="place-title">
-      <h3 id="place-title" className="place-title">
-        Confirm your sandbox order
-      </h3>
-      <p id="place-note" className="place-note">
-        This creates a test order record. <strong>No payment is collected and no kit ships.</strong> The order stays payment pending.
-      </p>
-      {problem ? (
-        <p className="daily-banner" data-tone="danger" role="alert">
-          {problem}
-        </p>
-      ) : null}
-      <div className="place-row">
-        <p className="place-total" id="place-total">
-          <span>Total</span> <strong aria-label={spokenINR(quote.total_paise)}>{formatINR(quote.total_paise)}</strong>
-        </p>
-        <button
-          type="button"
-          className="btn btn-primary place-btn"
-          aria-disabled={inactive || undefined}
-          aria-describedby={`place-total place-note${blocker && !sending ? ' place-blocker' : ''}`}
-          onClick={() => {
-            if (!inactive) void placement?.place();
-          }}
-        >
-          {sending ? 'Placing order…' : 'Place sandbox order'}
-        </button>
+    <div className="pay-overlay" onPointerDown={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
+      <div ref={ref} className="pay-sheet" role="dialog" aria-modal="true" aria-labelledby="pay-title">
+        <div className="pay-head">
+          <div>
+            <p className="pay-eyebrow">Rhythm Biome · Test payment</p>
+            <h2 id="pay-title">Pay {formatINR(amountPaise)}</h2>
+          </div>
+          <button type="button" className="btn btn-quiet btn-small" onClick={onClose} disabled={busy} aria-label="Close payment">✕</button>
+        </div>
+        <div className="pay-body">
+          <div className="pay-tabs" role="tablist" aria-label="Payment method" aria-orientation="vertical">
+            {METHODS.map((m) => (
+              <button key={m.key} type="button" role="tab" aria-selected={m.key === method} aria-controls="pay-panel" onClick={() => setMethod(m.key)}
+                onKeyDown={(e) => {
+                  const i = METHODS.findIndex((x) => x.key === method);
+                  if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { e.preventDefault(); setMethod(METHODS[(i + 1) % METHODS.length].key); }
+                  if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); setMethod(METHODS[(i + METHODS.length - 1) % METHODS.length].key); }
+                }}>
+                {m.label}
+              </button>
+            ))}
+          </div>
+          <div id="pay-panel" role="tabpanel" className="pay-panel" aria-label={current.label}>
+            <h3>{current.label}</h3>
+            <p>{current.detail}</p>
+            <p className="pay-test-box"><strong>Test mode.</strong> The live payment form appears here once the payment account is connected. Choose an outcome to try the rest of checkout.</p>
+            <div className="pay-actions">
+              <button type="button" className="btn btn-primary" onClick={succeed} disabled={busy}>{busy ? 'Processing…' : `Simulate successful payment`}</button>
+              <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => onFailed('The test payment failed. Nothing was charged, and you can try again.')}>Simulate a failed payment</button>
+            </div>
+          </div>
+        </div>
+        <p className="pay-foot"><LockIcon /> Secured payment · Rhythm Biome never stores your card or UPI details</p>
       </div>
-      {blocker && !sending ? (
-        <p id="place-blocker" className="cart-hint">
-          {blocker}
-        </p>
-      ) : null}
-      {sending ? (
-        <MicrobeLoading>Placing your sandbox order. Keep this page open.</MicrobeLoading>
-      ) : null}
-    </section>
+    </div>
   );
 }
+
+function LockIcon() {
+  return (
+    <svg className="lock-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" focusable="false">
+      <rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" />
+    </svg>
+  );
+}
+function TrashIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true" focusable="false">
+      <path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13" />
+    </svg>
+  );
+}
+
 
 /** Discount code box above the price breakdown. */
 function CouponBox({ st, messages, applied }: { st: CheckoutState; messages: readonly string[]; applied: boolean }) {

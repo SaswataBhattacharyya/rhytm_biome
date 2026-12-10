@@ -16,7 +16,7 @@ import { OrderRecovery } from './OrderRecovery';
 const refTail = (ref: string) => ref.slice(-6);
 
 function rowLabel(o: Order, summary: string, status?: string) {
-  return `Order placed ${formatOrderDate(o.created_at)}. ${summary}. Total ${spokenINR(o.total_paise)}. ${status ?? PAYMENT_STATE_LABEL[o.payment_state]}, sandbox. Reference ending ${refTail(o.order_number).split('').join(' ')}.`;
+  return `Order placed ${formatOrderDate(o.created_at)}. ${summary}. Total ${spokenINR(o.total_paise)}. ${status ?? PAYMENT_STATE_LABEL[o.payment_state]}. Reference ending ${refTail(o.order_number).split('').join(' ')}.`;
 }
 
 export function OrdersView({ kitsOnly = false }: { kitsOnly?: boolean }) {
@@ -55,7 +55,7 @@ export function OrdersView({ kitsOnly = false }: { kitsOnly?: boolean }) {
   if (!signedIn) {
     return (
       <div className="cart-empty">
-        <p>{daily.state.status === 'expired' ? 'Your session ended. Sign in again to see your orders.' : 'Sign in to see the sandbox orders placed with your account.'}</p>
+        <p>{daily.state.status === 'expired' ? 'Your session ended. Sign in again to see your orders.' : 'Sign in to see your orders.'}</p>
         <Link href={kitsOnly ? '/sign-in?next=%2Faccount%2Ftests' : '/sign-in?next=%2Forders'} className="btn btn-primary">
           Sign in
         </Link>
@@ -66,7 +66,7 @@ export function OrdersView({ kitsOnly = false }: { kitsOnly?: boolean }) {
   return (
     <section className="orders-page" aria-labelledby="orders-heading">
       <h2 id="orders-heading" className="sr-only">
-        {kitsOnly ? 'Kit orders' : 'Sandbox orders'}
+        {kitsOnly ? 'Kit orders' : 'Your orders'}
       </h2>
       {!kitsOnly && <><BackendBadge backend={daily.backend} /><OrderRecovery showOrdersLink={false} /></>}
       {!list || list.status === 'idle' || list.status === 'loading' ? (
@@ -93,7 +93,7 @@ export function OrdersView({ kitsOnly = false }: { kitsOnly?: boolean }) {
       <div id="orders-panel" role={kitsOnly ? undefined : 'tabpanel'} aria-labelledby={kitsOnly ? undefined : `orders-tab-${tab}`}>
       {!allRows.length && !list.nextCursor ? (
         <div className="cart-empty orders-empty">
-          <p>{kitsOnly ? 'No kit orders to show yet.' : 'You haven’t placed any sandbox orders yet.'}</p>
+          <p>{kitsOnly ? 'No kit orders to show yet.' : 'You haven’t placed any orders yet.'}</p>
           <Link href="/tests" className="btn btn-primary">
             Browse tests
           </Link>
@@ -106,7 +106,7 @@ export function OrdersView({ kitsOnly = false }: { kitsOnly?: boolean }) {
             Showing {rows.length} {kitsOnly ? 'kit ' : ''}{rows.length === 1 ? 'order' : 'orders'}
             {list.nextCursor || kitsOnly ? '' : ' · all orders'}
           </p>
-          <ol ref={listRef} className="order-list" aria-label="Your sandbox orders">
+          <ol ref={listRef} className="order-list" aria-label="Your orders">
             {rows.map(({ order: o, summary }) => {
               const status = scalpReview && o.id === SCALP_REVIEW_ORDER_ID ? SCALP_REVIEW_STEPS[scalpReview.step].title : undefined;
               return (
@@ -161,7 +161,7 @@ export function OrdersView({ kitsOnly = false }: { kitsOnly?: boolean }) {
       )}
       {kitsOnly && <Link href="/orders" className="btn btn-secondary">All your orders</Link>}
       <p className="sandbox-note orders-note">
-        <strong>Sandbox orders.</strong> These are test records. No live payment is collected and no kit ships.
+        <strong>Test orders.</strong> This demo doesn’t take real payments or ship kits.
       </p>
     </section>
   );
