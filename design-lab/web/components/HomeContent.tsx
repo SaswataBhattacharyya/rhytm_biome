@@ -16,6 +16,7 @@ import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
 import { StorefrontReveal } from './StorefrontReveal';
 import { HomeTrust } from './trust/HomeTrust';
+import { KitFinderCard } from './kitfinder/KitFinder';
 
 const PANELS = [
   { href: '/journeys#personas', art: 'persona', title: 'Choose your persona', description: 'Find a journey that fits your health concerns and lifestyle.', accent: 'var(--accent-vaginal)' },
@@ -87,6 +88,7 @@ export function HomeContent({ opening, beforeServices, promise = 'top' }: {
               </li>
             ))}
           </ul>
+          <KitFinderCard />
           {beforeServices ? null : <ComingSoon id="home-coming-soon" className="home-coming-soon" />}
         </section>
         {promise === 'lower' ? (

@@ -15,6 +15,9 @@ const ART: Record<string, { src: string; smallSrc?: string; width: number; heigh
   'skin-wellness': { src: '/journeys/featured/skin-wellness-hero.webp', smallSrc: '/journeys/featured/skin-wellness-hero-720.webp', width: 1536, height: 1024, position: '55% 35%' },
 };
 
+/** The card photo for a journey (smaller source when there is one), e.g. for the kit finder result. */
+export const journeyPhoto = (slug: string) => { const a = ART[slug]; return a ? a.smallSrc ?? a.src : `/journeys/covers/${slug}.webp`; };
+
 export function JourneyImage({ slug }: { slug: string }) {
   const art = ART[slug] ?? { src: `/journeys/covers/${slug}.webp`, width: 720, height: 405 };
   return (
