@@ -1,43 +1,42 @@
 /**
- * Launch tagline: each letter starts as a dot that stretches into a thick
- * ribbon and sweeps around the letter's outline into place, staggered left
- * to right. The ribbon is clipped to the letter, so it lands as the exact
- * Hanken Grotesk glyph. Runs on the UI thread (Reanimated), so it stays
- * smooth while the app mounts behind the splash.
+ * Launch tagline: every letter is built at once from a few "snakes". Each
+ * snake starts as a dot, stretches into a thick ribbon and sweeps along part
+ * of the letter's outline; the parts join into the letter. Ribbons are clipped
+ * to the glyph, so the result is the exact Hanken Grotesk tagline. Runs on the
+ * UI thread (Reanimated), so it stays smooth while the app mounts behind it.
  */
 import { useEffect } from 'react';
 import Animated, {
-  Easing, interpolate, useAnimatedProps, useSharedValue, withDelay, withTiming, type SharedValue,
+  Easing, useAnimatedProps, useSharedValue, withDelay, withTiming, type SharedValue,
 } from 'react-native-reanimated';
 import Svg, { ClipPath, Defs, Path } from 'react-native-svg';
 import { brandMotion, launchTaglineOutline as outline } from '@rb-lab/shared';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
-// Each letter's sweep takes this fraction of the run; starts are staggered evenly.
-const LETTER = 0.34;
-// Wider than any stem (font units) so the clipped ribbon covers the whole letter.
+// Each snake runs for this fraction of the whole; start times are spread over the rest.
+const RUN = 0.7;
+// Wider than any stem (font units) so the clipped ribbons cover the whole letter.
 const RIBBON = 170;
-export const TAGLINE_DELAY_MS = 900;
-export const TAGLINE_MS = 1900;
+export const TAGLINE_DELAY_MS = 800;
+export const TAGLINE_MS = 1000;
 const sweep = Easing.inOut(Easing.cubic);
 
-function Letter({ d, length, index, count, progress, color }: {
-  d: string; length: number; index: number; count: number; progress: SharedValue<number>; color: string;
+const snakes = outline.glyphs.flatMap((g, gi) => g.pieces.map((p) => ({ ...p, gi })))
+  // Deterministic scatter of start times so the parts don't move in lockstep.
+  .map((p, k) => ({ ...p, delay: (((k * 37) % 11) / 11) * (1 - RUN) }));
+
+function Snake({ d, length, gi, delay, progress, color }: {
+  d: string; length: number; gi: number; delay: number; progress: SharedValue<number>; color: string;
 }) {
-  const step = (1 - LETTER) / Math.max(1, count - 1);
-  const start = index * step;
   const animatedProps = useAnimatedProps(() => {
-    const t = Math.min(1, Math.max(0, (progress.value - start) / LETTER));
-    return {
-      strokeDashoffset: length * (1 - sweep(t)),
-      strokeOpacity: interpolate(progress.value, [start, start + 0.001], [0, 1], 'clamp'),
-    };
+    const t = Math.min(1, Math.max(0, (progress.value - delay) / RUN));
+    return { strokeDashoffset: length * (1 - sweep(t)), strokeOpacity: t > 0 ? 1 : 0 };
   });
   return (
-    <AnimatedPath d={d} clipPath={`url(#rb-tag-${index})`} fill="none"
+    <AnimatedPath d={d} clipPath={`url(#rb-tag-${gi})`} fill="none"
       stroke={color} strokeWidth={RIBBON} strokeLinecap="round" strokeLinejoin="round"
-      strokeDasharray={[length, length]} animatedProps={animatedProps} />
+      strokeDasharray={[length, length * 2]} animatedProps={animatedProps} />
   );
 }
 
@@ -53,11 +52,11 @@ export function LaunchTagline({ mode, color, width }: { mode: 'idle' | 'play' | 
       accessible accessibilityRole="text" accessibilityLabel={brandMotion.launchTagline}>
       <Defs>
         {outline.glyphs.map((g, i) => (
-          <ClipPath key={i} id={`rb-tag-${i}`}><Path d={g.d} /></ClipPath>
+          <ClipPath key={i} id={`rb-tag-${i}`}><Path d={g.clip} /></ClipPath>
         ))}
       </Defs>
-      {outline.glyphs.map((g, i) => (
-        <Letter key={i} d={g.d} length={g.length} index={i} count={outline.glyphs.length} progress={progress} color={color} />
+      {snakes.map((p, k) => (
+        <Snake key={k} d={p.d} length={p.length} gi={p.gi} delay={p.delay} progress={progress} color={color} />
       ))}
     </Svg>
   );

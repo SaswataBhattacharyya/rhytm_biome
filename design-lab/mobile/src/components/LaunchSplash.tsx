@@ -85,7 +85,7 @@ export function LaunchSplash({ ready, still, onFinish, download }: {
           Animated.sequence([Animated.delay(500), timed(word, 1, 400, Easing.bezier(0.2, 0, 0, 1))]),
           Animated.delay(TAGLINE_DELAY_MS + TAGLINE_MS),
         ]),
-        Animated.delay(300),
+        Animated.delay(450),
       ]), finishOrWait);
     };
     const frame = requestAnimationFrame(() => { void begin(); });
@@ -105,7 +105,7 @@ export function LaunchSplash({ ready, still, onFinish, download }: {
           <SvgXml width={254} height={21.6} xml={`<svg viewBox="0 1220 1765 150">${brandWordmark.replaceAll('currentColor', palette.word)}</svg>`} />
         </Animated.View>
         <View style={styles.tagline}>
-          <LaunchTagline mode={tagMode} color={palette.word} width={230} />
+          <LaunchTagline mode={tagMode} color={palette.word} width={250} />
         </View>
         {waiting && !ready && fraction !== undefined && (
           <View style={{ marginTop: 36, alignItems: 'center', gap: 10 }} accessible accessibilityRole="progressbar"
