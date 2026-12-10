@@ -46,6 +46,16 @@ export function AdminHub() {
               </li>
             ))}
           </ul>
+          <h2 className="admin-h2">Sales</h2>
+          <ul className="admin-modules">
+            <li className="admin-module" data-live="true">
+              <Link href="/admin/coupons" className="am-link">
+                <span className="am-name">Discount codes</span>
+                <span className="am-note">Create checkout codes: % or ₹ off, minimum order, expiry and usage limits.</span>
+                <span className="am-meta">Preview · saved in this browser</span>
+              </Link>
+            </li>
+          </ul>
           <h2 className="admin-h2">Content</h2>
           <ul className="admin-modules">
             <li className="admin-module" data-live="true">

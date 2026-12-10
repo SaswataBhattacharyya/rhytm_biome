@@ -7,8 +7,8 @@
  */
 import { MicrobeLoading } from '../MicrobeLoading';
 import Link from 'next/link';
-import { useEffect, useRef } from 'react';
-import { PAYMENT_STATE_LABEL, SCALP_REVIEW_ORDER_ID, SCALP_REVIEW_STEPS, formatINR, formatOrderDate, orderHistoryRows, spokenINR, type Order } from '@rb-lab/shared';
+import { useEffect, useRef, useState } from 'react';
+import { ORDER_GROUPS, orderGroup, type OrderGroup, PAYMENT_STATE_LABEL, SCALP_REVIEW_ORDER_ID, SCALP_REVIEW_STEPS, formatINR, formatOrderDate, orderHistoryRows, spokenINR, type Order } from '@rb-lab/shared';
 import { BackendBadge, useDailySession } from '../DailySession';
 import { useCart } from '../cart/CartProvider';
 import { OrderRecovery } from './OrderRecovery';
@@ -31,7 +31,10 @@ export function OrdersView({ kitsOnly = false }: { kitsOnly?: boolean }) {
   }, [history, signedIn]);
 
   const list = historyState?.list;
-  const rows = orderHistoryRows(list?.items ?? [], kitsOnly);
+  const [tab, setTab] = useState<OrderGroup>('current');
+  const allRows = orderHistoryRows(list?.items ?? [], kitsOnly);
+  const counts = Object.fromEntries(ORDER_GROUPS.map((g) => [g.id, allRows.filter((r) => orderGroup(r.order) === g.id).length])) as Record<OrderGroup, number>;
+  const rows = kitsOnly ? allRows : allRows.filter((r) => orderGroup(r.order) === tab);
   // After "Show more", move focus to the first newly loaded order.
   useEffect(() => {
     const from = focusFrom.current;
@@ -75,13 +78,28 @@ export function OrdersView({ kitsOnly = false }: { kitsOnly?: boolean }) {
             Try again
           </button>
         </div>
-      ) : !rows.length && !list.nextCursor ? (
+      ) : (
+        <>
+      {!kitsOnly && (
+        <div className="orders-tabs" role="tablist" aria-label="Order status">
+          {ORDER_GROUPS.map((g) => (
+            <button key={g.id} type="button" role="tab" id={`orders-tab-${g.id}`} aria-selected={tab === g.id}
+              aria-controls="orders-panel" className="orders-tab" onClick={() => setTab(g.id)}>
+              {g.label}<span className="orders-tab-count">{counts[g.id]}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <div id="orders-panel" role={kitsOnly ? undefined : 'tabpanel'} aria-labelledby={kitsOnly ? undefined : `orders-tab-${tab}`}>
+      {!allRows.length && !list.nextCursor ? (
         <div className="cart-empty orders-empty">
           <p>{kitsOnly ? 'No kit orders to show yet.' : 'You haven’t placed any sandbox orders yet.'}</p>
           <Link href="/tests" className="btn btn-primary">
             Browse tests
           </Link>
         </div>
+      ) : !rows.length && !list.nextCursor ? (
+        <div className="cart-empty orders-empty"><p>{ORDER_GROUPS.find((g) => g.id === tab)?.empty}</p></div>
       ) : (
         <>
           <p className="daily-muted orders-count" aria-live="polite">
@@ -136,6 +154,9 @@ export function OrdersView({ kitsOnly = false }: { kitsOnly?: boolean }) {
               {list.more === 'loading' ? <MicrobeLoading announce={false}>Loading more orders…</MicrobeLoading> : 'Show more orders'}
             </button>
           ) : null}
+        </>
+      )}
+      </div>
         </>
       )}
       {kitsOnly && <Link href="/orders" className="btn btn-secondary">All your orders</Link>}

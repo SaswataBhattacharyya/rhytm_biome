@@ -4,3 +4,4 @@ export * from './http';
 export * from './fixture';
 export * from './controller';
 export * from './config';
+export * from './coupons';

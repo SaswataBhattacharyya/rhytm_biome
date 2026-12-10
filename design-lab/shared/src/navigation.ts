@@ -11,7 +11,7 @@ const PRODUCT_DETAIL = new RegExp(`^/products/${SLUG}$`);
 type AdminCataloguePath =
   | `/admin/catalogue/${'tests' | 'kits' | 'products'}`
   | `/admin/catalogue/${'tests' | 'kits' | 'products'}/${string}/copy`;
-export type AdminPath = '/admin' | '/admin/content/layouts/visibility' | '/admin/settings' | AdminCataloguePath;
+export type AdminPath = '/admin' | '/admin/content/layouts/visibility' | '/admin/settings' | '/admin/coupons' | AdminCataloguePath;
 export type AdminReturnPath = AdminPath | `${AdminCataloguePath}?${string}`;
 
 const ADMIN_CATALOGUE = /^\/admin\/catalogue\/(?:(?:tests|kits|products)|(?:tests|kits|products)\/[a-z\d][a-z\d-]{0,159}\/copy)$/;
@@ -36,6 +36,7 @@ const ALLOW: Record<'web' | 'native', RegExp[]> = {
     // decided by the protected GET on arrival.
     /^\/admin$/,
     /^\/admin\/settings$/,
+    /^\/admin\/coupons$/,
     /^\/admin\/content\/layouts\/visibility$/,
     ADMIN_CATALOGUE,
   ],

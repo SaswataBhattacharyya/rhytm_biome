@@ -57,7 +57,7 @@ export function CheckoutView() {
     <>
       <h1 id="checkout-title">Delivery and price</h1>
       <p className="sandbox-note">
-        <strong>Sandbox checkout.</strong> Fictional address only. Placing an order creates a test record: no payment is collected and no kit ships.
+        <strong>Sandbox checkout.</strong> This is a test checkout: placing an order creates a test record, no real payment is collected and no kit ships.
       </p>
     </>
   );
@@ -225,7 +225,7 @@ function DeliveryStep({ st }: { st: CheckoutState }) {
         <span className="address-action">{sampleSelected ? 'Selected' : 'Use this address'}</span>
       </button>
       {checkout?.backend.addresses ? <SavedAddresses st={st} /> : null}
-      <form className="pin-form" onSubmit={submit} noValidate>
+      {checkout?.backend.addresses ? null : <form className="pin-form" onSubmit={submit} noValidate>
         <label htmlFor="pin">Delivery PIN code</label>
         <div className="pin-row">
           <input
@@ -244,17 +244,17 @@ function DeliveryStep({ st }: { st: CheckoutState }) {
           </button>
         </div>
         <p className="field-hint">Use the PIN check to preview delivery before choosing an address.</p>
-      </form>
+      </form>}
       <div id="pin-result" aria-live="polite">
         {d.status === 'checking' ? <MicrobeLoading>Checking delivery to {st.pin}…</MicrobeLoading> : null}
         {d.status === 'serviceable' ? (
           <p className="delivery-ok">
-            <span aria-hidden="true">✓ </span>Delivers to {st.pin} in about {d.service?.eta_days} days (sandbox estimate).
+            <span aria-hidden="true">✓ </span>Delivers to {st.pin} in about {d.service?.eta_days} days (estimate).
           </p>
         ) : null}
         {d.status === 'unsupported' ? (
           <p className="daily-banner" data-tone="warning" role="status">
-            {d.message} Choose an address with the sample PIN to continue.
+            {d.message}
           </p>
         ) : null}
         {d.status === 'invalid' ? (
@@ -304,7 +304,7 @@ export function SavedAddresses({ st }: { st: CheckoutState }) {
                 <span className="address-radio" aria-hidden="true" />
                 <span className="address-text">
                   <span className="address-label">{address.label}</span>
-                  <span className="address-meta">{address.line1} · {address.city} · {address.postal_code}</span>
+                  <span className="address-meta">{address.recipient_name} · {address.line1}{address.line2 ? `, ${address.line2}` : ''} · {address.city}, {address.state} {address.postal_code}</span>
                 </span>
               </button>
               <div className="cart-actions">
@@ -313,12 +313,12 @@ export function SavedAddresses({ st }: { st: CheckoutState }) {
               </div>
             </div>
           ))}
-          <button type="button" className="btn btn-secondary" onClick={() => checkout?.openAddressEditor()}>Add a fictional address</button>
+          <button type="button" className="btn btn-secondary" onClick={() => checkout?.openAddressEditor()}>Add a new address</button>
         </>
       ) : null}
       {editor ? (
         <form className="delivery daily-form" onSubmit={e => { e.preventDefault(); void checkout?.saveAddress(); }} noValidate>
-          <h3>{editor.remove ? 'Remove saved address?' : editor.original ? 'Edit address' : 'Add a fictional address'}</h3>
+          <h3>{editor.remove ? 'Remove saved address?' : editor.original ? 'Edit address' : 'Add a new address'}</h3>
           {editor.remove ? <p>{editor.original?.label} will be removed from your saved addresses.</p> : ADDRESS_FIELDS.map(field => (
             <label key={field.name} className="daily-field">
               {field.label}
@@ -354,6 +354,12 @@ function PriceStep({ st, now }: { st: CheckoutState; now: number }) {
   const review = placementState?.status === 'review' ? placementState.message : null;
   const blocker = checkout?.quoteBlocker() ?? null;
   const request = () => void checkout?.requestQuote();
+  // The total appears by itself once an address is chosen (no "get price" step).
+  // Failures don't retry on their own; the customer gets a Try again button.
+  const auto = (q.status === 'idle' || q.status === 'stale') && !blocker && !review;
+  useEffect(() => {
+    if (auto) void checkout?.requestQuote();
+  }, [auto, checkout, st.version]);
 
   if (q.status === 'requesting') return <MicrobeLoading announce={false}>Getting your price…</MicrobeLoading>;
   if (q.status === 'unknown') {
@@ -386,15 +392,14 @@ function PriceStep({ st, now }: { st: CheckoutState; now: number }) {
           {review ?? q.message}
         </p>
       ) : null}
-      <button type="button" className="btn btn-primary" disabled={!!blocker} aria-describedby={blocker ? 'price-blocker' : undefined} onClick={request}>
-        {q.status === 'stale' ? 'Get a new price' : q.status === 'error' ? 'Try again' : 'Get price'}
-      </button>
       {blocker ? (
         <p id="price-blocker" className="cart-hint">
           {blocker}
         </p>
+      ) : auto ? (
+        <MicrobeLoading announce={false}>Working out your total…</MicrobeLoading>
       ) : (
-        <p className="cart-hint">The server prices your confirmed cart for the sample address.</p>
+        <button type="button" className="btn btn-primary" onClick={request}>Try again</button>
       )}
     </div>
   );
@@ -427,6 +432,7 @@ function QuoteReview({ quote, st, now }: { quote: Quote; st: CheckoutState; now:
           <p className="cart-hint">The total below uses the current prices.</p>
         </div>
       ) : null}
+      <CouponBox st={st} messages={quote.coupon_messages} applied={quote.discount_paise > 0} />
       <dl className="quote-table" aria-label="Price breakdown">
         {quote.allocations
           .filter((a) => a.component_key === 'item')
@@ -449,26 +455,24 @@ function QuoteReview({ quote, st, now }: { quote: Quote; st: CheckoutState; now:
         </div>
         {quote.discount_paise ? (
           <div className="qt-row">
-            <dt>Discount</dt>
+            <dt>Discount{st.coupon ? ` (${st.coupon})` : ''}</dt>
             <dd aria-label={`minus ${spokenINR(quote.discount_paise)}`}>−{formatINR(quote.discount_paise)}</dd>
           </div>
         ) : null}
         <div className="qt-row">
-          <dt>Delivery (sandbox)</dt>
+          <dt>Delivery</dt>
           <dd aria-label={spokenINR(quote.shipping_paise)}>{formatINR(quote.shipping_paise)}</dd>
         </div>
-        {quote.tax_paise ? (
-          <div className="qt-row">
-            <dt>Taxes</dt>
-            <dd aria-label={spokenINR(quote.tax_paise)}>{formatINR(quote.tax_paise)}</dd>
-          </div>
-        ) : null}
         <div className="qt-row qt-total">
-          <dt>Total</dt>
+          <dt>Total to pay</dt>
           <dd aria-label={`Total ${spokenINR(quote.total_paise)}`}>{formatINR(quote.total_paise)}</dd>
         </div>
+        {/* Indian consumer prices are GST-inclusive: GST is shown as part of the total, never added on top. */}
+        <div className="qt-row qt-tax">
+          <dt>{quote.tax_paise ? 'Includes GST' : 'All prices include GST'}</dt>
+          <dd aria-label={quote.tax_paise ? spokenINR(quote.tax_paise) : undefined}>{quote.tax_paise ? formatINR(quote.tax_paise) : ''}</dd>
+        </div>
       </dl>
-      {!quote.tax_paise ? <p className="daily-muted">No taxes apply to this sandbox price.</p> : null}
       {expired ? (
         <div className="daily-banner" data-tone="warning" role="alert">
           <span>{review ?? `This price expired at ${timeOf(quote.expires_at)}. Refresh it to see the current total.`}</span>
@@ -536,5 +540,37 @@ function PlaceOrder({ quote }: { quote: Quote }) {
         <MicrobeLoading>Placing your sandbox order. Keep this page open.</MicrobeLoading>
       ) : null}
     </section>
+  );
+}
+
+/** Discount code box above the price breakdown. */
+function CouponBox({ st, messages, applied }: { st: CheckoutState; messages: readonly string[]; applied: boolean }) {
+  const { checkout } = useCart();
+  const [code, setCode] = useState(st.coupon ?? '');
+  const [open, setOpen] = useState(!!st.coupon);
+  const busy = st.quote.status === 'requesting';
+  if (!open) {
+    return (
+      <button type="button" className="btn btn-quiet coupon-open" onClick={() => setOpen(true)}>
+        Have a discount code?
+      </button>
+    );
+  }
+  return (
+    <form className="coupon-box" noValidate onSubmit={(e) => { e.preventDefault(); void checkout?.setCoupon(code || null); }}>
+      <label htmlFor="coupon">Discount code</label>
+      <div className="pin-row">
+        <input id="coupon" className="coupon-input" value={code} maxLength={24} autoComplete="off" autoCapitalize="characters" spellCheck={false}
+          onChange={(e) => setCode(e.target.value.toUpperCase())} aria-describedby="coupon-result" readOnly={busy} />
+        {st.coupon && applied ? (
+          <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => { setCode(''); void checkout?.setCoupon(null); }}>Remove</button>
+        ) : (
+          <button type="submit" className="btn btn-secondary" disabled={busy || !code.trim()}>Apply</button>
+        )}
+      </div>
+      <p id="coupon-result" aria-live="polite" className={applied ? 'delivery-ok' : messages.length ? 'field-error' : 'field-hint'}>
+        {messages[0] ?? ''}
+      </p>
+    </form>
   );
 }

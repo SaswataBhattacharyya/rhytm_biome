@@ -74,7 +74,7 @@ export function CheckoutContent() {
   }, [q?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const note = (
-    <Banner tone="warning" title="Sandbox checkout" body="Fictional address only. Placing an order creates a test record: no payment is collected and no kit ships." />
+    <Banner tone="warning" title="Sandbox checkout" body="This is a test checkout: placing an order creates a test record, no real payment is collected and no kit ships." />
   );
   if (!backend || !checkoutBackend) return <Banner title="Checkout isn’t available" body="The checkout service isn’t configured for this build." />;
   if (session.status !== 'signedIn') {
@@ -285,13 +285,13 @@ function SavedAddresses({ st }: { st: CheckoutState }) {
               </View>
             </View>
           ))}
-          <Button label="Add a fictional address" kind="secondary" onPress={() => checkout?.openAddressEditor()} />
+          <Button label="Add a new address" kind="secondary" onPress={() => checkout?.openAddressEditor()} />
         </>
       ) : null}
       {editor ? (
         <View style={{ gap: 8 }}>
           <Txt variant="bodyStrong" accessibilityRole="header">
-            {editor.remove ? 'Remove saved address?' : editor.original ? 'Edit address' : 'Add a fictional address'}
+            {editor.remove ? 'Remove saved address?' : editor.original ? 'Edit address' : 'Add a new address'}
           </Txt>
           {editor.remove ? <Txt>{editor.original?.label} will be removed from your saved addresses.</Txt> : ADDRESS_FIELDS.map(field => (
             <View key={field.name} style={{ gap: 4 }}>
@@ -326,7 +326,12 @@ function PriceStep({ st, now }: { st: CheckoutState; now: number }) {
   // After a rejected order, say plainly that no order was created.
   const review = placementState?.status === 'review' ? placementState.message : null;
   const blocker = checkout?.quoteBlocker() ?? null;
-  if (q.status === 'requesting') return <MicrobeLoading>Getting your price…</MicrobeLoading>;
+  // The total appears by itself once an address is chosen; failures show Try again.
+  const auto = (q.status === 'idle' || q.status === 'stale') && !blocker && !review;
+  useEffect(() => {
+    if (auto) void checkout?.requestQuote();
+  }, [auto, checkout, st.version]);
+  if (q.status === 'requesting' || auto) return <MicrobeLoading>Working out your total…</MicrobeLoading>;
   if (q.status === 'unknown') {
     return (
       <Banner tone="warning" title="Price not received" body={q.message ?? undefined}>
@@ -351,15 +356,11 @@ function PriceStep({ st, now }: { st: CheckoutState; now: number }) {
           body={review ?? q.message ?? undefined}
         />
       ) : null}
-      <Button
-        label={q.status === 'stale' ? 'Get a new price' : q.status === 'error' ? 'Try again' : 'Get price'}
-        disabled={!!blocker}
-        accessibilityHint={blocker ?? undefined}
-        onPress={() => void checkout?.requestQuote()}
-      />
-      <Txt variant="caption" tone="muted">
-        {blocker ?? 'The server prices your confirmed cart for the sample address.'}
-      </Txt>
+      {blocker ? (
+        <Txt variant="caption" tone="muted">{blocker}</Txt>
+      ) : (
+        <Button label="Try again" onPress={() => void checkout?.requestQuote()} />
+      )}
     </View>
   );
 }
@@ -413,15 +414,13 @@ function QuoteReview({ quote, st, now }: { quote: Quote; st: CheckoutState; now:
         <Row label="Subtotal" value={formatINR(quote.subtotal_paise)} spoken={spokenINR(quote.subtotal_paise)} />
         {quote.discount_paise ? <Row label="Discount" value={`−${formatINR(quote.discount_paise)}`} spoken={`minus ${spokenINR(quote.discount_paise)}`} /> : null}
         <Row label="Delivery (sandbox)" value={formatINR(quote.shipping_paise)} spoken={spokenINR(quote.shipping_paise)} />
-        {quote.tax_paise ? <Row label="Taxes" value={formatINR(quote.tax_paise)} spoken={spokenINR(quote.tax_paise)} /> : null}
         <View style={{ height: 1.5, backgroundColor: colors.text }} />
-        <Row label="Total" value={formatINR(quote.total_paise)} spoken={spokenINR(quote.total_paise)} strong />
+        <Row label="Total to pay" value={formatINR(quote.total_paise)} spoken={spokenINR(quote.total_paise)} strong />
       </View>
-      {!quote.tax_paise ? (
-        <Txt variant="caption" tone="muted">
-          No taxes apply to this sandbox price.
-        </Txt>
-      ) : null}
+      {/* Indian consumer prices are GST-inclusive: shown as part of the total, never added on top. */}
+      <Txt variant="caption" tone="muted">
+        {quote.tax_paise ? `Includes GST of ${formatINR(quote.tax_paise)}.` : 'All prices include GST.'}
+      </Txt>
       {expired ? (
         <Banner tone="warning" title="This price expired" body={review ?? `It expired at ${timeOf(quote.expires_at)}. Refresh it to see the current total.`}>
           <Button label="Refresh price" onPress={() => void checkout?.requestQuote()} disabled={refreshBlocked} style={{ marginTop: 6 }} />

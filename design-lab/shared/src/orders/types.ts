@@ -30,6 +30,21 @@ export const PAYMENT_STATE_LABEL: Record<PaymentState, string> = {
   refunded: 'Refunded',
 };
 
+/** Customer order tabs: what is still coming, what is finished, and returns/refunds. */
+export type OrderGroup = 'current' | 'past' | 'returns';
+export const ORDER_GROUPS: readonly { id: OrderGroup; label: string; empty: string }[] = [
+  { id: 'current', label: 'On the way', empty: 'Nothing on the way right now.' },
+  { id: 'past', label: 'Past orders', empty: 'No past orders yet.' },
+  { id: 'returns', label: 'Returns & refunds', empty: 'No returns or refunds.' },
+];
+const FINISHED = /^(delivered|completed|cancelled|canceled|closed)$/;
+export function orderGroup(o: Pick<Order, 'payment_state' | 'fulfillment_state'>): OrderGroup {
+  const f = (o.fulfillment_state ?? '').toLowerCase();
+  if (o.payment_state === 'refunded' || o.payment_state === 'partially_refunded' || /return|rto|refund/.test(f)) return 'returns';
+  if (FINISHED.test(f) || o.payment_state === 'failed') return 'past';
+  return 'current';
+}
+
 export function fulfillmentLabel(state: string): string {
   return state === 'sandbox_only' ? 'Sandbox only · nothing ships' : state.replace(/_/g, ' ');
 }

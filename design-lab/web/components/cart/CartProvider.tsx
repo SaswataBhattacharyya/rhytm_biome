@@ -24,6 +24,10 @@
  *    it. `?orderFault=` (fixture only, review) injects one order outcome.
  */
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { registerPreviewStores } from '../../lib/previewStores';
+
+// Preview addresses and discount codes live in this browser (fixture mode only).
+registerPreviewStores();
 import {
   CartController,
   SCALP_REVIEW_ACCOUNT,

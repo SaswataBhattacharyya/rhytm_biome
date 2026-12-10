@@ -213,7 +213,7 @@ export class OrderPlacement {
       } else if (code === 'ADDRESS_CHANGED') {
         this.checkout.clearChangedAddress();
         void this.checkout.loadAddresses();
-        this.set({ status: 'review', attempt: null, restored: false, outcome, message: 'Your delivery address changed. Choose an address, then request a new price.' });
+        this.set({ status: 'review', attempt: null, restored: false, outcome, message: 'Your delivery address changed. Choose an address to see the new total.' });
       } else if (code === 'QUOTE_REVISION_CONFLICT' || code === 'QUOTE_NOT_FOUND') {
         this.checkout.invalidateQuote('stale');
         this.set({ status: 'review', attempt: null, restored: false, outcome, message: PLACE_MESSAGES.quoteGone });

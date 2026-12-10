@@ -10,11 +10,12 @@ export type Address = components['schemas']['Address'];
 export type AddressInput = components['schemas']['AddressInput'];
 
 export const ADDRESS_FIELDS = [
-  { name: 'label', label: 'Address label', max: 40 },
-  { name: 'recipient_name', label: 'Recipient name', max: 100 },
-  { name: 'phone', label: 'Phone number', max: 24 },
-  { name: 'line1', label: 'Street address', max: 160 },
-  { name: 'line2', label: 'Address line 2 (optional)', max: 160 },
+  { name: 'label', label: 'Save as (Home, Work…)', max: 40 },
+  { name: 'recipient_name', label: 'Full name', max: 100 },
+  { name: 'phone', label: 'Mobile number', max: 24 },
+  { name: 'line1', label: 'House / flat, building, street', max: 160 },
+  { name: 'line2', label: 'Area / locality (optional)', max: 160 },
+  { name: 'landmark', label: 'Landmark (optional)', max: 120 },
   { name: 'city', label: 'City', max: 80 },
   { name: 'state', label: 'State', max: 80 },
   { name: 'postal_code', label: 'PIN code', max: 6 },

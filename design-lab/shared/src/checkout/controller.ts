@@ -53,6 +53,8 @@ export interface CheckoutState {
   addressSelected: boolean;
   addressId: string | null;
   addresses: Address[];
+  /** Discount code sent with the price request (one per order). */
+  coupon: string | null;
   addressList: 'idle' | 'loading' | 'ready' | 'error';
   addressEditor: { original: Address | null; draft: AddressInput; remove: boolean } | null;
   addressSave: 'idle' | 'sending' | 'unknown' | 'error' | 'stale';
@@ -74,14 +76,14 @@ interface PendingQuote {
 
 type Listener = (s: CheckoutState) => void;
 
-const CART_CHANGED = 'Your cart changed, so the price was cleared. Request a new price when you’re ready.';
+const CART_CHANGED = 'Your cart changed, so we’re updating your total.';
 const IDLE_QUOTE: QuoteView = { status: 'idle', data: null, priceChanges: [], lines: [], message: null };
 
 export class CheckoutController {
   private selected: Pick<Address, 'id' | 'revision' | 'postal_code'> | typeof SAMPLE_DELIVERY_ADDRESS | null = null;
   private addressKey: string | null = null;
   private st: CheckoutState = { pin: '', addressSelected: false, addressId: null,
-    addresses: [], addressList: 'idle', addressEditor: null, addressSave: 'idle', addressMessage: null, delivery: { status: 'idle', service: null, message: null }, quote: IDLE_QUOTE, version: 0 };
+    addresses: [], coupon: null, addressList: 'idle', addressEditor: null, addressSave: 'idle', addressMessage: null, delivery: { status: 'idle', service: null, message: null }, quote: IDLE_QUOTE, version: 0 };
   private listeners = new Set<Listener>();
   private pending: PendingQuote | null = null;
   private disposed = false;
@@ -182,7 +184,7 @@ export class CheckoutController {
   clearChangedAddress() {
     this.selected = null;
     this.set({ addressId: null, addressSelected: false, pin: '', delivery: { status: 'idle', service: null, message: null } });
-    this.bump({ ...IDLE_QUOTE, status: 'stale', message: 'The delivery address changed. Choose an address and request a new price.' });
+    this.bump({ ...IDLE_QUOTE, status: 'stale', message: 'The delivery address changed. Choose an address to see your total.' });
   }
 
   openAddressEditor(original: Address | null = null, remove = false) {
@@ -215,8 +217,8 @@ export class CheckoutController {
     if (!backend || !editor || addressSave === 'sending' || addressSave === 'stale' || this.st.addressList === 'loading') return;
     const { draft, original, remove } = editor;
     if (!remove) {
-      const missing = ADDRESS_FIELDS.find(field => field.name !== 'line2' && !draft[field.name]?.trim());
-      const message = missing ? `Enter ${missing.label.toLowerCase()}.`
+      const missing = ADDRESS_FIELDS.find(field => field.name !== 'line2' && field.name !== 'landmark' && !draft[field.name]?.trim());
+      const message = missing ? `Enter ${missing.label.replace(/\s*\(.*\)$/, '').toLowerCase()}.`
         : !isValidPin(draft.postal_code.trim()) ? 'Enter a 6-digit PIN code that doesn’t start with 0.'
         : !/^\+?[0-9]{10,15}$/.test(draft.phone.replace(/[() -]/g, '')) ? 'Enter a phone number with 10 to 15 digits.' : null;
       if (message) {
@@ -299,6 +301,15 @@ export class CheckoutController {
     return null;
   }
 
+  /** Apply or remove a discount code; the total is priced again with it. */
+  setCoupon(code: string | null) {
+    const next = code ? code.trim().toUpperCase().replace(/\s+/g, '') || null : null;
+    if (next === this.st.coupon) return Promise.resolve();
+    this.set({ coupon: next });
+    this.bump({ ...IDLE_QUOTE, status: 'stale' });
+    return this.requestQuote();
+  }
+
   /** New price request for the current confirmed cart revision (new idempotency key). */
   requestQuote(): Promise<void> {
     if (this.quoteBlocker() || this.st.quote.status === 'requesting') return Promise.resolve();
@@ -309,6 +320,7 @@ export class CheckoutController {
       key: newIdempotencyKey('rb-quote'),
       cartId: cart.id,
       input: { delivery_address_id: this.selected.id, currency: 'INR', cart_revision: cart.revision,
+        ...(this.st.coupon ? { coupon_codes: [this.st.coupon] } : {}),
         ...('revision' in this.selected ? { delivery_address_revision: this.selected.revision } : {}) },
       version: this.st.version,
       userId,
@@ -335,7 +347,7 @@ export class CheckoutController {
     } else if (kind === 'expired' && q.data) {
       this.set({ quote: { ...q, status: 'expired', message: 'This price expired before the order was placed. Refresh it, then confirm again.' } });
     } else {
-      this.bump({ ...IDLE_QUOTE, status: 'stale', message: 'That price can’t be used any more. Request a new price, then confirm again.' });
+      this.bump({ ...IDLE_QUOTE, status: 'stale', message: 'Prices were updated. Check the new total, then confirm again.' });
     }
   }
 
@@ -396,7 +408,7 @@ export class CheckoutController {
       this.pending = null;
       if (code === 'REVISION_CONFLICT') {
         await this.cart.reload();
-        this.set({ quote: { ...IDLE_QUOTE, status: 'stale', message: 'Your cart changed somewhere else. We loaded the latest cart. Request a new price for it.' } });
+        this.set({ quote: { ...IDLE_QUOTE, status: 'stale', message: 'Your cart changed somewhere else. We loaded the latest cart and are updating your total.' } });
       } else if (code === 'ADDRESS_CHANGED' || code === 'ADDRESS_NOT_FOUND') {
         this.clearChangedAddress();
         void this.loadAddresses();

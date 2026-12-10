@@ -38,7 +38,7 @@ function query(name: string): string | null {
   return new URLSearchParams(window.location.search).get(name);
 }
 
-export function SignInForm({ returnTo }: { returnTo: string }) {
+export function SignInForm({ returnTo, startWith = 'signin' }: { returnTo: string; startWith?: 'signin' | 'request' }) {
   const ctx = useDailySession();
   const { intents } = useCart();
   const router = useRouter();
@@ -48,7 +48,7 @@ export function SignInForm({ returnTo }: { returnTo: string }) {
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem>(null);
-  const [view, setView] = useState<View>('signin');
+  const [view, setView] = useState<View>(startWith);
   const [initialLink, setInitialLink] = useState<RecoveryLinkState | null>(null);
   const [intent, setIntent] = useState<CartIntent | null>(null);
   const next = returnTo || FALLBACK;
