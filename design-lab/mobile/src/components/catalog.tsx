@@ -30,6 +30,7 @@ import { useCatalog, useCatalogRead } from '../data/CatalogProvider';
 import { BUNDLED_MEDIA, isLegacyFixtureBundle, kitGalleryMedia, productGalleryMedia } from '../data/marketMedia';
 import { useAppTheme } from '../theme/ThemeProvider';
 import { Banner, Button, Logo, Skeleton, Txt } from './ui';
+import type { ScrollViewRef } from '../types/refs';
 
 // ------------------------------------------------------------------ media
 
@@ -144,7 +145,7 @@ export function ProductGallery({ media, title }: { media: Media[]; title: string
   const [w, setW] = useState(0);
   const [idx, setIdx] = useState(0);
   const [failedSingleUrl, setFailedSingleUrl] = useState<string>();
-  const ref = useRef<ScrollView>(null);
+  const ref = useRef<ScrollViewRef>(null);
   const n = items.length;
 
   if (!n) return <MediaFallback label={title} />;
@@ -217,7 +218,7 @@ export function ProductGallery({ media, title }: { media: Media[]; title: string
 
 const mediaStyles = StyleSheet.create({
   frame: { width: '100%', aspectRatio: 4 / 3, borderRadius: 18, overflow: 'hidden' },
-  image: { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%' },
+  image: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },
 });
 
 // ------------------------------------------------------------------ copy

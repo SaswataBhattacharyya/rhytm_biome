@@ -13,6 +13,7 @@ import { MeetMicrobes } from '../../src/components/knowledge';
 import { Button, Card, Screen, Txt } from '../../src/components/ui';
 import { useChrome } from '../../src/navigation/chrome';
 import { useAppTheme } from '../../src/theme/ThemeProvider';
+import type { ScrollViewRef } from '../../src/types/refs';
 
 const TITLES: Record<string, string> = {
   index: 'Help & information',
@@ -52,7 +53,7 @@ function TopicRow({ title, detail, onPress }: { title: string; detail?: string; 
 export default function HelpTopic() {
   const { topic, guide } = useLocalSearchParams<{ topic: string; guide?: string }>();
   const key = TITLES[topic] ? topic : 'index';
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ScrollViewRef>(null);
   return (
     <Screen header={false} scrollRef={scroll}>
       <Back />
@@ -82,7 +83,7 @@ function HelpIndex() {
   );
 }
 
-function HowItWorks({ guide, scroll }: { guide?: string; scroll: React.RefObject<ScrollView | null> }) {
+function HowItWorks({ guide, scroll }: { guide?: string; scroll: React.RefObject<ScrollViewRef | null> }) {
   const { colors } = useAppTheme();
   const target = WALKTHROUGHS.find((w) => (w.anchors as readonly string[]).includes(guide ?? ''));
   const [scrolled, setScrolled] = useState(false);

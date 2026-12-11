@@ -1,6 +1,6 @@
+import { useIsFocused } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { AppState, Text, View } from 'react-native';
-import { useIsFocused } from '@react-navigation/native';
 import Animated, { cancelAnimation, Easing, useAnimatedProps, useSharedValue, withRepeat, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
 import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 import { MICROBE_LOADER_BODY, MICROBE_LOADER_INK, MICROBE_LOADER_RIM, MICROBE_STILL_PHASE,

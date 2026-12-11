@@ -4,11 +4,12 @@ import { Pressable, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useChrome } from '../navigation/chrome';
 import { useAppTheme } from '../theme/ThemeProvider';
+import type { ViewRef } from '../types/refs';
 
 export function HeaderMenuButton() {
   const { colors } = useAppTheme();
   const { openDrawer, drawer } = useChrome();
-  const ref = useRef<View>(null);
+  const ref = useRef<ViewRef>(null);
   return (
     <Pressable
       ref={ref}

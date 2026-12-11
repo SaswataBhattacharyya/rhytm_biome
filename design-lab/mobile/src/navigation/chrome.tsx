@@ -6,8 +6,9 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, findNodeHandle, type View } from 'react-native';
 import { supportWhatsAppUrl } from '@rb-lab/shared';
+import type { ViewRef } from '../types/refs';
 
-type Opener = React.RefObject<View | null> | null;
+type Opener = React.RefObject<ViewRef | null> | null;
 
 interface ChromeCtx {
   drawer: boolean;

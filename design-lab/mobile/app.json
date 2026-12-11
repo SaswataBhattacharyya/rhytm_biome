@@ -17,7 +17,6 @@
     },
     "android": {
       "package": "com.rhythmbiome.d0specimen",
-      "edgeToEdgeEnabled": true,
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "foregroundImage": "./assets/brand/rhythmbiome-adaptive-foreground-white-bg.png",
@@ -50,7 +49,20 @@
           ]
         }
       ],
-      "expo-secure-store",
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Rhythm Biome uses your photos only when you choose a profile picture.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
       "./plugins/withVectorLaunch.cjs",
       "./plugins/withDebugCollector.cjs"
     ],

@@ -23,8 +23,8 @@
  * description bodies wait for the first published answer (cache or network)
  * so a hidden one never flashes.
  */
+import { useIsFocused } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useIsFocused } from '@react-navigation/native';
 import { useCatalogueResource } from '@rb-lab/shared/src/catalog/useRead';
 import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';

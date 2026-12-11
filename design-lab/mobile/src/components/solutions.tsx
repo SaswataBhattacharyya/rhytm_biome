@@ -14,8 +14,7 @@
  *   motion. Position survives leaving and returning to the tab.
  * - `JourneyRows`: compact Personas and Wellness lists.
  */
-import { useIsFocused } from '@react-navigation/native';
-import { router, useFocusEffect, type Href } from 'expo-router';
+import { type Href, router, useFocusEffect, useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo, AppState, Image, Pressable, ScrollView, StyleSheet, View, useWindowDimensions,
@@ -31,6 +30,7 @@ import { FEATURED, JOURNEY_ART, type NativeScene } from '../data/featured';
 import { useAppTheme } from '../theme/ThemeProvider';
 import { Chevron, journeyHref } from './FeaturedBanner';
 import { mix, Txt } from './ui';
+import type { ScrollViewRef } from '../types/refs';
 
 export const AUTOPLAY_MS = 6000;
 
@@ -238,7 +238,7 @@ export function SolutionsCarousel({ visible = true, scenes = FEATURED, from = 's
   const [index, setIndex] = useState(0);
   const [userPaused, setUserPaused] = useState(false);
   const [touching, setTouching] = useState(false);
-  const ref = useRef<ScrollView>(null);
+  const ref = useRef<ScrollViewRef>(null);
   const n = FEATURED_SCENES.length;
 
   const canAuto = !motionOff && !screenReader;

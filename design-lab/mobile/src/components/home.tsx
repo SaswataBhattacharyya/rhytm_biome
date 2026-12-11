@@ -22,6 +22,7 @@ import { useAppTheme } from '../theme/ThemeProvider';
 import { Chevron } from './FeaturedBanner';
 import { Doodle } from './kitDoodles';
 import { Txt, mix } from './ui';
+import type { ViewRef } from '../types/refs';
 
 // ------------------------------------------------------------------ mood
 
@@ -167,7 +168,7 @@ function KitFinderBanner() {
 function KitFinderJelly() {
   const { colors, motionOff } = useAppTheme();
   const { height: screenH } = useWindowDimensions();
-  const ref = useRef<View>(null);
+  const ref = useRef<ViewRef>(null);
   const [shown, setShown] = useState(motionOff);
   const fall = useRef(new Animated.Value(motionOff ? 1 : 0)).current;
   const jelly = useRef(new Animated.Value(1)).current;
@@ -287,7 +288,7 @@ export function HowItWorksStrip() {
 export function HelpRow() {
   const { colors } = useAppTheme();
   const { openSupport } = useChrome();
-  const ref = useRef<View>(null);
+  const ref = useRef<ViewRef>(null);
   return (
     <View style={{ gap: 10 }}>
       <Txt variant="title" accessibilityRole="header" style={h.sectionTitle}>Need help?</Txt>

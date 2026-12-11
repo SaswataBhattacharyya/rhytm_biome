@@ -30,6 +30,7 @@ import {
 import { useAppTheme } from '../theme/ThemeProvider';
 import { KnowledgeArt } from './art';
 import { Banner, Button, Card, SectionTitle, Skeleton, Txt } from './ui';
+import type { TextRef, ViewRef } from '../types/refs';
 
 type View_ = { state: 'loading' } | KnowledgeLoadResult;
 
@@ -43,7 +44,7 @@ const TITLE_DELAY_MS = 120;
  * return it from an effect so stale requests never fire after the state
  * that asked for them has changed.
  */
-function focusLater(target: () => View | Text | null | undefined, delay: number): () => void {
+function focusLater(target: () => ViewRef | TextRef | null | undefined, delay: number): () => void {
   const id = setTimeout(() => {
     const node = target();
     if (node) AccessibilityInfo.sendAccessibilityEvent(node as Parameters<typeof AccessibilityInfo.sendAccessibilityEvent>[0], 'focus');
@@ -60,7 +61,7 @@ export function MeetMicrobes() {
   const [openKey, setOpenKey] = useState<string | null>(null);
   /** Key of the row that opened the current (or last) card. */
   const [openerKey, setOpenerKey] = useState<string | null>(null);
-  const refs = useRef(new Map<string, View | null>());
+  const refs = useRef(new Map<string, ViewRef | null>());
 
   useEffect(() => {
     let alive = true;
@@ -174,7 +175,7 @@ export function KnowledgeSheet({ cardKey, onClosed }: { cardKey: string | null; 
   const [attempt, setAttempt] = useState(0);
   /** True between the Modal's onShow and the sheet closing. */
   const [shown, setShown] = useState(false);
-  const titleRef = useRef<Text>(null);
+  const titleRef = useRef<TextRef>(null);
   const visible = cardKey !== null;
 
   useEffect(() => {
@@ -252,7 +253,7 @@ export function KnowledgeSheet({ cardKey, onClosed }: { cardKey: string | null; 
   );
 }
 
-function SheetBody({ view, titleRef, onRetry }: { view: View_; titleRef: RefObject<Text | null>; onRetry: () => void }) {
+function SheetBody({ view, titleRef, onRetry }: { view: View_; titleRef: RefObject<TextRef | null>; onRetry: () => void }) {
   if ('state' in view) {
     return (
       <MicrobeLoading size="large">Loading card…</MicrobeLoading>

@@ -10,8 +10,7 @@
  * when the backend publishes one). Answers live only in this screen's state:
  * nothing is stored or sent. Saving a result to an account is phase 3.
  */
-import { usePreventRemove, useNavigation } from '@react-navigation/native';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useNavigation, usePreventRemove } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, BackHandler, Easing, Image, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ImageSourcePropType } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -28,6 +27,7 @@ import { useCatalogRead } from '../src/data/CatalogProvider';
 import { COMING_SOON, JOURNEY_ART } from '../src/data/featured';
 import { useKitFinderDefinition } from '../src/data/kitFinder';
 import { useAppTheme } from '../src/theme/ThemeProvider';
+import type { ScrollViewRef } from '../src/types/refs';
 
 type Stage = { kind: 'intro' } | { kind: 'question'; index: number } | { kind: 'safety' } | { kind: 'result' };
 
@@ -43,7 +43,7 @@ export default function KitFinderScreen() {
   const prevStage = useRef<Stage>({ kind: 'intro' });
   const [answers, setAnswers] = useState<Record<string, string[]>>({});
   const [stage, setStage] = useState<Stage>({ kind: 'intro' });
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ScrollViewRef>(null);
 
   const questions = useMemo(() => visibleKitFinderQuestions(def, answers), [def, answers]);
   const result = useMemo(() => (stage.kind === 'safety' || stage.kind === 'result' ? scoreKitFinder(def, answers) : null), [def, answers, stage.kind]);

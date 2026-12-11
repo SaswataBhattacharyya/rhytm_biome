@@ -28,23 +28,23 @@ export default function TabsLayout() {
     >
       <Tabs.Screen
         name="index"
-        options={{ title: 'Home', tabBarIcon: ({ color, focused }) => <Icon name="home" color={color} filled={focused} size={23} /> }}
+        options={{ title: 'Home', tabBarIcon: ({ color, focused }) => <Icon name="home" color={color as string} filled={focused} size={23} /> }}
       />
       <Tabs.Screen
         name="solutions"
-        options={{ title: 'Solutions', tabBarIcon: ({ color, focused }) => <Icon name="solutions" color={color} filled={focused} size={23} /> }}
+        options={{ title: 'Solutions', tabBarIcon: ({ color, focused }) => <Icon name="solutions" color={color as string} filled={focused} size={23} /> }}
       />
       <Tabs.Screen
         name="marketplace"
-        options={{ title: 'Shop', tabBarIcon: ({ color, focused }) => <Icon name="bag" color={color} filled={focused} size={23} /> }}
+        options={{ title: 'Shop', tabBarIcon: ({ color, focused }) => <Icon name="bag" color={color as string} filled={focused} size={23} /> }}
       />
       <Tabs.Screen
         name="log"
-        options={{ title: 'Log', tabBarIcon: ({ color, focused }) => <Icon name="log" color={color} filled={focused} size={24} /> }}
+        options={{ title: 'Log', tabBarIcon: ({ color, focused }) => <Icon name="log" color={color as string} filled={focused} size={24} /> }}
       />
       <Tabs.Screen
         name="account"
-        options={{ title: 'Account', tabBarIcon: ({ color, focused }) => <Icon name="account" color={color} filled={focused} size={23} /> }}
+        options={{ title: 'Account', tabBarIcon: ({ color, focused }) => <Icon name="account" color={color as string} filled={focused} size={23} /> }}
       />
     </Tabs>
   );

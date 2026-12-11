@@ -12,8 +12,7 @@
  * - Off-screen scenes are hidden from assistive technology so the image,
  *   caption and destination announced are always the visible one.
  */
-import { useIsFocused } from '@react-navigation/native';
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
@@ -32,6 +31,7 @@ import { FAMILY_ACCENT } from '@rb-lab/shared';
 import { FEATURED, type NativeScene } from '../data/featured';
 import { useAppTheme } from '../theme/ThemeProvider';
 import { mix, Txt } from './ui';
+import type { ScrollViewRef } from '../types/refs';
 
 export const AUTOPLAY_MS = 6000;
 const GUTTER = 16;
@@ -80,7 +80,7 @@ export function FeaturedBanner() {
   const [index, setIndex] = useState(0);
   const [userPaused, setUserPaused] = useState(false);
   const [touching, setTouching] = useState(false);
-  const ref = useRef<ScrollView>(null);
+  const ref = useRef<ScrollViewRef>(null);
   const n = FEATURED.length;
 
   const canAuto = !motionOff && !screenReader;
@@ -225,12 +225,12 @@ const st = StyleSheet.create({
   link: { gap: 10, paddingBottom: 4 },
   frame: { position: 'relative', marginBottom: 14 },
   plate: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     borderTopLeftRadius: 30, borderTopRightRadius: 10, borderBottomRightRadius: 30, borderBottomLeftRadius: 10,
     transform: [{ translateX: 10 }, { translateY: 10 }, { rotate: '2deg' }],
   },
   mat: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     overflow: 'hidden',
     borderTopLeftRadius: 30, borderTopRightRadius: 10, borderBottomRightRadius: 30, borderBottomLeftRadius: 10,
   },

@@ -27,6 +27,7 @@ import { useChrome, whatsAppUrl } from '../navigation/chrome';
 import { useAppTheme } from '../theme/ThemeProvider';
 import { BrandIcon } from './BrandIcon';
 import { Banner, Button, Logo, Txt } from './ui';
+import type { ViewRef } from '../types/refs';
 
 const SLIDE_MS = 200;
 const TURN_MS = 900;
@@ -217,7 +218,7 @@ export function ChatLauncher() {
   const { openSupport, support, drawer } = useChrome();
   const segments = useSegments() as string[];
   const insets = useSafeAreaInsets();
-  const ref = useRef<View>(null);
+  const ref = useRef<ViewRef>(null);
   const pop = useRef(new Animated.Value(0)).current;
   const inTabs = segments[0] === '(tabs)';
   const page = (inTabs ? segments[1] : segments[0]) ?? 'index';

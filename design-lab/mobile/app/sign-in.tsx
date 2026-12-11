@@ -39,6 +39,7 @@ import { useCart } from '../src/data/CartProvider';
 import { describeError, useDaily } from '../src/data/DailyProvider';
 import { Banner, Button, Card, Txt } from '../src/components/ui';
 import { F, useAppTheme } from '../src/theme/ThemeProvider';
+import type { TextInputRef } from '../src/types/refs';
 
 type Step = 'signin' | 'request' | 'sent' | 'link' | 'reset' | 'done' | 'link-invalid';
 const RESEND_WAIT_S = 30;
@@ -85,7 +86,7 @@ function PasswordInput({
   autoComplete: 'current-password' | 'new-password';
   error?: string | null;
   hint?: string;
-  inputRef?: RefObject<TextInput | null>;
+  inputRef?: RefObject<TextInputRef | null>;
   returnKeyType: 'go' | 'next' | 'done';
   onSubmit: () => void;
 }) {
@@ -166,7 +167,7 @@ export default function SignInScreen() {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<{ kind: string; text: string } | null>(null);
   const [step, setStep] = useState<Step>('signin');
-  const passwordRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextInputRef>(null);
   const input = useInputStyle();
   const intent = intents.get();
 
@@ -394,7 +395,7 @@ function Recovery({
   const [show1, setShow1] = useState(false);
   const [show2, setShow2] = useState(false);
   const [errors, setErrors] = useState<{ password: string | null; confirm: string | null }>({ password: null, confirm: null });
-  const confirmRef = useRef<TextInput>(null);
+  const confirmRef = useRef<TextInputRef>(null);
   const opened = useRef(false);
 
   useEffect(() => {

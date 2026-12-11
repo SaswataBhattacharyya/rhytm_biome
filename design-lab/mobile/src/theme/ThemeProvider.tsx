@@ -81,7 +81,8 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(colors.canvas).catch(() => {});
     if (Platform.OS === 'android') {
-      NavigationBar.setButtonStyleAsync(theme === 'dark' ? 'light' : 'dark').catch(() => {});
+      // SDK 58: style names the bar, not the buttons ('dark' bar = light buttons).
+      NavigationBar.NavigationBar.setStyle(theme === 'dark' ? 'dark' : 'light');
     }
   }, [colors.canvas, theme]);
 

@@ -25,6 +25,7 @@ import { HeaderMenuButton } from './HeaderMenu';
 import { MicrobeIcon } from './MicrobeLoading';
 import { HeaderAccountButton } from './HeaderAccount';
 import { HeaderCartButton } from './HeaderCart';
+import type { ScrollViewRef, TextRef } from '../types/refs';
 
 // ------------------------------------------------------------------ text
 
@@ -51,7 +52,7 @@ export function Txt({
   variant?: Variant;
   tone?: 'text' | 'secondary' | 'muted' | 'onAction' | 'warning' | 'danger' | 'success';
   /** React 19 ref-as-prop, used to move screen-reader focus to titles. */
-  ref?: Ref<Text>;
+  ref?: Ref<TextRef>;
 }) {
   const { colors } = useAppTheme();
   const color = {
@@ -301,7 +302,7 @@ export function Screen({
   /** Storefront screens show Cart. */
   cart?: boolean;
   contentStyle?: StyleProp<ViewStyle>;
-  scrollRef?: Ref<ScrollView>;
+  scrollRef?: Ref<ScrollViewRef>;
   onScroll?: (y: number) => void;
   /** Floating content above the scroll view (e.g. Chat with us). */
   overlay?: ReactNode;

@@ -26,6 +26,7 @@ import { useCart } from '../data/CartProvider';
 import { useDaily } from '../data/DailyProvider';
 import { F, useAppTheme } from '../theme/ThemeProvider';
 import { Banner, Button, Card, Txt } from './ui';
+import type { ViewRef } from '../types/refs';
 
 const timeOf = (ms: number) => new Date(ms).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
 const refTail = (ref: string) => ref.slice(-6).split('').join(' ');
@@ -91,7 +92,7 @@ function rowLabel(o: Order, summary: string, status?: string) {
   return `Order placed ${formatOrderDate(o.created_at)}. ${summary}. Total ${spokenINR(o.total_paise)}. ${status ?? PAYMENT_STATE_LABEL[o.payment_state]}. Reference ending ${refTail(o.order_number)}.`;
 }
 
-const OrderRow = function OrderRow({ o, summary, kitsOnly, rowRef }: { o: Order; summary: string; kitsOnly: boolean; rowRef?: (v: View | null) => void }) {
+const OrderRow = function OrderRow({ o, summary, kitsOnly, rowRef }: { o: Order; summary: string; kitsOnly: boolean; rowRef?: (v: ViewRef | null) => void }) {
   const { colors } = useAppTheme();
   const { scalpReview } = useCart();
   const status = scalpReview && o.id === SCALP_REVIEW_ORDER_ID ? SCALP_REVIEW_STEPS[scalpReview.step].title : undefined;
@@ -137,7 +138,7 @@ const SandboxNote = () => (
 export function OrdersContent({ kitsOnly = false }: { kitsOnly?: boolean }) {
   const { session, backend: daily } = useDaily();
   const { ordersBackend, history, historyState } = useCart();
-  const rowRefs = useRef<(View | null)[]>([]);
+  const rowRefs = useRef<(ViewRef | null)[]>([]);
   const focusFrom = useRef<number | null>(null);
   const signedIn = session.status === 'signedIn';
 

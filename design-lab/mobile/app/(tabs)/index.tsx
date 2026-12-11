@@ -11,6 +11,7 @@ import { HOME_STORIES } from '../../src/data/featured';
 import { Banner, Button, Card, Screen, StateSwitcher, Txt } from '../../src/components/ui';
 import { useDaily } from '../../src/data/DailyProvider';
 import { useAppTheme } from '../../src/theme/ThemeProvider';
+import type { ScrollViewRef } from '../../src/types/refs';
 
 const isHomeState = (v: unknown): v is HomeState => HOME_STATES.some((st) => st.id === v);
 
@@ -40,7 +41,7 @@ function CustomerHome() {
   const params = useLocalSearchParams<{ tab?: string }>();
   const { ready, session } = useDaily();
   const signedIn = session.status === 'signedIn';
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ScrollViewRef>(null);
   const [y, setY] = useState(0);
   const carouselVisible = y < 900;
   if (params.tab === 'marketplace') return <Redirect href="/marketplace" />;
