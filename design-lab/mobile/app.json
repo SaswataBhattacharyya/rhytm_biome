@@ -68,6 +68,12 @@
     ],
     "experiments": {
       "typedRoutes": false
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "ac77cc48-b584-469f-abe9-9b56368fc586"
+      }
+    },
+    "owner": "webbericks-team"
   }
 }
